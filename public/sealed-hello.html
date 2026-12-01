@@ -99,21 +99,31 @@ body{background:#F4F2EB;color:#0A0A0A;font:15px/1.4 "Geist",system-ui,sans-serif
 
 
 <canvas id="c" tabindex="0" aria-label="A sealed envelope. Peel the seal, lift the flap and pull out the card. Press Enter to do the next step."></canvas>
-<div class="brand">Sealed Hello<span>Drop 03</span></div>
-<div class="ctrl"><button id="snd" aria-pressed="true">Sound on</button><button id="again">Open again</button><button id="writeBtn" class="pri">Write</button></div>
+<div class="brand">Sealed Hello</div>
+<div class="ctrl"><button id="snd" aria-pressed="true">Sound on</button><button id="again">Open again</button><button id="writeBtn" class="pri">Write</button><button id="ownBtn" class="pri" hidden>Write your own</button></div>
 <section class="ov" id="write" aria-label="Write a letter"><div class="sheet">
- <div class="row"><div><h2>A letter to your match</h2><p class="sub">You're writing as Indigo Heron. Seal it to open it the way your match will.</p></div>
+ <div class="row"><div><h2>Write a letter</h2><p class="sub">Seal it to get a link. Whoever opens it gets the envelope, the seal and your letter inside.</p></div>
  <div class="seg" id="fontSeg" role="group" aria-label="Letter style"><button data-f="hand" aria-pressed="true">Handwritten</button><button data-f="book" aria-pressed="false">Book</button><button data-f="type" aria-pressed="false">Typewriter</button></div></div>
  <div class="paper f-hand" id="paper"><textarea id="txt" aria-label="Your letter" spellcheck="true"></textarea></div>
  <p class="note" id="wc"></p>
- <div class="tb"><button id="addPh">+ Photos</button><button id="addVo">+ Voice note</button><button id="addVi">+ Video</button>
- <input type="file" id="inPh" accept="image/*" multiple hidden><input type="file" id="inVo" accept="audio/*" multiple hidden><input type="file" id="inVi" accept="video/*" hidden></div>
- <p class="note">Recording isn't available in this preview, so add audio or video files from your device. Faces, voices and places can give you away before you both reveal.</p>
+ <div class="tb"><button id="addPh">+ Photos</button><button id="addVo">+ Voice note</button>
+ <input type="file" id="inPh" accept="image/*" multiple hidden><input type="file" id="inVo" accept="audio/*" hidden></div>
+ <p class="note" id="attNote">Up to 3 photos and one voice note (an audio file up to 5 MB). Anyone with the link can see them.</p>
  <div class="att" id="att"></div>
- <div class="foot"><span class="note" style="margin:0">Photos, voice notes and video are pinned to your letter and stay on it. Sample letter and media, made on this page.</span><button class="btn pri" id="sealBtn">Seal it</button></div>
+ <div class="foot"><span class="note" style="margin:0">Photos, voice notes and video are pinned to your letter and stay on it. Sample letter and media, made on this page.</span><div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px"><button class="btn pri" id="sealBtn">Seal it</button><p class="note" id="sealErr" role="alert" style="margin:0;color:#B42318"></p></div></div>
 </div></section>
 <div class="peekbar" id="peekbar" hidden><span>Tap something to take it out</span><button id="takeAll">Take everything out</button><button id="putDown">Put it down</button></div>
 <section class="ov read" id="read" aria-label="Your letter"><div class="sheet" id="readSheet"></div></section>
+<section class="ov" id="shareOv" aria-label="Your link"><div class="sheet" style="max-width:560px">
+ <h2>Sealed. Here's your link.</h2><p class="sub">Send it to anyone. It opens for 30 days.</p>
+ <div style="display:flex;gap:8px;margin-top:20px;flex-wrap:wrap"><input id="shareUrl" readonly aria-label="Link to your letter" style="flex:1 1 260px;min-width:0;height:44px;padding:0 12px;border:1px solid #000ECC;border-radius:6px;font:500 13px 'JetBrains Mono',monospace;color:#000ECC;background:#fff"><button class="btn pri" id="copyLink">Copy link</button><button class="btn" id="shareLink" hidden>Share</button></div>
+ <p class="note" id="copied" role="status" style="min-height:18px"></p>
+ <div class="foot"><button class="btn" id="openSelf">Open it yourself</button><button class="btn" id="writeAnother">Write another</button></div>
+</div></section>
+<section class="ov" id="goneOv" aria-label="Letter not found"><div class="sheet" style="max-width:520px;text-align:center">
+ <h2>This letter has expired or the link is wrong.</h2><p class="sub">Letters open for 30 days after they're sealed.</p>
+ <div class="foot" style="justify-content:center"><button class="btn pri" id="goneWrite">Write your own</button></div>
+</div></section>
 <p class="hint" id="hint">Write your letter, then seal it</p>
 <div class="load" id="load">Getting your letter ready</div>
 
@@ -468,30 +478,54 @@ function setFont(f){L.font=f;$('#paper').className='paper f-'+f;document.querySe
 function autosize(){txt.style.height='auto';txt.style.height=txt.scrollHeight+'px';const n=(txt.value.trim().match(/\S+/g)||[]).length;$('#wc').textContent=`${n} words`}
 txt.addEventListener('input',()=>{L.text=txt.value;autosize()});
 document.querySelectorAll('#fontSeg button').forEach(b=>b.onclick=()=>{setFont(b.dataset.f);autosize()});
-function renderAtt(){const box=$('#att');box.innerHTML='';
+function renderAtt(){syncAddButtons();const box=$('#att');box.innerHTML='';
  if(L.photos.length){const g=document.createElement('div');g.className='pgrid';L.photos.forEach(ph=>{const it=document.createElement('div');it.className='pitem';it.innerHTML=`<img alt=""><input placeholder="Add a caption" aria-label="Photo caption"><button class="x" aria-label="Remove photo">×</button>`;it.querySelector('img').src=ph.url;const inp=it.querySelector('input');inp.value=ph.caption||'';inp.oninput=()=>ph.caption=inp.value;it.querySelector('.x').onclick=()=>{L.photos.splice(L.photos.indexOf(ph),1);renderAtt()};g.append(it)});box.append(g)}
  L.voices.forEach(v=>box.append(voiceEl(v,true)));
  if(L.video){const d=document.createElement('div');d.className='vid';d.innerHTML='<video controls playsinline preload="metadata"></video><button class="x" aria-label="Remove video">×</button>';d.querySelector('video').src=L.video;d.querySelector('.x').onclick=()=>{L.video=null;renderAtt()};box.append(d)}}
 const pick=(id,fn)=>{const inp=$(id);inp.onchange=()=>{[...inp.files].forEach(fn);inp.value=''}};
-$('#addPh').onclick=()=>$('#inPh').click();$('#addVo').onclick=()=>$('#inVo').click();$('#addVi').onclick=()=>$('#inVi').click();
-pick('#inPh',f=>{L.photos.push({url:URL.createObjectURL(f),caption:''});renderAtt()});
-pick('#inVo',async f=>{const url=URL.createObjectURL(f),pk=await peaks(url);L.voices.push({url,p:pk.p,dur:pk.dur});renderAtt()});
-pick('#inVi',f=>{L.video=URL.createObjectURL(f);renderAtt()});
+$('#addPh').onclick=()=>$('#inPh').click();$('#addVo').onclick=()=>$('#inVo').click();
+function syncAddButtons(){$('#addPh').disabled=L.photos.length>=3;$('#addVo').disabled=L.voices.length>=1;$('#addPh').textContent=L.photos.length>=3?'3 photos max':'+ Photos';$('#addVo').textContent=L.voices.length>=1?'1 voice note max':'+ Voice note'}
+pick('#inPh',f=>{if(L.photos.length>=3)return;L.photos.push({url:URL.createObjectURL(f),caption:''});renderAtt()});
+pick('#inVo',async f=>{if(L.voices.length>=1)return;if(f.size>5e6){$('#sealErr').textContent='The voice note needs to be under 5 MB.';return}const url=URL.createObjectURL(f),pk=await peaks(url);L.voices.push({url,p:pk.p,dur:pk.dur});renderAtt()});
 function openWriter(){closeReader();$('#write').classList.add('on');txt.value=L.text;setFont(L.font);requestAnimationFrame(autosize);renderAtt();hint('Write your letter, then seal it')}
 function closeWriter(){$('#write').classList.remove('on')}
 $('#writeBtn').onclick=openWriter;$('#takeAll').onclick=()=>{if(st==='peek')takeAll()};$('#putDown').onclick=()=>{if(st==='peek')closePeek()};
-$('#sealBtn').onclick=()=>{L.text=txt.value;packUp()};
+let afterSeal=null,SHARED=null;
+async function downscale(url){const im=await loadImg(url);if(!im)throw new Error("That photo format can't be read here. Try a JPEG or PNG.");const k=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+ return await new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error("That photo couldn't be prepared.")),'image/jpeg',.85))}
+async function uploadLetter(){const fd=new FormData();fd.append('meta',JSON.stringify({text:L.text,font:L.font,captions:L.photos.slice(0,3).map(p=>p.caption||'')}));
+ const photos=L.photos.slice(0,3);for(let i=0;i<photos.length;i++)fd.append('photo'+i,await downscale(photos[i].url),'photo-'+i+'.jpg');
+ if(L.voices[0]){const b=await (await fetch(L.voices[0].url)).blob();fd.append('voice',b,'voice')}
+ let r;try{r=await fetch('/api/letters',{method:'POST',body:fd})}catch(e){throw new Error("Couldn't reach the site. Check your connection and try again.")}
+ const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Your letter couldn\'t be saved. Please try again.');return j}
+$('#sealBtn').onclick=async()=>{L.text=txt.value;const btn=$('#sealBtn'),err=$('#sealErr');err.textContent='';
+ if(!L.text.trim()){err.textContent='Write something before sealing.';return}
+ btn.disabled=true;btn.textContent='Sealing…';
+ try{const {url}=await uploadLetter();afterSeal=()=>setTimeout(()=>showShare(url),900);packUp()}
+ catch(e){err.textContent=e.message}
+ finally{btn.disabled=false;btn.textContent='Seal it'}};
+function showShare(url){$('#shareUrl').value=url;$('#copied').textContent='';$('#shareLink').hidden=!navigator.share;$('#shareOv').classList.add('on')}
+$('#copyLink').onclick=async()=>{const u=$('#shareUrl');try{await navigator.clipboard.writeText(u.value);$('#copied').textContent='Link copied.'}catch(e){u.focus();u.select();$('#copied').textContent='Select the link and copy it.'}};
+$('#shareLink').onclick=()=>navigator.share({title:'A letter for you',url:$('#shareUrl').value}).catch(()=>{});
+$('#openSelf').onclick=()=>{$('#shareOv').classList.remove('on');canvas.focus({preventScroll:true})};
+$('#writeAnother').onclick=()=>{$('#shareOv').classList.remove('on');L.text='';L.photos=[];L.voices=[];L.video=null;openWriter()};
+function writeOwn(){location.href=location.pathname}
+$('#ownBtn').onclick=writeOwn;$('#goneWrite').onclick=writeOwn;
+/* a shared link opens as the recipient */
+async function loadShared(id){let r;try{r=await fetch('/api/letters/'+encodeURIComponent(id))}catch(e){return false}if(!r.ok)return false;const d=await r.json();SHARED=d;
+ L.text=d.text;L.font=d.font;L.photos=(d.photos||[]).map((url,i)=>({url,caption:(d.captions||[])[i]||''}));L.video=null;L.voices=[];
+ if(d.voice){const pk=await peaks(d.voice);L.voices=[{url:d.voice,p:pk.p,dur:pk.dur}]}return true}
 
 /* reader */
 function openReader(){const s=$('#readSheet'),esc=t=>t.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- s.innerHTML=`<p class="from">From Indigo Heron · Drop 03 · sealed until you both reveal</p><div class="body f-${L.font}">${esc(L.text)}</div>`;
+ s.innerHTML=`<p class="from">${SHARED?'A letter for you · opens until '+new Date(SHARED.expiresAt).toLocaleDateString(undefined,{day:'numeric',month:'short'}):'Your letter'}</p><div class="body f-${L.font}">${esc(L.text)}</div>`;
  if(!revealPending&&(L.photos.length||L.voices.length||L.video)){const e=document.createElement('div');e.className='encl';e.innerHTML='<h3>Enclosed</h3>';
   if(L.photos.length){const g=document.createElement('div');g.className='pols';L.photos.forEach((ph,i)=>{const p=document.createElement('figure');p.className='pol';p.style.margin='0';p.style.setProperty('--r',[-3,2.5,-1.5,3.5][i%4]+'deg');p.innerHTML='<img alt="Enclosed photo">'+(ph.caption?`<p>${esc(ph.caption)}</p>`:'');p.querySelector('img').src=ph.url;p.querySelector('img').onclick=()=>{const b=document.createElement('div');b.className='big';b.innerHTML='<img alt="">';b.querySelector('img').src=ph.url;b.onclick=()=>b.remove();document.body.append(b)};g.append(p)});e.append(g)}
   if(L.voices.length){const vb=document.createElement('div');vb.style.cssText='display:grid;gap:12px;margin-top:26px';L.voices.forEach(v=>vb.append(voiceEl(v,false)));e.append(vb)}
   if(L.video){const d=document.createElement('div');d.className='vid';d.style.marginTop='26px';d.innerHTML='<video controls playsinline preload="metadata"></video>';d.querySelector('video').src=L.video;e.append(d)}
   s.append(e)}
- const f=document.createElement('div');f.className='foot';f.innerHTML=revealPending?'<button class="btn" id="backDesk">Back to the desk</button><button class="btn pri" id="more">There\'s more inside</button>':'<button class="btn" id="backDesk">Back to the desk</button><button class="btn pri" id="writeBack">Write back</button>';s.append(f);
- f.querySelector('#backDesk').onclick=closeReader;if(revealPending)f.querySelector('#more').onclick=revealMore;else f.querySelector('#writeBack').onclick=openWriter;
+ const f=document.createElement('div');f.className='foot';f.innerHTML=revealPending?'<button class="btn" id="backDesk">Back to the desk</button><button class="btn pri" id="more">There\'s more inside</button>':'<button class="btn" id="backDesk">Back to the desk</button><button class="btn pri" id="writeBack">'+(SHARED?'Write your own':'Write back')+'</button>';s.append(f);
+ f.querySelector('#backDesk').onclick=closeReader;if(revealPending)f.querySelector('#more').onclick=revealMore;else f.querySelector('#writeBack').onclick=SHARED?writeOwn:openWriter;
  $('#read').classList.add('on');$('#read').scrollTop=0}
 function closeReader(){focused=null;const r=$('#read');if(!r.classList.contains('on'))return;r.querySelectorAll('audio,video').forEach(m=>m.pause());r.classList.remove('on')}
 addEventListener('keydown',e=>{if(e.key==='Escape'){if(st==='peek')closePeek();closeReader();if(document.querySelector('.big'))document.querySelector('.big').remove()}});
@@ -519,7 +553,7 @@ async function drawLetter(opts={}){const media=opts.media??(L.pack==='pinned'&&i
  letterTex.needsUpdate=true;
  const ox=outerTex.image.getContext('2d');ox.fillStyle='#FBFAF6';ox.fillRect(0,0,LW,LPH);grain(ox,LW,LPH,7);
  ox.fillStyle='#000ECC';ox.font='500 20px "JetBrains Mono"';spaced(ox,'by hand, via sealed hello',70,80,1,'left');
- ox.font='52px "Caveat"';ox.fillText('For you,',90,300);ox.fillText('from Indigo Heron',90,372);
+ ox.font='52px "Caveat"';ox.fillText('For you,',90,300);ox.fillText('sealed by hand',90,372);
  const n=L.photos.length,v=L.voices.length,vd=L.video?1:0,bits=[n?`${n} photo${n>1?'s':''}`:'',v?`${v} voice note${v>1?'s':''}`:'',vd?'a video':''].filter(Boolean);
  ox.font='500 22px "JetBrains Mono"';ox.globalAlpha=.75;ox.fillText(bits.length?'Enclosed: '+bits.join(', '):'A letter',94,452);ox.globalAlpha=1;
  stampAt(ox,'color',800,50,150,185,'#FBFAF6');outerTex.needsUpdate=true}
@@ -629,8 +663,8 @@ function focusItem(d){lastAct=performance.now();
  if(d.kind==='env'){if(revealPending){revealMore();return}SFX.flap();const r0=d.root.rotation.z;tween(.5,k=>{d.root.rotation.z=r0+Math.sin(k*Math.PI*3)*.05*(1-k)},k=>k);return}
  if(d.kind==='sleeve'){if(sleeve.contents.children.length)peekSleeve();else{SFX.slideIn();const r0=d.root.rotation.z;tween(.5,k=>{d.root.rotation.z=r0+Math.sin(k*Math.PI*2)*.06*(1-k)},k=>k)}return}
  focused=desk.includes(d)?d:null;const s=$('#readSheet');s.innerHTML='';
- if(d.kind==='photo'){s.innerHTML=`<p class="from">A photo from Indigo Heron</p><figure class="pol" style="--r:-1deg;margin:8px auto 0;max-width:560px"><img alt="Enclosed photo" style="cursor:default"></figure>`;s.querySelector('img').src=d.data.url;if(d.data.caption){const c=document.createElement('p');c.textContent=d.data.caption;s.querySelector('.pol').append(c)}}
- else if(d.kind==='voice'){s.innerHTML='<p class="from">A voice note from Indigo Heron</p>';s.append(voiceEl(d.data,false))}
+ if(d.kind==='photo'){s.innerHTML=`<p class="from">A photo from the letter</p><figure class="pol" style="--r:-1deg;margin:8px auto 0;max-width:560px"><img alt="Enclosed photo" style="cursor:default"></figure>`;s.querySelector('img').src=d.data.url;if(d.data.caption){const c=document.createElement('p');c.textContent=d.data.caption;s.querySelector('.pol').append(c)}}
+ else if(d.kind==='voice'){s.innerHTML='<p class="from">A voice note from the letter</p>';s.append(voiceEl(d.data,false))}
  else if(d.kind==='video'){s.innerHTML='<p class="from">A video from Indigo Heron</p><div class="vid"><video controls playsinline autoplay></video></div>';s.querySelector('video').src=d.data}
  const f=document.createElement('div');f.className='foot';f.innerHTML='<button class="btn pri">Back to the desk</button>';f.querySelector('button').onclick=closeReader;s.append(f);
  $('#read').classList.add('on');$('#read').scrollTop=0}
@@ -680,7 +714,7 @@ async function packUp(){closeWriter();closeReader();await buildItems();await dra
     wait(.3,()=>{SFX.flap();tween(1.1,k=>{flapA=1-k;setFlap(flapA)},eio,()=>{camFrame='sealed';
      const z0=sealGroup.position.z;sealGroup.position.z=z0+1.1;sealGroup.scale.setScalar(1.45);sealGroup.rotation.z=-.98;
      wait(.45,()=>{sealGroup.visible=true;tween(.5,k=>{sealGroup.position.z=z0+(1-k)*1.1;sealGroup.scale.setScalar(1.45-.45*k);sealGroup.rotation.z=-.08-(1-k)*.9},k=>k*k,()=>{SFX.press();
-      tween(.25,k=>{const q=Math.sin(k*Math.PI)*.07;sealGroup.scale.set(1+q,1+q,1)},k=>k,()=>{sealGroup.scale.setScalar(1);st='sealed';hint('Sealed. Now open it the way your match will');lastAct=performance.now()})})})})})})}))}
+      tween(.25,k=>{const q=Math.sin(k*Math.PI)*.07;sealGroup.scale.set(1+q,1+q,1)},k=>k,()=>{sealGroup.scale.setScalar(1);st='sealed';hint('Sealed');if(afterSeal){const f=afterSeal;afterSeal=null;f()}lastAct=performance.now()})})})})})})}))}
 }
 /* ---------- loop ---------- */
 let prev=performance.now(),tilt={x:0,y:0};
@@ -701,11 +735,13 @@ function frame2(now){const dt=Math.min(PREVIEW?.6:.05,(now-prev)/1000);prev=now;
 const fonts=['400 30px "Libre Caslon Text"','500 20px "JetBrains Mono"','500 20px "Geist"','500 40px "Caveat"','400 30px "Newsreader"','30px "Courier Prime"','italic 800 40px "Bodoni Moda"','400 20px "Bodoni Moda"','600 20px "Bodoni Moda"','20px "Homemade Apple"','700 20px "Familjen Grotesk"','600 20px "Familjen Grotesk"'];
 Promise.race([Promise.all(fonts.map(f=>document.fonts.load(f))),new Promise(r=>setTimeout(r,3500))]).then(()=>{
  build();fit();if(SNAP)setInterval(()=>frame(performance.now()),120);else requestAnimationFrame(frame);
- drawLetter().then(()=>{$('#load').classList.add('done');if(!SNAP)openWriter()});
+ const LID=new URLSearchParams(location.search).get('l');
+ if(LID){$('#load').textContent='Opening your letter';$('#writeBtn').hidden=true;$('#again').hidden=true;$('#ownBtn').hidden=false;
+  loadShared(LID).then(async ok=>{if(!ok){$('#load').classList.add('done');$('#goneOv').classList.add('on');return}await buildItems();await drawLetter();reset();$('#load').classList.add('done');canvas.focus({preventScroll:true})})}
+ else drawLetter().then(()=>{$('#load').classList.add('done');if(!SNAP)openWriter()});
  const live=()=>{if($('#write').classList.contains('on'))renderAtt();};
- Promise.all([0,1,2].map(samplePhoto)).then(u=>{L.photos=u.map((url,i)=>({url,caption:['Keyboard no. 3. Every switch lubed by hand.','The terrace, 1 am. That line is the satellite.','Fuel.'][i]})).concat(L.photos);live()});
- sampleVoice().then(async vu=>{const pk=await peaks(vu);L.voices.unshift({url:vu,p:pk.p,dur:pk.dur});live()}).catch(()=>{});
- sampleVideo().then(u=>{if(u&&!L.video){L.video=u;live()}});
+ if(!LID)Promise.all([0,1,2].map(samplePhoto)).then(u=>{L.photos=u.map((url,i)=>({url,caption:['Keyboard no. 3. Every switch lubed by hand.','The terrace, 1 am. That line is the satellite.','Fuel.'][i]})).concat(L.photos);live()});
+ if(!LID)sampleVoice().then(async vu=>{const pk=await peaks(vu);L.voices.unshift({url:vu,p:pk.p,dur:pk.dur});live()}).catch(()=>{});
  const at=+new URLSearchParams(location.search).get('at')||0;const pq=+new URLSearchParams(location.search).get('pull');const pk=+new URLSearchParams(location.search).get('peel');if(pk){setGrab(.7,-.7);setPeel(pk);lastAct=1e12}
  const PK=new URLSearchParams(location.search).get('pack');if(PK){setTimeout(()=>packUp(),3500)}
  if(new URLSearchParams(location.search).has('peek'))setInterval(()=>{if(st==='desk'&&sleeve&&sleeve.contents.children.length&&!window.__pk){window.__pk=1;peekSleeve()}},300);
