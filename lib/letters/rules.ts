@@ -13,6 +13,10 @@ export interface LetterMeta {
   from: string
   to: string
   lining: LetterLining
+  /** "heron" or one emoji */
+  seal: string
+  /** "heron" | "seal" | "emoji:<emoji>" | "photo:<0-2>" */
+  stamp: string
 }
 
 export interface StoredLetter extends LetterMeta {
@@ -50,6 +54,11 @@ export function newLetterId(): string {
     if (buf[0] < 248) out.push(ALPHABET[buf[0] % 62])
   }
   return out.join("")
+}
+
+/** One emoji (a short grapheme that contains a pictographic character). */
+export function isEmoji(v: unknown): v is string {
+  return typeof v === "string" && v.length > 0 && v.length <= 16 && /\p{Extended_Pictographic}/u.test(v) && !/[<>&"'\s]/.test(v)
 }
 
 export function isLetterId(id: string): boolean {
@@ -90,7 +99,16 @@ export function validateMeta(
     return { ok: false, error: `Names can be up to ${LIMITS.names} characters.` }
   const lining = o.lining === undefined ? "dither" : (o.lining as LetterLining)
   if (!LININGS.includes(lining)) return { ok: false, error: "Pick a lining for your envelope." }
-  return { ok: true, meta: { text, font, captions, accent, letterAccent, from, to, lining } }
+  const seal = o.seal === undefined ? "heron" : o.seal
+  if (seal !== "heron" && !isEmoji(seal)) return { ok: false, error: "Pick a seal for your envelope." }
+  const stamp = o.stamp === undefined ? "heron" : o.stamp
+  const stampOk =
+    stamp === "heron" ||
+    stamp === "seal" ||
+    (typeof stamp === "string" && /^photo:[0-2]$/.test(stamp)) ||
+    (typeof stamp === "string" && stamp.startsWith("emoji:") && isEmoji(stamp.slice(6)))
+  if (!stampOk) return { ok: false, error: "Pick a stamp for your envelope." }
+  return { ok: true, meta: { text, font, captions, accent, letterAccent, from, to, lining, seal: seal as string, stamp: stamp as string } }
 }
 
 type FileInfo = { type: string; size: number }

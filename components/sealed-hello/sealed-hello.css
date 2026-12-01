@@ -229,3 +229,8 @@
 .sh-root .sh-inspect{position:fixed;z-index:7;left:50%;transform:translateX(-50%);bottom:max(16px,env(safe-area-inset-bottom));width:min(720px,calc(100% - 32px));display:flex;align-items:center;justify-content:space-between;gap:16px;background:#fff;border:1px solid #E5E5E5;padding:10px 12px 10px 16px;box-shadow:0 20px 40px -28px rgba(0,0,0,.35)}
 .sh-root .sh-inspect .note{margin:0;font:500 12px/1.4 "JetBrains Mono",monospace;color:#737373}
 @media (max-width:760px){.sh-root .sh-inspect{flex-direction:column;align-items:stretch}.sh-root .sh-inspect .flex>*{flex:1}}
+
+.sh-root .sh-emoji{width:36px;height:36px;min-width:36px;padding:0;font:20px/1 "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;border:1px solid #E5E5E5;background:#fff;color:var(--sh-ink);overflow:hidden}
+.sh-root .sh-emoji[data-state=on]{border:2px solid var(--sh-acc);background:#fff}
+.sh-root .sh-emoji-in{height:36px;width:150px;font-size:16px}
+.sh-root .sh-emoji-in.is-on{border:2px solid var(--sh-acc)}

@@ -62,6 +62,14 @@ function heron(x,ink,fill,acc,tx,ty,s,hatch){
 }
 
 /* ---------- seal: round foil sticker ---------- */
+const EMOJI_FONT='"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+/* an emoji in full colour, or (for the material map) its silhouette in one flat colour */
+function emojiAt(x,e,cx,cy,size,flat){if(!flat){x.save();x.font=`${size}px ${EMOJI_FONT}`;x.textAlign='center';x.textBaseline='middle';x.fillText(e,cx,cy+size*.06);x.restore();return}
+ const c=document.createElement('canvas');c.width=c.height=Math.ceil(size*1.4);const y=c.getContext('2d');y.font=`${size}px ${EMOJI_FONT}`;y.textAlign='center';y.textBaseline='middle';y.fillText(e,c.width/2,c.height/2+size*.06);y.globalCompositeOperation='source-in';y.fillStyle=flat;y.fillRect(0,0,c.width,c.height);x.drawImage(c,cx-c.width/2,cy-c.height/2)}
+/* what the stamp shows */
+let stampImg=null,stampImgUrl='';
+function stampArt(){const v=L.stamp||'heron';if(v==='seal')return L.seal&&L.seal!=='heron'?{emoji:L.seal}:{heron:1};if(v.startsWith('emoji:'))return {emoji:v.slice(6)};
+ if(v.startsWith('photo:')){const ph=L.photos[+v.slice(6)];if(!ph)return {heron:1};if(stampImgUrl!==ph.url){stampImgUrl=ph.url;stampImg=null;loadImg(ph.url).then(im=>{if(stampImgUrl===ph.url){stampImg=im;repaint();if(letterCv)drawLetter()}})}return stampImg?{img:stampImg}:{wait:1}}return {heron:1}}
 function drawSeal(x,mode){
  const W=512,c=256,base=mode==='color'?PAL.seal:mode==='orm'?'rgb(255,45,240)':'#fff',ink=mode==='color'?PAL.sealInk:mode==='orm'?'rgb(0,200,0)':'#fff';
  x.fillStyle=mode==='mask'?'#000':'rgba(0,0,0,0)';x.fillRect(0,0,W,W);
@@ -72,7 +80,7 @@ function drawSeal(x,mode){
  x.fillStyle=ink;x.font='700 25px "Familjen Grotesk"';x.textAlign='center';x.textBaseline='middle';
  const txt='SEALED HELLO  ✦  DROP 03  ✦  BENGALURU  ✦  ';const step=Math.PI*2/txt.length;
  [...txt].forEach((ch,i)=>{x.save();x.translate(c,c);x.rotate(-Math.PI/2+i*step);x.translate(0,-174);x.fillText(ch,0,0);x.restore()});
- heron(x,ink,ink,null,c-112,c-118,2.24,true);
+ if(L.seal&&L.seal!=='heron'){if(mode==='orm')emojiAt(x,L.seal,c,c,190,'rgb(0,215,0)');else emojiAt(x,L.seal,c,c,190)}else heron(x,ink,ink,null,c-112,c-118,2.24,true);
 }
 let sealCol,sealOrm,sealMask;
 
@@ -91,9 +99,9 @@ function cardFront(x,mode){
 }
 function stampAt(x,mode,X,Y,w,h,paper){
  const sc=w/120;x.save();x.translate(X,Y);x.scale(sc,sc);
- if(mode==='color'){x.fillStyle='#fff';x.fillRect(0,0,120,148);x.fillStyle=PAL.seal;x.fillRect(9,9,102,130);heron(x,PAL.ink,PAL.env,PAL.envLight,16,28,.88,false);
+ if(mode==='color'){x.fillStyle='#fff';x.fillRect(0,0,120,148);x.fillStyle=PAL.seal;x.fillRect(9,9,102,130);{const a=stampArt();if(a.emoji)emojiAt(x,a.emoji,60,74,62);else if(a.img){const im=a.img,k=Math.max(94/im.width,88/im.height);x.save();x.beginPath();x.rect(13,27,94,88);x.clip();x.drawImage(im,60-im.width*k/2,71-im.height*k/2,im.width*k,im.height*k);x.restore()}else if(!a.wait)heron(x,PAL.ink,PAL.env,PAL.envLight,16,28,.88,false)}
   x.strokeStyle=PAL.ink;x.lineWidth=1;x.strokeRect(9,9,102,130);x.fillStyle=PAL.ink;x.font='700 7.6px "Familjen Grotesk"';x.textAlign='center';spaced(x,'SEALED HELLO',60,20.5,1.4);
-  x.textAlign='left';x.font='700 23px "Familjen Grotesk"';x.fillText('5',22,134);x.font='700 10px "Familjen Grotesk"';x.fillText('₹',14,124);x.textAlign='right';x.font='700 6.4px "Familjen Grotesk"';x.fillText('GREY HERON',106,133)}
+  x.textAlign='left';x.font='700 23px "Familjen Grotesk"';x.fillText('5',22,134);x.font='700 10px "Familjen Grotesk"';x.fillText('₹',14,124);x.textAlign='right';x.font='700 6.4px "Familjen Grotesk"';x.fillText(stampArt().heron?'GREY HERON':'BY HAND',106,133)}
  else{x.fillStyle='rgb(255,90,90)';x.fillRect(0,0,120,148)}
  x.fillStyle=paper;for(let px=5;px<120;px+=10){x.beginPath();x.arc(px,0,3.6,0,7);x.fill();x.beginPath();x.arc(px,148,3.6,0,7);x.fill()}for(let py=4;py<148;py+=10){x.beginPath();x.arc(0,py,3.6,0,7);x.fill();x.beginPath();x.arc(120,py,3.6,0,7);x.fill()}
  x.restore();
@@ -183,7 +191,7 @@ let flapGeo,flapBase,sealGeo,sealBase,sealGroup,flapPivot,cardPivot,card,envGrou
 const SR=.3,SEG=72,RC=.045;
 function uvRect(geo,w,h,yMin){/* pocket */const p=geo.attributes.position,uv=new Float32Array(p.count*2);for(let i=0;i<p.count;i++){uv[i*2]=p.getX(i)/w+.5;uv[i*2+1]=(p.getY(i)-yMin)/h}geo.setAttribute('uv',new THREE.BufferAttribute(uv,2))}
 function build(){
- sealCol=ptex(512,512,x=>drawSeal(x,'color'));sealOrm=tex(512,512,x=>drawSeal(x,'orm'),false);sealMask=tex(512,512,x=>drawSeal(x,'mask'),false);
+ sealCol=ptex(512,512,x=>drawSeal(x,'color'));sealOrm=ptex(512,512,x=>drawSeal(x,'orm'),false);sealMask=tex(512,512,x=>drawSeal(x,'mask'),false);
  scene.environment=makeEnv();
  scene.add(new THREE.HemisphereLight('#FFFFFF','#D9D6CC',.62));
  const key=new THREE.DirectionalLight('#FFF6EC',.95);key.position.set(-2.4,3.2,6);key.castShadow=true;key.shadow.mapSize.set(2048,2048);
@@ -444,7 +452,7 @@ function nudge(){if(RM||nudging||drag||turning||faceUp==='front'||st==='dress'||
 
 
 /* ---------- the letter: content, sample media, composer, reader ---------- */
-const L={font:'type',text:`Dear night owl,
+const L={seal:'heron',stamp:'heron',font:'type',text:`Dear night owl,
 
 I wasn't sure what to write first, so here's the honest version. For about a year I've been building tiny mechanical keyboards from kits. The third one is finished and it sounds like rain on a tin roof. I've put in a photo and a short clip, because describing a sound is hopeless.
 
@@ -514,7 +522,7 @@ L.accent='#000ECC';L.letterAccent='#000ECC';L.from='';L.to='';L.lining='dither';
 function drawInside(x,w,h){(LINING[L.lining]||LINING.dither)(x,w,h);x.save();x.fillStyle=PAL.env;x.beginPath();x.moveTo(0,h*.28);x.lineTo(w/2,h*.72);x.lineTo(w,h*.28);x.lineTo(w,h);x.lineTo(0,h);x.closePath();x.fill();
  x.strokeStyle='rgba(0,0,0,.18)';x.lineWidth=2;x.beginPath();x.moveTo(0,h*.28);x.lineTo(w/2,h*.72);x.lineTo(w,h*.28);x.stroke();x.restore()}
 function drawPreview(){emit()}
-async function uploadLetter(){const fd=new FormData();fd.append('meta',JSON.stringify({text:L.text,font:L.font,captions:L.photos.slice(0,3).map(p=>p.caption||''),accent:L.accent,letterAccent:L.letterAccent,from:L.from.trim(),to:L.to.trim(),lining:L.lining}));
+async function uploadLetter(){const fd=new FormData();fd.append('meta',JSON.stringify({text:L.text,font:L.font,captions:L.photos.slice(0,3).map(p=>p.caption||''),accent:L.accent,letterAccent:L.letterAccent,from:L.from.trim(),to:L.to.trim(),lining:L.lining,seal:L.seal,stamp:L.stamp}));
  const photos=L.photos.slice(0,3);for(let i=0;i<photos.length;i++)fd.append('photo'+i,await downscale(photos[i].url),'photo-'+i+'.jpg');
  if(L.voices[0]){const b=await (await fetch(L.voices[0].url)).blob();fd.append('voice',b,'voice')}
  let total=0;for(const [,v] of fd.entries())total+=typeof v==='string'?v.length:v.size;if(total>4.2e6)throw new Error('Your letter and its files need to be under 4 MB in total. Try a shorter voice note or fewer photos.');
@@ -522,7 +530,7 @@ async function uploadLetter(){const fd=new FormData();fd.append('meta',JSON.stri
  const j=await r.json().catch(()=>({}));if(r.status===413&&!j.error)throw new Error('Your letter and its files need to be under 4 MB in total. Try a shorter voice note or fewer photos.');if(!r.ok)throw new Error(j.error||'Your letter couldn\'t be saved. Please try again.');return j}
 function writeOwn(){if(hooks.onWriteOwn)hooks.onWriteOwn();else location.href='/sealed-hello'}
 /* a shared link opens as the recipient */
-async function loadShared(id){let r;try{r=await fetch('/api/letters/'+encodeURIComponent(id))}catch(e){return 'offline'}if(r.status===404)return false;if(!r.ok)return 'offline';let d;try{d=await r.json()}catch(e){return 'offline'}if(!d||typeof d.text!=='string')return 'offline';SHARED=d;L.from=typeof d.from==='string'?d.from:'';L.to=typeof d.to==='string'?d.to:'';L.lining=LINING[d.lining]?d.lining:'dither';await applyAccent(d.accent||'#000ECC',{items:false});await applyLetterAccent(d.letterAccent||d.accent||'#000ECC',{items:false});
+async function loadShared(id){let r;try{r=await fetch('/api/letters/'+encodeURIComponent(id))}catch(e){return 'offline'}if(r.status===404)return false;if(!r.ok)return 'offline';let d;try{d=await r.json()}catch(e){return 'offline'}if(!d||typeof d.text!=='string')return 'offline';SHARED=d;L.from=typeof d.from==='string'?d.from:'';L.to=typeof d.to==='string'?d.to:'';L.lining=LINING[d.lining]?d.lining:'dither';L.seal=typeof d.seal==='string'?d.seal:'heron';L.stamp=typeof d.stamp==='string'?d.stamp:'heron';await applyAccent(d.accent||'#000ECC',{items:false});await applyLetterAccent(d.letterAccent||d.accent||'#000ECC',{items:false});
  L.text=d.text;L.font=d.font;L.photos=(d.photos||[]).map((url,i)=>({url,caption:(d.captions||[])[i]||''}));L.video=null;L.voices=[];
  if(d.voice){const pk=await peaks(d.voice);L.voices=[{url:d.voice,p:pk.p,dur:pk.dur}]}return true}
 
@@ -770,7 +778,7 @@ Promise.race([Promise.all(fonts.map(f=>document.fonts.load(f))),new Promise(r=>s
 const API={
  get L(){return L},
  snapshot(){return {inspecting:!!insp,st,faceUp,flapOpen:flapA>.5,turning,stampOn,writing:writingFlag,shared:!!SHARED,muted,
-  accent:L.accent,letterAccent:L.letterAccent,lining:L.lining,font:L.font,from:L.from,to:L.to,text:L.text,
+  accent:L.accent,letterAccent:L.letterAccent,lining:L.lining,seal:L.seal,stamp:L.stamp,font:L.font,from:L.from,to:L.to,text:L.text,
   photos:L.photos.map(p=>({url:p.url,caption:p.caption||''})),voices:L.voices.slice()}},
  linings:LININGS,
  setText(t){L.text=t},
@@ -785,6 +793,8 @@ const API={
  async addVoice(f){if(L.voices.length>=1)return;if(f.size>3e6)throw new Error('The voice note needs to be under 3 MB. Try a shorter one.');const url=URL.createObjectURL(f),pk=await peaks(url);L.voices.push({url,p:pk.p,dur:pk.dur});emit()},
  voiceEl:(v,removable)=>voiceEl(v,removable),
  removeVoice(){L.voices=[];emit()},
+ setSeal(v){L.seal=v||'heron';repaint();emit()},
+ setStamp(v){L.stamp=v||'heron';repaint();if(letterCv)drawLetter();emit()},
  inspectEnvelope(){if(['sealed','desk','dress'].includes(st))inspect(envGroup)},
  putBack:()=>putBack(),
  resetView:()=>resetInspect(),

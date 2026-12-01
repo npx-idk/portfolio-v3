@@ -29,6 +29,8 @@ type Snapshot = {
   accent: string
   letterAccent: string
   lining: string
+  seal: string
+  stamp: string
   font: "hand" | "book" | "type"
   from: string
   to: string
@@ -52,6 +54,8 @@ type Engine = {
   addVoice(f: File): Promise<void>
   voiceEl(v: Voice, removable: boolean): HTMLElement
   removeVoice(): void
+  setSeal(v: string): void
+  setStamp(v: string): void
   setEnvelopeControlsMinimised(m: boolean): void
   inspectEnvelope(): void
   putBack(): void
@@ -353,6 +357,50 @@ function PhotoStrip({ children }: { children: React.ReactNode }) {
           <CaretRight weight="bold" />
         </Button>
       )}
+    </div>
+  )
+}
+
+const SEAL_EMOJI = ["💌", "❤️", "✨", "🌙", "🌸", "🔥", "🍀", "☕", "🎧", "🐱", "🌊", "⭐"]
+/** The first emoji in what was typed, or "" if there isn't one. */
+function firstEmoji(t: string) {
+  const seg = typeof Intl !== "undefined" && "Segmenter" in Intl ? [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(t)].map((g) => g.segment) : [...t]
+  return seg.find((g) => /\p{Extended_Pictographic}/u.test(g) && g.length <= 16) ?? ""
+}
+function HeronMark() {
+  return (
+    <svg viewBox="0 0 100 100" width="20" height="20" aria-hidden="true">
+      <path d="M30 52C38 40 62 38 72 50C80 60 70 72 54 72C42 72 32 64 30 52Z" fill="currentColor" />
+      <path d="M38 50C30 40 40 30 34 20C31 14 36 9 42 11M50 72L48 96M57 72L59 96" stroke="currentColor" strokeWidth="5" fill="none" strokeLinecap="round" />
+    </svg>
+  )
+}
+/** Preset emoji as toggles, plus a field for any emoji. */
+function EmojiChoice({ id, label, value, presets, extra, onChange }: { id: string; label: string; value: string; presets: [string, React.ReactNode, string][]; extra?: React.ReactNode; onChange: (v: string) => void }) {
+  const [typed, setTyped] = useState("")
+  const known = presets.some(([v]) => v === value)
+  return (
+    <div>
+      <Label id={`${id}-label`} className="sh-label">{label}</Label>
+      <ToggleGroup id={id} type="single" spacing={1} value={known ? value : ""} onValueChange={(v) => v && onChange(v)} aria-labelledby={`${id}-label`} className="flex-wrap">
+        {presets.map(([v, face, name]) => (
+          <ToggleGroupItem key={v} value={v} aria-label={name} className="sh-emoji">{face}</ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+      <div className="mt-2 flex items-center gap-2">
+        {extra}
+        <Input
+          aria-label={`Any emoji for the ${label.toLowerCase()}`}
+          placeholder="Any emoji"
+          className={cn("sh-emoji-in", !known && value !== "heron" && "is-on")}
+          value={typed}
+          onChange={(e) => {
+            setTyped(e.target.value)
+            const em = firstEmoji(e.target.value)
+            if (em) onChange(id === "stampPick" ? `emoji:${em}` : em)
+          }}
+        />
+      </div>
     </div>
   )
 }
@@ -670,6 +718,29 @@ export default function SealedHello({ letterId, standalone = false }: { letterId
               </div>
               </div>
               <div className="grid gap-4">
+              <EmojiChoice
+                id="sealPick"
+                label="Seal"
+                value={snap.seal}
+                presets={[["heron", <HeronMark key="h" />, "Heron"], ...SEAL_EMOJI.map((e): [string, React.ReactNode, string] => [e, e, e])]}
+                onChange={(v) => engine.setSeal(v)}
+              />
+              <EmojiChoice
+                id="stampPick"
+                label="Stamp"
+                value={snap.stamp}
+                presets={[
+                  ["heron", <HeronMark key="h" />, "Heron"],
+                  ...(snap.seal !== "heron" ? [["seal", snap.seal, "Same as the seal"] as [string, React.ReactNode, string]] : []),
+                  ...snap.photos.map((ph, i): [string, React.ReactNode, string] => [
+                    `photo:${i}`,
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img key={ph.url} src={ph.url} alt="" className="size-full object-cover" />,
+                    `Photo ${i + 1}`,
+                  ]),
+                ]}
+                onChange={(v) => engine.setStamp(v)}
+              />
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="grid gap-1.5">
                   <Label htmlFor="fromIn" className="sh-label">From</Label>
