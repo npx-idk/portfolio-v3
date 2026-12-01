@@ -194,7 +194,7 @@ function build(){
  sealCol=ptex(512,512,x=>drawSeal(x,'color'));sealOrm=ptex(512,512,x=>drawSeal(x,'orm'),false);sealMask=tex(512,512,x=>drawSeal(x,'mask'),false);
  scene.environment=makeEnv();
  scene.add(new THREE.HemisphereLight('#FFFFFF','#D9D6CC',.62));
- const key=new THREE.DirectionalLight('#FFF6EC',.95);key.position.set(-2.4,3.2,6);key.castShadow=true;key.shadow.mapSize.set(2048,2048);
+ const key=new THREE.DirectionalLight('#FFF6EC',.8);key.position.set(.35,-1.4,7.5);key.castShadow=true;key.shadow.mapSize.set(2048,2048);
  Object.assign(key.shadow.camera,{left:-4,right:4,top:4,bottom:-4,near:1,far:20});key.shadow.radius=4;key.shadow.bias=-.0004;scene.add(key);
  glint=new THREE.PointLight('#ffffff',0,8);glint.position.set(0,0,3);scene.add(glint);
  scene.background.set(PAL.desk);const tt=ptex(256,256,(x,w,h)=>{x.fillStyle=PAL.desk;x.fillRect(0,0,w,h);grain(x,w,h,5);x.strokeStyle=PAL.grid;x.lineWidth=3;x.beginPath();x.moveTo(0,1.5);x.lineTo(w,1.5);x.moveTo(1.5,0);x.lineTo(1.5,h);x.stroke()});tt.wrapS=tt.wrapT=THREE.RepeatWrapping;tt.repeat.set(110,110);
