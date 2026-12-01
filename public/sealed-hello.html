@@ -177,7 +177,7 @@ function paletteFrom(hex){hex=hex.toUpperCase();const [l,c,h]=toOklch(hex),paper
  let il=Math.min(l,.45),ink=contrast(hex,paper)>=7?hex:fromOklch(il,c*.8,h);while(contrast(ink,paper)<7&&il>0){il-=.03;ink=fromOklch(il,c*.8,h)}
  let ul=l,ui=hex;while(contrast(ui,'#FFFFFF')<4.5&&ul>0){ul-=.03;ui=fromOklch(ul,c,h)}
  const P={accent:hex,env,envDeep:fromOklch(el-.06,c,h),envFlap:fromOklch(el+.02,c,h),envLight:fromOklch(Math.min(el+.14,.93),c,h),lining:fromOklch(.95,c*.25,h),paper,rule:mix('#E3E2EA',hex,.06),ink,
-  seal:fromOklch(.86,c*.35,h),sealInk:ink,tape:fromOklch(.9,c*.3,h),desk,grid:mix('#D9D7E3',hex,.05),ui,uiText:'#FFFFFF',tint:fromOklch(.96,c*.15,h)};
+  seal:(()=>{const ef=fromOklch(el+.02,c,h);let sl=.86,sc=fromOklch(sl,c*.35,h);if(contrast(sc,ef)<1.5){sl=el>.6?.5:.92;sc=fromOklch(sl,c*.35,h)}return sc})(),sealInk:ink,tape:fromOklch(.9,c*.3,h),desk,grid:mix('#D9D7E3',hex,.05),ui,uiText:'#FFFFFF',tint:fromOklch(.96,c*.15,h)};
  P.liningInk=env;P.onEnv=contrast('#FFFFFF',env)>=contrast(ink,env)?'#FFFFFF':ink;return P}
 let PAL=paletteFrom('#000ECC'),slabMat=null,letterBackMat=null;const PAINT=[];
 function ptex(w,h,draw,srgb=true){const t=tex(w,h,draw,srgb);PAINT.push([t,draw]);return t}
@@ -253,7 +253,7 @@ function cardBack(x,mode){
 
 /* ---------- envelope front: from, for, stamp, postmark ---------- */
 function fitName(x,t,maxW,size,min,face){let px=size;x.font=`${px}px ${face}`;while(x.measureText(t).width>maxW&&px>min){px-=2;x.font=`${px}px ${face}`}
- if(x.measureText(t).width>maxW){while(t.length>1&&x.measureText(t+'…').width>maxW)t=t.slice(0,-1);t+='…'}return t}
+ if(x.measureText(t).width>maxW){let a=[...t];while(a.length>1&&x.measureText(a.join('')+'…').width>maxW)a.pop();t=a.join('')+'…'}return t}
 function sealDate(){const d=SHARED&&SHARED.createdAt?new Date(SHARED.createdAt):new Date();return [d.getDate()+' '+d.toLocaleString('en',{month:'short'}).toUpperCase(),String(d.getFullYear())]}
 function drawFront(x,w,h){const FW=1024,FH=683;x.save();x.setTransform(w/FW,0,0,h/FH,0,0);
  x.fillStyle=PAL.env;x.fillRect(0,0,FW,FH);x.restore();if(w>300)grain(x,w,h,18);x.save();x.setTransform(w/FW,0,0,h/FH,0,0);
@@ -398,12 +398,12 @@ function setFlap(a,wob=0){
  const k=Math.max(0,Math.min(1,(a-.45)/.4));flapPivot.position.z=.032-.04*k*k*(3-2*k)}
 function placeCard(){cardPivot.position.set(0,CARD0.y+pull*1.78,CARD0.z);const k=Math.max(0,Math.min(1,(pull-.68)/.32));cardPivot.rotation.x=k*k*.55}
 let faceUp='back',turning=false;
-function syncTurnBtn(){const b=$('#turnBtn');if(!b)return;b.hidden=!(st==='sealed'||st==='desk');b.textContent=faceUp==='front'?'Back to the seal':'Turn over';b.disabled=turning}
-function turnOver(){if(turning||drag||!(st==='sealed'||st==='desk'))return Promise.resolve(false);turning=true;audio();SFX.flap();syncTurnBtn();
+function syncTurnBtn(){const b=$('#turnBtn');if(!b)return;b.hidden=!(st==='sealed'||st==='desk');const t=faceUp==='front'?(st==='sealed'?'Back to the seal':'Turn back'):'Turn over';if(b.textContent!==t)b.textContent=t;b.disabled=turning}
+function turnOver(o={}){if(turning||drag||!(st==='sealed'||st==='desk'))return Promise.resolve(false);turning=true;audio();SFX.flap();syncTurnBtn();
  const r0=envGroup.rotation.x,r1=faceUp==='back'?Math.PI:0,z0=envGroup.position.z,sealed=st==='sealed';
- return new Promise(res=>tween(RM?.05:.9,k=>{envGroup.rotation.x=r0+(r1-r0)*k;envGroup.position.z=z0+Math.sin(k*Math.PI)*.6},eio,()=>{
+ return new Promise(res=>tween(RM?.05:.9,k=>{envGroup.rotation.x=r0+(r1-r0)*k;envGroup.position.z=z0+Math.sin(k*Math.PI)*(EH/2+.25)},eio,()=>{
   envGroup.rotation.x=r1;envGroup.position.z=z0;faceUp=r1?'front':'back';turning=false;SFX.land();lastAct=performance.now();
-  if(sealed){camFrame=faceUp==='front'?'open':'sealed';hint(faceUp==='front'?'Turn it back over to peel the seal':'Peel the seal: grab its edge and pull')}
+  if(sealed&&!o.quiet){hint(faceUp==='front'?'Turn it back over to peel the seal':'Peel the seal: grab its edge and pull')}
   syncTurnBtn();res(true)}))}
 setInterval(syncTurnBtn,250);
 window.turnOver=turnOver;Object.defineProperty(window,'faceUp',{get:()=>faceUp});
@@ -432,7 +432,7 @@ let drag=null,ptr={x:0,y:0,in:false},lastF=0,lastP=0,lastT=0;
 function setRay(e){const r=canvas.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ndc,cam)}
 function onPlane(z){const p=new THREE.Plane(new THREE.Vector3(0,0,1),-z);return ray.ray.intersectPlane(p,new THREE.Vector3())}
 function hitEnv(){return ray.intersectObject(envGroup,true).length>0}
-canvas.addEventListener('pointerdown',e=>{audio();if(AC&&AC.state==='suspended')AC.resume();setRay(e);lastAct=performance.now();
+canvas.addEventListener('pointerdown',e=>{audio();if(AC&&AC.state==='suspended')AC.resume();setRay(e);lastAct=performance.now();if(turning)return;
  if(st==='sealed'&&faceUp==='front'){if(hitEnv())turnOver();return}
  if(st==='sealed'){const h=ray.intersectObject(sealGroup.userData.hit,false)[0];if(!h)return;const l=sealGroup.worldToLocal(h.point.clone());setGrab(l.x,l.y);drag={kind:'peel',z:sealGroup.position.z};}
  else if(st==='open'&&hitEnv()){drag={kind:'flap',y0:onPlane(.03).y,a0:flapA,moved:0}}
@@ -593,7 +593,7 @@ function showShare(url){$('#shareUrl').value=url;$('#copied').textContent='';$('
 $('#copyLink').onclick=async()=>{const u=$('#shareUrl');try{await navigator.clipboard.writeText(u.value);$('#copied').textContent='Link copied.'}catch(e){u.focus();u.select();$('#copied').textContent='Select the link and copy it.'}};
 $('#shareLink').onclick=()=>navigator.share({title:'A letter for you',url:$('#shareUrl').value}).catch(()=>{});
 $('#openSelf').onclick=()=>{$('#shareOv').classList.remove('on');canvas.focus({preventScroll:true})};
-$('#writeAnother').onclick=()=>{$('#shareOv').classList.remove('on');L.from='';L.to='';SHARED=null;L.text='';L.photos=[];L.voices=[];L.video=null;openWriter()};
+$('#writeAnother').onclick=()=>{$('#shareOv').classList.remove('on');L.from='';L.to='';SHARED=null;refreshFront();L.text='';L.photos=[];L.voices=[];L.video=null;openWriter()};
 function writeOwn(){location.href=location.pathname}
 $('#ownBtn').onclick=writeOwn;$('#goneWrite').onclick=writeOwn;
 /* a shared link opens as the recipient */
@@ -775,7 +775,7 @@ function closePeek(){$('#peekbar').hidden=true;$('#hint').style.visibility='';st
 function takeAll(){const kids=items.filter(i=>i.inSleeve);kids.forEach((it,j)=>wait(j*.2,()=>takeOut(it)))}
 
 /* sealing: the letter rises, folds and slides in; the flap closes; the seal presses down */
-async function packUp(){closeWriter();closeReader();await buildItems();await drawLetter();audio();
+async function packUp(){closeWriter();closeReader();refreshFront();await buildItems();await drawLetter();audio();
  killTweens();st='busy';desk=[];hovered=focused=null;revealPending=false;glint.intensity=0;
  envGroup.position.set(0,0,0);envGroup.rotation.set(0,0,0);faceUp='back';turning=false;envGroup.visible=true;flapA=1;setFlap(1);
  if(sealGroup.parent!==envGroup)envGroup.add(sealGroup);sealGroup.visible=false;setGrab(.7,-.7);setPeel(0);sealGroup.position.set(0,EH/2-FD,.039);sealGroup.rotation.set(0,0,-.08);sealGroup.scale.setScalar(1);
@@ -799,18 +799,18 @@ async function packUp(){closeWriter();closeReader();await buildItems();await dra
     wait(.3,()=>{SFX.flap();tween(1.1,k=>{flapA=1-k;setFlap(flapA)},eio,()=>{camFrame='sealed';
      const z0=sealGroup.position.z;sealGroup.position.z=z0+1.1;sealGroup.scale.setScalar(1.45);sealGroup.rotation.z=-.98;
      wait(.45,()=>{sealGroup.visible=true;tween(.5,k=>{sealGroup.position.z=z0+(1-k)*1.1;sealGroup.scale.setScalar(1.45-.45*k);sealGroup.rotation.z=-.08-(1-k)*.9},k=>k*k,()=>{SFX.press();
-      tween(.25,k=>{const q=Math.sin(k*Math.PI)*.07;sealGroup.scale.set(1+q,1+q,1)},k=>k,()=>{sealGroup.scale.setScalar(1);st='sealed';hint('Sealed');lastAct=performance.now();wait(.5,()=>turnOver().then(()=>{if(afterSeal){const f=afterSeal;afterSeal=null;f()}}))})})})})})})}))}
+      tween(.25,k=>{const q=Math.sin(k*Math.PI)*.07;sealGroup.scale.set(1+q,1+q,1)},k=>k,()=>{sealGroup.scale.setScalar(1);st='sealed';hint('Sealed');lastAct=performance.now();wait(.5,()=>turnOver({quiet:true}).then(()=>{if(afterSeal){const f=afterSeal;afterSeal=null;f()}}))})})})})})})}))}
 }
 /* ---------- loop ---------- */
 let prev=performance.now(),tilt={x:0,y:0};
 const PREVIEW=new URLSearchParams(location.search).has('at');
 function frame(now){try{frame2(now)}catch(e){console.log('FRAMEERR',e.message);if(!SNAP)requestAnimationFrame(frame)}}
 function frame2(now){const dt=Math.min(PREVIEW?.6:.05,(now-prev)/1000);prev=now;
- camFrame=st==='busy'?camFrame:st;const ct=camTarget(),ck=RM||SNAP?1:1-Math.pow(.12,dt);camK.d+=(ct.d-camK.d)*ck;camK.y+=(ct.y-camK.y)*ck;camK.t+=(ct.t-camK.t)*ck;camK.x+=(ct.x-camK.x)*ck;placeCam();
+ camFrame=st==='busy'?camFrame:(st==='sealed'&&faceUp==='front')?'open':st;const ct=camTarget(),ck=RM||SNAP?1:1-Math.pow(.12,dt);camK.d+=(ct.d-camK.d)*ck;camK.y+=(ct.y-camK.y)*ck;camK.t+=(ct.t-camK.t)*ck;camK.x+=(ct.x-camK.x)*ck;placeCam();
  for(let i=tweens.length-1;i>=0;i--){const tw=tweens[i];tw.t+=dt;const k=Math.min(1,tw.t/tw.dur);tw.fn(tw.ease(k));if(k>=1){tweens.splice(i,1);tw.done&&tw.done()}}
  if(!drag&&st!=='busy'&&st!=='card'&&st!=='desk'&&st!=='peek'&&now-lastAct>4200)nudge();
  if(st==='peek'&&sleeve){const tx=ptr.in?ptr.x:Math.sin(now/1800)*.5,ty=ptr.in?ptr.y:Math.cos(now/2300)*.4;peekTilt.x+=(-ty*.22-peekTilt.x)*.08;peekTilt.y+=(tx*.32-peekTilt.y)*.08;sleeve.root.rotation.set(FR.peek[2]+peekTilt.x,peekTilt.y,0)}
- if(st==='desk')desk.forEach(d=>{const tg=d===focused?.5:d.drag?.28:d===hovered?.08:0;d.lift+=(tg-d.lift)*Math.min(1,dt*12);d.root.position.z=d.base+d.lift});
+ if(st==='desk')desk.forEach(d=>{const tg=d===focused?.5:d.drag?.28:d===hovered?.08:0;d.lift+=(tg-d.lift)*Math.min(1,dt*12);if(!(turning&&d.root===envGroup))d.root.position.z=d.base+d.lift});
  if(st==='card'&&present){const idle=!ptr.in||now-lastAct>2500;const tx=idle&&!RM?Math.sin(now/1900)*.32:ptr.x*.42,ty=idle&&!RM?Math.cos(now/2400)*.2:ptr.y*.3;
   tilt.x+=(ty*-1-tilt.x)*.08;tilt.y+=(tx-tilt.y)*.08;cardFlip+=(cardFlipT-cardFlip)*.12;
   card.rotation.set(tilt.x*.25,tilt.y*.25,0);glint.position.set(tx*3,FR.card[1]+ty*2.2,present.z+1.6)}
