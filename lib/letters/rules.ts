@@ -4,6 +4,10 @@ export interface LetterMeta {
   text: string
   font: LetterFont
   captions: string[]
+  /** #RRGGBB, uppercase */
+  accent: string
+  from: string
+  to: string
 }
 
 export interface StoredLetter extends LetterMeta {
@@ -22,6 +26,7 @@ export const LIMITS = {
   voiceBytes: 3_000_000,
   text: 5000,
   caption: 120,
+  names: 40,
   ttlSeconds: 2_592_000, // 30 days
   perHour: 10,
 } as const
@@ -61,7 +66,18 @@ export function validateMeta(
   const captions = raw.slice(0, LIMITS.photos).map((c) => (typeof c === "string" ? c.trim() : ""))
   if (captions.some((c) => c.length > LIMITS.caption))
     return { ok: false, error: `Captions can be up to ${LIMITS.caption} characters.` }
-  return { ok: true, meta: { text, font, captions } }
+  let accent = "#000ECC"
+  if (o.accent !== undefined) {
+    if (typeof o.accent !== "string" || !/^#[0-9a-fA-F]{6}$/.test(o.accent))
+      return { ok: false, error: "Pick a colour for your letter." }
+    accent = o.accent.toUpperCase()
+  }
+  const name = (v: unknown) => (typeof v === "string" ? v.trim() : "")
+  const from = name(o.from)
+  const to = name(o.to)
+  if (from.length > LIMITS.names || to.length > LIMITS.names)
+    return { ok: false, error: `Names can be up to ${LIMITS.names} characters.` }
+  return { ok: true, meta: { text, font, captions, accent, from, to } }
 }
 
 type FileInfo = { type: string; size: number }
