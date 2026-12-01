@@ -103,6 +103,13 @@ body{background:var(--desk);color:#0A0A0A;font:15px/1.4 "Geist",system-ui,sans-s
 .names{display:flex;gap:12px;margin-top:16px;flex-wrap:wrap}.names label{flex:1 1 150px;display:flex;flex-direction:column;gap:6px;font:500 12px "JetBrains Mono",monospace;color:#737373}
 .names input{all:unset;box-sizing:border-box;height:44px;padding:0 12px;border:1px solid #E5E5E5;border-radius:6px;font:25px "Caveat",cursive;color:var(--ink);background:#fff;-webkit-user-select:text;user-select:text}
 .names input:focus-visible{border-color:var(--acc);outline:2px solid var(--acc);outline-offset:1px}
+.envp{position:fixed;z-index:6;right:16px;top:72px;bottom:16px;width:340px;overflow:auto;background:#fff;border:1px solid #E5E5E5;border-radius:10px;box-shadow:0 30px 60px -40px rgba(0,0,0,.35);padding:22px;color:#0A0A0A;-webkit-user-select:text;user-select:text;animation:sheetin .5s cubic-bezier(.2,.8,.2,1)}
+.envp[hidden]{display:none}.envp h2{font:700 24px/1.1 "Libre Caslon Text",serif;margin:0;color:var(--acc)}.envp .sub{margin:6px 0 4px;color:#737373;font-size:14px;line-height:1.4}.envp .lbl{margin-top:16px}
+.envp-act{display:flex;gap:8px;margin-top:18px;flex-wrap:wrap}.envp-act .btn{flex:1 1 auto;justify-content:center}
+.envp-foot{position:sticky;bottom:-22px;margin:16px -22px -22px;padding:14px 22px;background:#fff;display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid #E5E5E5}
+.envp .sw{gap:6px}.envp .sw button,.envp .sw .any{width:29px;height:29px;border-width:2px}.envp .names{gap:10px;margin-top:14px}.envp .names label{flex:1 1 120px}.envp .lin canvas{width:52px;height:33px}.envp .lin{gap:6px}
+.linkb{all:unset;cursor:pointer;font:500 13px "JetBrains Mono",monospace;color:#737373;text-decoration:underline;text-underline-offset:3px;min-height:44px;display:inline-flex;align-items:center}.linkb:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (max-width:760px){.envp{left:0;right:0;bottom:0;top:auto;width:auto;max-height:54vh;border-radius:14px 14px 0 0;padding:18px 16px 16px}.envp-foot{bottom:-16px;margin:16px -16px -16px;padding:12px 16px calc(12px + env(safe-area-inset-bottom))}.envp .sub{display:none}}
 .prev{display:flex;flex-direction:column;gap:12px;flex:none}.prev canvas{width:240px;height:160px;border-radius:4px;box-shadow:0 18px 30px -18px rgba(0,0,0,.4)}
 .lin{display:flex;flex-wrap:wrap;gap:8px}.lin button{all:unset;box-sizing:border-box;cursor:pointer;border-radius:6px;border:2px solid transparent;padding:2px;line-height:0}.lin canvas{width:56px;height:36px;border-radius:3px;box-shadow:0 0 0 1px #E5E5E5}
 .lin button[aria-pressed=true]{border-color:var(--acc)}.lin button:focus-visible{outline:2px solid #0A0A0A;outline-offset:2px}
@@ -117,22 +124,27 @@ body{background:var(--desk);color:#0A0A0A;font:15px/1.4 "Geist",system-ui,sans-s
 <div class="brand">Sealed Hello</div>
 <div class="ctrl"><button id="snd" aria-pressed="true">Sound on</button><button id="turnBtn" hidden>Turn over</button><button id="again">Open again</button><button id="writeBtn" class="pri">Write</button><button id="ownBtn" class="pri" hidden>Write your own</button></div>
 <section class="ov" id="write" aria-label="Write a letter"><div class="sheet">
- <div class="row"><div><h2>Write a letter</h2><p class="sub">Seal it to get a link. Whoever opens it gets the envelope, the seal and your letter inside.</p></div>
+ <div class="row"><div><h2>Write a letter</h2><p class="sub">Write your letter first. Next you'll put it in an envelope, make the envelope yours and seal it.</p></div>
  <div class="seg" id="fontSeg" role="group" aria-label="Letter style"><button data-f="hand" aria-pressed="true">Handwritten</button><button data-f="book" aria-pressed="false">Book</button><button data-f="type" aria-pressed="false">Typewriter</button></div></div>
- <div class="mk"><div class="mk-l">
-  <p class="lbl" id="colLbl">Colour</p><div class="sw" id="swatches" role="group" aria-labelledby="colLbl"><button data-c="#000ECC" style="--c:#000ECC" aria-label="Cobalt" aria-pressed="true"></button><button data-c="#E4572E" style="--c:#E4572E" aria-label="Tomato" aria-pressed="false"></button><button data-c="#F2A900" style="--c:#F2A900" aria-label="Marigold" aria-pressed="false"></button><button data-c="#2D6A3E" style="--c:#2D6A3E" aria-label="Forest" aria-pressed="false"></button><button data-c="#127A7A" style="--c:#127A7A" aria-label="Teal" aria-pressed="false"></button><button data-c="#6B2D6B" style="--c:#6B2D6B" aria-label="Plum" aria-pressed="false"></button><button data-c="#D94F7A" style="--c:#D94F7A" aria-label="Rose" aria-pressed="false"></button><button data-c="#1A1A1A" style="--c:#1A1A1A" aria-label="Ink" aria-pressed="false"></button><label class="any" title="Any colour"><input type="color" id="anyCol" value="#000ecc" aria-label="Any colour"></label></div>
-  <p class="lbl" id="linLbl" style="margin-top:16px">Lining</p><div class="lin" id="linings" role="group" aria-labelledby="linLbl"><button data-l="dither" aria-label="Dither" aria-pressed="true"><canvas width="112" height="72"></canvas></button><button data-l="airmail" aria-label="Airmail" aria-pressed="false"><canvas width="112" height="72"></canvas></button><button data-l="dots" aria-label="Dots" aria-pressed="false"><canvas width="112" height="72"></canvas></button><button data-l="waves" aria-label="Waves" aria-pressed="false"><canvas width="112" height="72"></canvas></button><button data-l="checks" aria-label="Checks" aria-pressed="false"><canvas width="112" height="72"></canvas></button><button data-l="confetti" aria-label="Confetti" aria-pressed="false"><canvas width="112" height="72"></canvas></button></div>
-  <div class="names"><label>From<input id="fromIn" maxlength="40" placeholder="Your name or a nickname" autocomplete="off"></label><label>To<input id="toIn" maxlength="40" placeholder="Who it's for" autocomplete="off"></label></div>
- </div><div class="prev"><canvas id="frontPrev" width="480" height="320" role="img" aria-label="Preview of the front of your envelope"></canvas><canvas id="insidePrev" width="480" height="320" role="img" aria-label="Preview of the inside of your envelope"></canvas></div></div>
+ <div class="mk"><div class="mk-l"><p class="lbl" id="lcolLbl">Letter colour</p><div class="sw" id="lswatches" role="group" aria-labelledby="lcolLbl"><button data-c="#000ECC" style="--c:#000ECC" aria-label="Cobalt" aria-pressed="true"></button><button data-c="#E4572E" style="--c:#E4572E" aria-label="Tomato" aria-pressed="false"></button><button data-c="#F2A900" style="--c:#F2A900" aria-label="Marigold" aria-pressed="false"></button><button data-c="#2D6A3E" style="--c:#2D6A3E" aria-label="Forest" aria-pressed="false"></button><button data-c="#127A7A" style="--c:#127A7A" aria-label="Teal" aria-pressed="false"></button><button data-c="#6B2D6B" style="--c:#6B2D6B" aria-label="Plum" aria-pressed="false"></button><button data-c="#D94F7A" style="--c:#D94F7A" aria-label="Rose" aria-pressed="false"></button><button data-c="#1A1A1A" style="--c:#1A1A1A" aria-label="Ink" aria-pressed="false"></button><label class="any" title="Any colour"><input type="color" id="lanyCol" value="#000ecc" aria-label="Any letter colour"></label></div></div></div>
  <div class="paper f-hand" id="paper"><textarea id="txt" aria-label="Your letter" spellcheck="true"></textarea></div>
  <p class="note" id="wc"></p>
  <div class="tb"><button id="addPh">+ Photos</button><button id="addVo">+ Voice note</button>
  <input type="file" id="inPh" accept="image/*" multiple hidden><input type="file" id="inVo" accept="audio/*" hidden></div>
  <p class="note" id="attNote">Up to 3 photos and one voice note (an audio file up to 3 MB). Anyone with the link can see them.</p>
  <div class="att" id="att"></div>
- <div class="foot"><span class="note" style="margin:0">Photos, voice notes and video are pinned to your letter and stay on it. Sample letter and media, made on this page.</span><div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px"><button class="btn pri" id="sealBtn">Seal it</button><p class="note" id="sealErr" role="alert" style="margin:0;color:#B42318"></p></div></div>
+ <div class="foot"><span class="note" style="margin:0">Photos and voice notes are pinned to your letter. Next, you'll dress the envelope.</span><div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px"><button class="btn pri" id="packBtn">Put it in the envelope</button><p class="note" id="packErr" role="alert" style="margin:0;color:#B42318"></p></div></div>
 </div></section>
 <div class="peekbar" id="peekbar" hidden><span>Tap something to take it out</span><button id="takeAll">Take everything out</button><button id="putDown">Put it down</button></div>
+<aside class="envp" id="envPanel" aria-label="Your envelope" hidden>
+ <h2>The envelope</h2><p class="sub">Your letter is inside. Make the envelope yours, then seal it.</p>
+ <p class="lbl" id="colLbl">Colour</p><div class="sw" id="swatches" role="group" aria-labelledby="colLbl"><button data-c="#000ECC" style="--c:#000ECC" aria-label="Cobalt" aria-pressed="true"></button><button data-c="#E4572E" style="--c:#E4572E" aria-label="Tomato" aria-pressed="false"></button><button data-c="#F2A900" style="--c:#F2A900" aria-label="Marigold" aria-pressed="false"></button><button data-c="#2D6A3E" style="--c:#2D6A3E" aria-label="Forest" aria-pressed="false"></button><button data-c="#127A7A" style="--c:#127A7A" aria-label="Teal" aria-pressed="false"></button><button data-c="#6B2D6B" style="--c:#6B2D6B" aria-label="Plum" aria-pressed="false"></button><button data-c="#D94F7A" style="--c:#D94F7A" aria-label="Rose" aria-pressed="false"></button><button data-c="#1A1A1A" style="--c:#1A1A1A" aria-label="Ink" aria-pressed="false"></button><label class="any" title="Any colour"><input type="color" id="anyCol" value="#000ecc" aria-label="Any colour"></label></div>
+ <p class="lbl" id="linLbl" style="margin-top:16px">Lining</p><div class="lin" id="linings" role="group" aria-labelledby="linLbl"><button data-l="dither" aria-label="Dither" aria-pressed="true"><canvas width="112" height="72"></canvas></button><button data-l="airmail" aria-label="Airmail" aria-pressed="false"><canvas width="112" height="72"></canvas></button><button data-l="dots" aria-label="Dots" aria-pressed="false"><canvas width="112" height="72"></canvas></button><button data-l="waves" aria-label="Waves" aria-pressed="false"><canvas width="112" height="72"></canvas></button><button data-l="checks" aria-label="Checks" aria-pressed="false"><canvas width="112" height="72"></canvas></button><button data-l="confetti" aria-label="Confetti" aria-pressed="false"><canvas width="112" height="72"></canvas></button></div>
+ <div class="names"><label>From<input id="fromIn" maxlength="40" placeholder="Your name or a nickname" autocomplete="off"></label><label>To<input id="toIn" maxlength="40" placeholder="Who it's for" autocomplete="off"></label></div>
+ <div class="envp-act"><button class="btn" id="envTurn">Turn over</button><button class="btn" id="envFlap">Close flap</button></div>
+ <p class="note" id="envErr" role="alert" style="color:#B42318;margin:10px 0 0"></p>
+ <div class="envp-foot"><button class="linkb" id="envBack">Back to the letter</button><button class="btn pri" id="envSeal">Seal it</button></div>
+</aside>
 <section class="ov read" id="read" aria-label="Your letter"><div class="sheet" id="readSheet"></div></section>
 <section class="ov" id="shareOv" aria-label="Your link"><div class="sheet" style="max-width:560px">
  <h2>Sealed. Here's your link.</h2><p class="sub">Send it to anyone. It opens for 30 days.</p>
@@ -185,12 +197,16 @@ function paletteFrom(hex){hex=hex.toUpperCase();const [l,c,h]=toOklch(hex),paper
 let PAL=paletteFrom('#000ECC'),slabMat=null,letterBackMat=null;const PAINT=[];
 function repaint(){PAINT.forEach(([t,d])=>{const c=t.image,x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);d(x,c.width,c.height);t.needsUpdate=true})}
 function ptex(w,h,draw,srgb=true){const t=tex(w,h,draw,srgb);PAINT.push([t,draw]);return t}
-async function applyAccent(hex,o={}){if(!/^#[0-9a-fA-F]{6}$/.test(hex||''))hex='#000ECC';PAL=paletteFrom(hex);L.accent=PAL.accent;
- const st_=document.documentElement.style;[['--accent',PAL.accent],['--acc',PAL.ui],['--ink',PAL.ink],['--paper',PAL.paper],['--desk',PAL.desk],['--grid',PAL.grid],['--tint',PAL.tint]].forEach(([k,v])=>st_.setProperty(k,v));
- if(!slabMat)return;
- repaint();
- scene.background.set(PAL.desk);slabMat.color.set(PAL.envDeep);if(letterBackMat)letterBackMat.color.set(PAL.paper);
- if(o.items!==false&&items.length)await buildItems();if(letterCv)await drawLetter();if(window.drawPreview)drawPreview()}
+let LPAL=PAL;
+function setUi(P){const st_=document.documentElement.style;[['--accent',P.accent],['--acc',P.ui],['--desk',P.desk],['--grid',P.grid],['--tint',P.tint]].forEach(([k,v])=>st_.setProperty(k,v))}
+const writing=()=>{const w=document.getElementById('write');return !!w&&w.classList.contains('on')};
+/* envelope colour: outside, lining, seal, stamp, front, desk, buttons */
+async function applyAccent(hex,o={}){if(!/^#[0-9a-fA-F]{6}$/.test(hex||''))hex='#000ECC';PAL=paletteFrom(hex);L.accent=PAL.accent;if(!writing())setUi(PAL);
+ if(!slabMat)return;repaint();scene.background.set(PAL.desk);slabMat.color.set(PAL.envDeep);if(window.drawPreview)drawPreview()}
+/* letter colour: paper, ink, rules, tape */
+async function applyLetterAccent(hex,o={}){if(!/^#[0-9a-fA-F]{6}$/.test(hex||''))hex='#000ECC';LPAL=paletteFrom(hex);L.letterAccent=LPAL.accent;
+ const st_=document.documentElement.style;st_.setProperty('--ink',LPAL.ink);st_.setProperty('--paper',LPAL.paper);if(writing())setUi(LPAL);
+ if(letterBackMat)letterBackMat.color.set(LPAL.paper);if(o.items!==false&&items.length)await buildItems();if(letterCv)await drawLetter();if(window.syncLetterSwatches)syncLetterSwatches()}
 function grain(x,w,h,amt=7){const d=x.getImageData(0,0,w,h),p=d.data;for(let i=0;i<p.length;i+=4){const n=(Math.random()-.5)*amt;p[i]+=n;p[i+1]+=n;p[i+2]+=n}x.putImageData(d,0,0)}
 function spaced(x,t,cx,y,sp,align='center'){const ta=x.textAlign;x.textAlign='left';const ws=[...t].map(c=>x.measureText(c).width),tot=ws.reduce((a,b)=>a+b,0)+sp*(t.length-1);let px=align==='center'?cx-tot/2:cx;[...t].forEach((c,i)=>{x.fillText(c,px,y);px+=ws[i]+sp});x.textAlign=ta}
 function tex(w,h,draw,srgb=true){const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');draw(x,w,h);const t=new THREE.CanvasTexture(c);if(srgb)t.encoding=THREE.sRGBEncoding;t.anisotropy=Math.min(8,R.capabilities.getMaxAnisotropy());return t}
@@ -436,8 +452,8 @@ function setFlap(a,wob=0){
  const k=Math.max(0,Math.min(1,(a-.45)/.4));flapPivot.position.z=.032-.04*k*k*(3-2*k)}
 function placeCard(){cardPivot.position.set(0,CARD0.y+pull*1.78,CARD0.z);const k=Math.max(0,Math.min(1,(pull-.68)/.32));cardPivot.rotation.x=k*k*.55}
 let faceUp='back',turning=false;
-function syncTurnBtn(){const b=$('#turnBtn');if(!b)return;b.hidden=!(st==='sealed'||st==='desk');const t=faceUp==='front'?(st==='sealed'?'Back to the seal':'Turn back'):'Turn over';if(b.textContent!==t)b.textContent=t;b.disabled=turning}
-function turnOver(o={}){if(turning||drag||stampBusy||!(st==='sealed'||st==='desk'))return Promise.resolve(false);turning=true;audio();SFX.flap();syncTurnBtn();
+function syncTurnBtn(){syncEnvBtns();const b=$('#turnBtn');if(!b)return;b.hidden=!(st==='sealed'||st==='desk');const t=faceUp==='front'?(st==='sealed'?'Back to the seal':'Turn back'):'Turn over';if(b.textContent!==t)b.textContent=t;b.disabled=turning}
+function turnOver(o={}){if(st==='dress'&&faceUp==='back'&&flapA>.02&&!turning)return setFlapOpen(false).then(()=>turnOver(o));if(turning||drag||stampBusy||!(st==='sealed'||st==='desk'||st==='dress'))return Promise.resolve(false);turning=true;audio();SFX.flap();syncTurnBtn();
  const r0=envGroup.rotation.x,r1=faceUp==='back'?Math.PI:0,z0=envGroup.position.z,sealed=st==='sealed';
  return new Promise(res=>tween(RM?.05:.9,k=>{envGroup.rotation.x=r0+(r1-r0)*k;envGroup.position.z=z0+Math.sin(k*Math.PI)*(EH/2+.25)},eio,()=>{
   envGroup.rotation.x=r1;envGroup.position.z=z0;faceUp=r1?'front':'back';turning=false;SFX.land();lastAct=performance.now();
@@ -445,6 +461,16 @@ function turnOver(o={}){if(turning||drag||stampBusy||!(st==='sealed'||st==='desk
   syncTurnBtn();res(true)}))}
 setInterval(syncTurnBtn,250);
 window.turnOver=turnOver;window.__stamp=()=>({on:stampOn,busy:stampBusy,parentIsEnv:stampGroup&&stampGroup.parent===envGroup});window.__peelStamp=()=>{stampGrab(.6,.8);finishStamp()};window.__stampCorner=()=>{const v=stampGroup.localToWorld(new THREE.Vector3(STW*.42,STH*.42,0)).project(cam),r=canvas.getBoundingClientRect();return {x:r.left+(v.x+1)/2*r.width,y:r.top+(1-v.y)/2*r.height}};Object.defineProperty(window,'faceUp',{get:()=>faceUp});
+/* ---------- envelope stage: dress it, then seal it ---------- */
+function syncEnvBtns(){const t=$('#envTurn'),f=$('#envFlap');if(!t)return;const tt=faceUp==='front'?'Turn back':'Turn over',ft=flapA>.5?'Close flap':'Open flap';if(t.textContent!==tt)t.textContent=tt;if(f.textContent!==ft)f.textContent=ft;t.disabled=f.disabled=turning||st!=='dress'}
+function enterDress(){st='dress';['#again','#writeBtn'].forEach(q=>{const b=$(q);b.dataset.wasHidden=b.hidden?'1':'';b.hidden=true});camFrame='dress';$('#envPanel').hidden=false;$('#hint').hidden=true;$('#envErr').textContent='';drawPreview();refreshFront();syncEnvBtns();lastAct=performance.now()}
+function leaveDress(){$('#envPanel').hidden=true;$('#hint').hidden=false;['#again','#writeBtn'].forEach(q=>{const b=$(q);if(b.dataset.wasHidden!==undefined){b.hidden=b.dataset.wasHidden==='1';delete b.dataset.wasHidden}})}
+function setFlapOpen(open){if(turning)return Promise.resolve(false);turning=true;SFX.flap();syncEnvBtns();const a0=flapA,a1=open?1:0;return new Promise(res=>tween(RM?.05:.3+.7*Math.abs(a1-a0),k=>{flapA=a0+(a1-a0)*k;setFlap(flapA)},eio,()=>{turning=false;syncEnvBtns();res(true)}))}
+async function sealUp(){if(faceUp==='front')await turnOver({quiet:true});st='busy';hint('Sealing your letter');
+ wait(.2,()=>{SFX.flap();const a0=flapA;tween(.3+.8*a0,k=>{flapA=a0*(1-k);setFlap(flapA)},eio,()=>{camFrame='sealed';
+     const z0=sealGroup.position.z;sealGroup.position.z=z0+1.1;sealGroup.scale.setScalar(1.45);sealGroup.rotation.z=-.98;
+     wait(.45,()=>{sealGroup.visible=true;tween(.5,k=>{sealGroup.position.z=z0+(1-k)*1.1;sealGroup.scale.setScalar(1.45-.45*k);sealGroup.rotation.z=-.08-(1-k)*.9},k=>k*k,()=>{SFX.press();
+      tween(.25,k=>{const q=Math.sin(k*Math.PI)*.07;sealGroup.scale.set(1+q,1+q,1)},k=>k,()=>{sealGroup.scale.setScalar(1);st='sealed';hint('Sealed');lastAct=performance.now();wait(.5,()=>turnOver({quiet:true}).then(()=>{if(afterSeal){const f=afterSeal;afterSeal=null;f()}}))})})})})})}
 function hint(t){const h=$('#hint');h.classList.add('fade');setTimeout(()=>{h.textContent=t;h.classList.remove('fade')},250)}
 function reset(){
  killTweens();st='sealed';flapA=0;pull=0;cardFlip=cardFlipT=0;present=null;
@@ -457,8 +483,8 @@ function reset(){
 }
 
 /* ---------- camera fit ---------- */
-const FR={sealed:[2.55,.05,.26],open:[3.5,.4,.32],pull:[4.4,.55,.24],card:[6.4,.4,0],pack:[5.2,.35,.16,6.6],desk:[6.6,-.15,.2,10.4],focus:[6.6,-.15,.2,10.4],spull:[3.9,-.85,.26,3.3,-2.85],peek:[6.6,-.15,.2,10.4]};let camK={d:0,y:0,t:0,x:0},camFrame='sealed';
-const FRP={sealed:[1.55,-.17,.22,1.15],desk:[8.3,-.45,.2,3.9],focus:[8.3,-.45,.2,3.9],peek:[8.3,-.45,.2,3.9],pack:[5.6,.35,.16,3.1]};
+const FR={dress:[3.7,.25,.26,2.6,.95],sealed:[2.55,.05,.26],open:[3.5,.4,.32],pull:[4.4,.55,.24],card:[6.4,.4,0],pack:[5.2,.35,.16,6.6],desk:[6.6,-.15,.2,10.4],focus:[6.6,-.15,.2,10.4],spull:[3.9,-.85,.26,3.3,-2.85],peek:[6.6,-.15,.2,10.4]};let camK={d:0,y:0,t:0,x:0},camFrame='sealed';
+const FRP={dress:[2.75,-1.05,.2,2.75],sealed:[1.55,-.17,.22,1.15],desk:[8.3,-.45,.2,3.9],focus:[8.3,-.45,.2,3.9],peek:[8.3,-.45,.2,3.9],pack:[5.6,.35,.16,3.1]};
 function camTarget(){const f=(cam.aspect<.85&&FRP[camFrame])||FR[camFrame]||FR.pull,t=Math.tan(THREE.MathUtils.degToRad(cam.fov/2)),need=Math.max(f[0],(f[3]||(f[0]===FR.sealed[0]?2.9:3.1))/cam.aspect);return{d:need/(2*t),y:f[1],t:f[2],x:f[4]||0}}
 function fit(){const w=canvas.clientWidth||innerWidth,h=canvas.clientHeight||innerHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();const pt=cam.aspect<.85;if(lastPortrait!==null&&pt!==lastPortrait&&typeof relayoutDesk==='function')relayoutDesk();lastPortrait=pt;const c=camTarget();if(!camK.d){camK.d=c.d;camK.y=c.y;camK.t=c.t;camK.x=c.x}placeCam()}
 function placeCam(){cam.position.set(camK.x,camK.y-Math.sin(camK.t)*camK.d,Math.cos(camK.t)*camK.d);cam.lookAt(camK.x,camK.y,0)}
@@ -527,7 +553,7 @@ $('#snd').onclick=e=>{muted=!muted;e.currentTarget.textContent=muted?'Sound off'
 
 /* ---------- idle nudges: show what can be touched ---------- */
 let nudging=false;
-function nudge(){if(RM||nudging||drag||turning||faceUp==='front')return;nudging=true;SFX.nudge();
+function nudge(){if(RM||nudging||drag||turning||faceUp==='front'||st==='dress')return;nudging=true;SFX.nudge();
  if(st==='sealed'){setGrab(.7,-.7);tween(.9,k=>setPeel(Math.sin(k*Math.PI)*.07),k=>k,()=>nudging=false)}
  else if(st==='open'){tween(.9,k=>setFlap(Math.sin(k*Math.PI)*.07),k=>k,()=>{setFlap(0);nudging=false})}
  else if(st==='pull'){tween(.9,k=>{pull=Math.sin(k*Math.PI)*.06;placeCard()},k=>k,()=>{pull=0;placeCard();nudging=false})}
@@ -585,7 +611,7 @@ async function peaks(url,n=90){try{const ab=await (await fetch(url)).arrayBuffer
 const fmtT=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
 function voiceEl(v,removable){const el=document.createElement('div');el.className='vn';el.innerHTML=`<button class="play" aria-label="Play voice note"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M4 2l10 6-10 6z" fill="#fff"/></svg></button><canvas aria-hidden="true"></canvas><span class="t">${v.dur?fmtT(v.dur):'0:00'}</span>${removable?'<button class="x" aria-label="Remove voice note">×</button>':''}`;
  const a=new Audio(v.url),cv=el.querySelector('canvas'),btn=el.querySelector('.play'),tt=el.querySelector('.t');let raf;
- const draw=()=>{const r=cv.getBoundingClientRect(),dpr=Math.min(2,devicePixelRatio||1);cv.width=Math.max(10,r.width*dpr);cv.height=40*dpr;const x=cv.getContext('2d'),n=v.p?v.p.length:60,bw=cv.width/n,prog=a.duration?a.currentTime/a.duration:0;for(let i=0;i<n;i++){const h=Math.max(3*dpr,(v.p?v.p[i]:.4)*cv.height*.9);x.fillStyle=i/n<prog?PAL.ink:'#C9CCF2';x.fillRect(i*bw+bw*.2,(cv.height-h)/2,bw*.6,h)}if(!a.paused){tt.textContent=fmtT(a.currentTime);raf=requestAnimationFrame(draw)}};
+ const draw=()=>{const r=cv.getBoundingClientRect(),dpr=Math.min(2,devicePixelRatio||1);cv.width=Math.max(10,r.width*dpr);cv.height=40*dpr;const x=cv.getContext('2d'),n=v.p?v.p.length:60,bw=cv.width/n,prog=a.duration?a.currentTime/a.duration:0;for(let i=0;i<n;i++){const h=Math.max(3*dpr,(v.p?v.p[i]:.4)*cv.height*.9);x.fillStyle=i/n<prog?LPAL.ink:'#C9CCF2';x.fillRect(i*bw+bw*.2,(cv.height-h)/2,bw*.6,h)}if(!a.paused){tt.textContent=fmtT(a.currentTime);raf=requestAnimationFrame(draw)}};
  btn.onclick=()=>{if(a.paused){a.play().catch(()=>{});btn.innerHTML='<svg width="16" height="16" viewBox="0 0 16 16"><path d="M3 2h4v12H3zM9 2h4v12H9z" fill="#FBFAF6"/></svg>';btn.setAttribute('aria-label','Pause voice note');draw()}else{a.pause()}};
  a.onpause=a.onended=()=>{btn.innerHTML='<svg width="16" height="16" viewBox="0 0 16 16"><path d="M4 2l10 6-10 6z" fill="#FBFAF6"/></svg>';btn.setAttribute('aria-label','Play voice note');cancelAnimationFrame(raf);draw();tt.textContent=fmtT(a.duration||v.dur||0)};
  requestAnimationFrame(draw);new ResizeObserver(()=>{if(a.paused)draw()}).observe(cv);
@@ -605,33 +631,38 @@ const pick=(id,fn)=>{const inp=$(id);inp.onchange=()=>{[...inp.files].forEach(fn
 $('#addPh').onclick=()=>$('#inPh').click();$('#addVo').onclick=()=>$('#inVo').click();
 function syncAddButtons(){$('#addPh').disabled=L.photos.length>=3;$('#addVo').disabled=L.voices.length>=1;$('#addPh').textContent=L.photos.length>=3?'3 photos max':'+ Photos';$('#addVo').textContent=L.voices.length>=1?'1 voice note max':'+ Voice note'}
 pick('#inPh',f=>{if(L.photos.length>=3)return;L.photos.push({url:URL.createObjectURL(f),caption:''});renderAtt()});
-pick('#inVo',async f=>{if(L.voices.length>=1)return;if(f.size>3e6){$('#sealErr').textContent='The voice note needs to be under 3 MB. Try a shorter one.';return}const url=URL.createObjectURL(f),pk=await peaks(url);L.voices.push({url,p:pk.p,dur:pk.dur});renderAtt()});
-function openWriter(){closeReader();$('#write').classList.add('on');txt.value=L.text;$('#fromIn').value=L.from;$('#toIn').value=L.to;drawPreview();setFont(L.font);requestAnimationFrame(autosize);renderAtt();hint('Write your letter, then seal it')}
-function closeWriter(){$('#write').classList.remove('on')}
+pick('#inVo',async f=>{if(L.voices.length>=1)return;if(f.size>3e6){$('#packErr').textContent='The voice note needs to be under 3 MB. Try a shorter one.';return}const url=URL.createObjectURL(f),pk=await peaks(url);L.voices.push({url,p:pk.p,dur:pk.dur});renderAtt()});
+function openWriter(){closeReader();$('#write').classList.add('on');setUi(LPAL);syncLetterSwatches();txt.value=L.text;$('#fromIn').value=L.from;$('#toIn').value=L.to;drawPreview();setFont(L.font);requestAnimationFrame(autosize);renderAtt();hint('Write your letter, then seal it')}
+function closeWriter(){$('#write').classList.remove('on');setUi(PAL)}
 $('#writeBtn').onclick=openWriter;$('#takeAll').onclick=()=>{if(st==='peek')takeAll()};$('#putDown').onclick=()=>{if(st==='peek')closePeek()};
 let afterSeal=null,SHARED=null;
 async function downscale(url){const im=await loadImg(url);if(!im)throw new Error("That photo format can't be read here. Try a JPEG or PNG.");const k=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
  return await new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error("That photo couldn't be prepared.")),'image/jpeg',.85))}
-L.accent='#000ECC';L.from='';L.to='';L.lining='dither';
+L.accent='#000ECC';L.letterAccent='#000ECC';L.from='';L.to='';L.lining='dither';
+function syncLetterSwatches(){let hit=false;document.querySelectorAll('#lswatches button').forEach(b=>{const on=b.dataset.c===L.letterAccent;hit=hit||on;b.setAttribute('aria-pressed',on)});$('#lswatches .any').classList.toggle('on',!hit);$('#lanyCol').value=L.letterAccent.toLowerCase()}window.syncLetterSwatches=syncLetterSwatches;
+document.querySelectorAll('#lswatches button').forEach(b=>b.onclick=()=>applyLetterAccent(b.dataset.c));
+let lcolT;$('#lanyCol').addEventListener('input',e=>{clearTimeout(lcolT);lcolT=setTimeout(()=>applyLetterAccent(e.target.value),120)});
 function syncSwatches(){let hit=false;document.querySelectorAll('#swatches button').forEach(b=>{const on=b.dataset.c===L.accent;hit=hit||on;b.setAttribute('aria-pressed',on)});$('#swatches .any').classList.toggle('on',!hit);$('#anyCol').value=L.accent.toLowerCase()}
 function drawInside(x,w,h){(LINING[L.lining]||LINING.dither)(x,w,h);x.save();x.fillStyle=PAL.env;x.beginPath();x.moveTo(0,h*.28);x.lineTo(w/2,h*.72);x.lineTo(w,h*.28);x.lineTo(w,h);x.lineTo(0,h);x.closePath();x.fill();
  x.strokeStyle='rgba(0,0,0,.18)';x.lineWidth=2;x.beginPath();x.moveTo(0,h*.28);x.lineTo(w/2,h*.72);x.lineTo(w,h*.28);x.stroke();x.restore()}
-function drawPreview(){const c=$('#frontPrev');drawFront(c.getContext('2d'),c.width,c.height);const ci=$('#insidePrev');drawInside(ci.getContext('2d'),ci.width,ci.height);
+function drawPreview(){
  document.querySelectorAll('#linings button').forEach(b=>{const cv=b.querySelector('canvas');(LINING[b.dataset.l])(cv.getContext('2d'),cv.width,cv.height);b.setAttribute('aria-pressed',b.dataset.l===L.lining)});syncSwatches()}
 document.querySelectorAll('#linings button').forEach(b=>b.onclick=()=>{L.lining=b.dataset.l;repaint();drawPreview()});window.drawPreview=drawPreview;
 document.querySelectorAll('#swatches button').forEach(b=>b.onclick=()=>applyAccent(b.dataset.c));
 let colT;$('#anyCol').addEventListener('input',e=>{clearTimeout(colT);colT=setTimeout(()=>applyAccent(e.target.value),120)});
 const nameIn=(k)=>e=>{L[k]=e.target.value.slice(0,40);drawPreview();refreshFront()};$('#fromIn').addEventListener('input',nameIn('from'));$('#toIn').addEventListener('input',nameIn('to'));
-async function uploadLetter(){const fd=new FormData();fd.append('meta',JSON.stringify({text:L.text,font:L.font,captions:L.photos.slice(0,3).map(p=>p.caption||''),accent:L.accent,from:L.from.trim(),to:L.to.trim(),lining:L.lining}));
+async function uploadLetter(){const fd=new FormData();fd.append('meta',JSON.stringify({text:L.text,font:L.font,captions:L.photos.slice(0,3).map(p=>p.caption||''),accent:L.accent,letterAccent:L.letterAccent,from:L.from.trim(),to:L.to.trim(),lining:L.lining}));
  const photos=L.photos.slice(0,3);for(let i=0;i<photos.length;i++)fd.append('photo'+i,await downscale(photos[i].url),'photo-'+i+'.jpg');
  if(L.voices[0]){const b=await (await fetch(L.voices[0].url)).blob();fd.append('voice',b,'voice')}
  let total=0;for(const [,v] of fd.entries())total+=typeof v==='string'?v.length:v.size;if(total>4.2e6)throw new Error('Your letter and its files need to be under 4 MB in total. Try a shorter voice note or fewer photos.');
  let r;try{r=await fetch('/api/letters',{method:'POST',body:fd})}catch(e){throw new Error("Couldn't reach the site. Check your connection and try again.")}
  const j=await r.json().catch(()=>({}));if(r.status===413&&!j.error)throw new Error('Your letter and its files need to be under 4 MB in total. Try a shorter voice note or fewer photos.');if(!r.ok)throw new Error(j.error||'Your letter couldn\'t be saved. Please try again.');return j}
-$('#sealBtn').onclick=async()=>{L.text=txt.value;const btn=$('#sealBtn'),err=$('#sealErr');err.textContent='';
- if(!L.text.trim()){err.textContent='Write something before sealing.';return}
- btn.disabled=true;btn.textContent='Sealing…';
- try{const {url}=await uploadLetter();afterSeal=()=>setTimeout(()=>showShare(url),900);packUp()}
+$('#packBtn').onclick=()=>{L.text=txt.value;const err=$('#packErr');err.textContent='';if(!L.text.trim()){err.textContent='Write something before you put it in the envelope.';return}packUp()};
+$('#envTurn').onclick=()=>turnOver();
+$('#envFlap').onclick=async()=>{if(faceUp==='front')await turnOver();setFlapOpen(flapA<.5)};
+$('#envBack').onclick=()=>{leaveDress();reset();openWriter()};
+$('#envSeal').onclick=async()=>{const btn=$('#envSeal'),err=$('#envErr');err.textContent='';btn.disabled=true;btn.textContent='Sealing…';
+ try{const {url}=await uploadLetter();afterSeal=()=>setTimeout(()=>showShare(url),900);leaveDress();await sealUp()}
  catch(e){err.textContent=e.message}
  finally{btn.disabled=false;btn.textContent='Seal it'}};
 function showShare(url){$('#shareUrl').value=url;$('#copied').textContent='';$('#shareLink').hidden=!navigator.share;$('#shareOv').classList.add('on')}
@@ -642,7 +673,7 @@ $('#writeAnother').onclick=()=>{$('#shareOv').classList.remove('on');L.from='';L
 function writeOwn(){location.href=location.pathname}
 $('#ownBtn').onclick=writeOwn;$('#goneWrite').onclick=writeOwn;
 /* a shared link opens as the recipient */
-async function loadShared(id){let r;try{r=await fetch('/api/letters/'+encodeURIComponent(id))}catch(e){return 'offline'}if(r.status===404)return false;if(!r.ok)return 'offline';let d;try{d=await r.json()}catch(e){return 'offline'}if(!d||typeof d.text!=='string')return 'offline';SHARED=d;L.from=typeof d.from==='string'?d.from:'';L.to=typeof d.to==='string'?d.to:'';L.lining=LINING[d.lining]?d.lining:'dither';await applyAccent(d.accent||'#000ECC',{items:false});
+async function loadShared(id){let r;try{r=await fetch('/api/letters/'+encodeURIComponent(id))}catch(e){return 'offline'}if(r.status===404)return false;if(!r.ok)return 'offline';let d;try{d=await r.json()}catch(e){return 'offline'}if(!d||typeof d.text!=='string')return 'offline';SHARED=d;L.from=typeof d.from==='string'?d.from:'';L.to=typeof d.to==='string'?d.to:'';L.lining=LINING[d.lining]?d.lining:'dither';await applyAccent(d.accent||'#000ECC',{items:false});await applyLetterAccent(d.letterAccent||d.accent||'#000ECC',{items:false});
  L.text=d.text;L.font=d.font;L.photos=(d.photos||[]).map((url,i)=>({url,caption:(d.captions||[])[i]||''}));L.video=null;L.voices=[];
  if(d.voice){const pk=await peaks(d.voice);L.voices=[{url:d.voice,p:pk.p,dur:pk.dur}]}return true}
 
@@ -666,10 +697,10 @@ function wrapLines(x,text,maxW){const out=[];text.split('\n').forEach(par=>{if(!
 const loadImg=u=>new Promise(r=>{const i=new Image();if(!/^(blob|data):/.test(u))i.crossOrigin='anonymous';i.onload=()=>r(i);i.onerror=()=>r(null);i.src=u});
 let PINS=[];
 async function drawLetter(opts={}){const media=opts.media??(L.pack==='pinned'&&items.length>0),x=letterCv.getContext('2d'),H=LPH*3,F=FONTS[L.font];
- x.fillStyle=PAL.paper;x.fillRect(0,0,LW,H);grain(x,LW,H,7);
+ x.fillStyle=LPAL.paper;x.fillRect(0,0,LW,H);grain(x,LW,H,7);
  x.strokeStyle='rgba(30,47,107,.08)';x.lineWidth=2;[LPH,LPH*2].forEach(y=>{x.beginPath();x.moveTo(0,y);x.lineTo(LW,y);x.stroke()});
- if(L.font==='hand'){x.strokeStyle=PAL.rule;x.lineWidth=1.5;for(let y=120;y<H-40;y+=F.lh){x.beginPath();x.moveTo(70,y+12);x.lineTo(media?610:LW-70,y+12);x.stroke()}}
- x.fillStyle=PAL.ink;x.font=`${F.w} ${F.px}px ${F.css}`;x.textBaseline='alphabetic';
+ if(L.font==='hand'){x.strokeStyle=LPAL.rule;x.lineWidth=1.5;for(let y=120;y<H-40;y+=F.lh){x.beginPath();x.moveTo(70,y+12);x.lineTo(media?610:LW-70,y+12);x.stroke()}}
+ x.fillStyle=LPAL.ink;x.font=`${F.w} ${F.px}px ${F.css}`;x.textBaseline='alphabetic';
  const colW=media?520:LW-140,lines=wrapLines(x,L.text,colW);let y=120,i=0;
  for(;i<lines.length;i++){if(y>H-60)break;x.fillText(lines[i],70,y);y+=lines[i]===''?F.lh*.6:F.lh}
  if(i<lines.length){x.font='600 22px "Instrument Sans"';x.fillText('continued on the next page…',70,H-28)}
@@ -681,16 +712,16 @@ async function drawLetter(opts={}){const media=opts.media??(L.pack==='pinned'&&i
   plan.forEach(([idx,[cx,cy,w,r]])=>{const it=items[idx],src=it.cv,h=w*src.height/src.width;x.save();x.translate(cx,cy);x.rotate(r);x.fillStyle='rgba(20,20,30,.16)';x.fillRect(-w/2+7,-h/2+9,w,h);x.drawImage(src,-w/2,-h/2,w,h);
    if(it.kind!=='photo'){x.strokeStyle='#7E858F';x.lineWidth=6;x.beginPath();x.roundRect(-w/2+22,-h/2-26,30,74,15);x.stroke()}x.restore();PINS[idx]={cx,cy,w,r}})}
  letterTex.needsUpdate=true;
- const ox=outerTex.image.getContext('2d');ox.fillStyle=PAL.paper;ox.fillRect(0,0,LW,LPH);grain(ox,LW,LPH,7);
- ox.fillStyle=PAL.ink;ox.font='500 20px "JetBrains Mono"';spaced(ox,'by hand, via sealed hello',70,80,1,'left');
+ const ox=outerTex.image.getContext('2d');ox.fillStyle=LPAL.paper;ox.fillRect(0,0,LW,LPH);grain(ox,LW,LPH,7);
+ ox.fillStyle=LPAL.ink;ox.font='500 20px "JetBrains Mono"';spaced(ox,'by hand, via sealed hello',70,80,1,'left');
  ox.font='52px "Caveat"';ox.fillText('For you,',90,300);ox.fillText('sealed by hand',90,372);
  const n=L.photos.length,v=L.voices.length,vd=L.video?1:0,bits=[n?`${n} photo${n>1?'s':''}`:'',v?`${v} voice note${v>1?'s':''}`:'',vd?'a video':''].filter(Boolean);
  ox.font='500 22px "JetBrains Mono"';ox.globalAlpha=.75;ox.fillText(bits.length?'Enclosed: '+bits.join(', '):'A letter',94,452);ox.globalAlpha=1;
- stampAt(ox,'color',800,50,150,185,PAL.paper);outerTex.needsUpdate=true}
+ stampAt(ox,'color',800,50,150,185,LPAL.paper);outerTex.needsUpdate=true}
 function makeLetter(){const cw=2.16,ch=1.39,g=new THREE.Group();
  letterCv=document.createElement('canvas');letterCv.width=LW;letterCv.height=LPH*3;letterTex=new THREE.CanvasTexture(letterCv);letterTex.encoding=THREE.sRGBEncoding;letterTex.anisotropy=8;
  const oc=document.createElement('canvas');oc.width=LW;oc.height=LPH;outerTex=new THREE.CanvasTexture(oc);outerTex.encoding=THREE.sRGBEncoding;outerTex.anisotropy=8;
- const fm=new THREE.MeshStandardMaterial({map:letterTex,roughness:.92,envMapIntensity:.3}),bm=letterBackMat=new THREE.MeshStandardMaterial({color:PAL.paper,roughness:.94,envMapIntensity:.3}),om=new THREE.MeshStandardMaterial({map:outerTex,roughness:.92,envMapIntensity:.3});
+ const fm=new THREE.MeshStandardMaterial({map:letterTex,roughness:.92,envMapIntensity:.3}),bm=letterBackMat=new THREE.MeshStandardMaterial({color:LPAL.paper,roughness:.94,envMapIntensity:.3}),om=new THREE.MeshStandardMaterial({map:outerTex,roughness:.92,envMapIntensity:.3});
  const panel=(third,backMat)=>{const grp=new THREE.Group(),geo=new THREE.PlaneGeometry(cw,ch),uv=geo.attributes.uv;for(let k=0;k<uv.count;k++)uv.setY(k,(uv.getY(k)+(2-third))/3);
   const f=new THREE.Mesh(geo,fm),b=new THREE.Mesh(new THREE.PlaneGeometry(cw,ch),backMat);b.rotation.y=Math.PI;b.position.z=-.0012;[f,b].forEach(m=>{m.castShadow=true;m.receiveShadow=true;grp.add(m)});return grp};
  const mid=panel(1,bm);g.add(mid);
@@ -709,14 +740,14 @@ function slab(w,h,d,tex,opts={}){const g=new THREE.Group(),m=new THREE.Mesh(new 
  const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color:opts.edge||'#F2F1EC',roughness:.85,envMapIntensity:.3}));[m,b].forEach(o=>{o.castShadow=true;o.receiveShadow=true;g.add(o)});return g}
 function photoItem(ph){const [x,t]=cvTex(512,624);x.fillStyle='#FFFFFF';x.fillRect(0,0,512,624);x.fillStyle='#E9E7E1';x.fillRect(32,32,448,448);
  const ready=loadImg(ph.url).then(im=>{if(!im)return;const s=Math.max(448/im.width,448/im.height);x.save();x.beginPath();x.rect(32,32,448,448);x.clip();x.drawImage(im,32+(448-im.width*s)/2,32+(448-im.height*s)/2,im.width*s,im.height*s);x.restore();
-  x.fillStyle=PAL.ink;x.font='600 40px "Caveat"';const words=(ph.caption||'').split(' ');let line='',y=540;for(const w of words){const tt=line?line+' '+w:w;if(x.measureText(tt).width>440&&line){x.fillText(line,36,y);line=w;y+=40;if(y>600)break}else line=tt}if(y<=600)x.fillText(line,36,y);
-  x.fillStyle=PAL.tape;x.globalAlpha=.85;x.fillRect(196,0,120,26);x.globalAlpha=1;t.needsUpdate=true});
+  x.fillStyle=LPAL.ink;x.font='600 40px "Caveat"';const words=(ph.caption||'').split(' ');let line='',y=540;for(const w of words){const tt=line?line+' '+w:w;if(x.measureText(tt).width>440&&line){x.fillText(line,36,y);line=w;y+=40;if(y>600)break}else line=tt}if(y<=600)x.fillText(line,36,y);
+  x.fillStyle=LPAL.tape;x.globalAlpha=.85;x.fillRect(196,0,120,26);x.globalAlpha=1;t.needsUpdate=true});
  return {root:slab(1.0,1.22,.008,t,{r:.55,cc:.4}),kind:'photo',data:ph,base:.012,lift:0,cv:x.canvas,w:1.0,ready}}
 function voiceItem(v){const [x,t]=cvTex(640,400);const W=640,H=400;
  x.fillStyle='#E9E3D4';x.beginPath();x.roundRect(0,0,W,H,26);x.fill();x.fillStyle='#D8D0BC';x.beginPath();x.roundRect(24,22,W-48,H-44,18);x.fill();
- x.fillStyle=PAL.tape;x.fillRect(48,44,W-96,92);x.fillStyle=PAL.ink;x.font='700 46px "Caveat"';x.fillText('Voice note',70,104);x.font='500 20px "JetBrains Mono"';x.textAlign='right';x.fillText(v.dur?fmtT(v.dur):'',W-70,100);x.textAlign='left';
+ x.fillStyle=LPAL.tape;x.fillRect(48,44,W-96,92);x.fillStyle=LPAL.ink;x.font='700 46px "Caveat"';x.fillText('Voice note',70,104);x.font='500 20px "JetBrains Mono"';x.textAlign='right';x.fillText(v.dur?fmtT(v.dur):'',W-70,100);x.textAlign='left';
  x.fillStyle='#2A2E36';x.beginPath();x.roundRect(150,160,340,110,55);x.fill();[[215,215],[425,215]].forEach(([cx,cy])=>{x.fillStyle='#F4F1E8';x.beginPath();x.arc(cx,cy,40,0,7);x.fill();x.fillStyle='#2A2E36';x.beginPath();x.arc(cx,cy,16,0,7);x.fill();x.fillStyle='#F4F1E8';for(let k=0;k<6;k++){const a=k*Math.PI/3;x.fillRect(cx+Math.cos(a)*14-3,cy+Math.sin(a)*14-3,6,6)}});
- const p=v.p||[],n=p.length||60,bw=(W-120)/n;x.fillStyle=PAL.ink;for(let i=0;i<n;i++){const h=Math.max(4,(p[i]??.4)*70);x.fillRect(60+i*bw+bw*.2,330-h/2,bw*.6,h)}
+ const p=v.p||[],n=p.length||60,bw=(W-120)/n;x.fillStyle=LPAL.ink;for(let i=0;i<n;i++){const h=Math.max(4,(p[i]??.4)*70);x.fillRect(60+i*bw+bw*.2,330-h/2,bw*.6,h)}
  return {root:slab(1.3,.81,.05,t,{r:.5,cc:.6,edge:'#CFC6B0'}),kind:'voice',data:v,base:.026,lift:0,cv:x.canvas,w:1.3,ready:Promise.resolve()}}
 function videoItem(url){const [x,t]=cvTex(640,400);const W=640,H=400;const draw=(frame)=>{x.fillStyle='#14181F';x.fillRect(0,0,W,H);x.fillStyle='#F2EFE6';for(let k=0;k<14;k++){x.beginPath();x.roundRect(20+k*45,16,24,20,4);x.fill();x.beginPath();x.roundRect(20+k*45,H-36,24,20,4);x.fill()}
   x.fillStyle='#262B35';x.fillRect(20,52,W-40,H-104);if(frame){const s=Math.max((W-40)/frame.videoWidth,(H-104)/frame.videoHeight);x.save();x.beginPath();x.rect(20,52,W-40,H-104);x.clip();x.drawImage(frame,20+(W-40-frame.videoWidth*s)/2,52+(H-104-frame.videoHeight*s)/2,frame.videoWidth*s,frame.videoHeight*s);x.restore()}
@@ -830,7 +861,7 @@ async function packUp(){closeWriter();closeReader();refreshFront();await buildIt
  tween(1.4,k=>{card.position.lerpVectors(LS,LP,k);card.rotation.set(-.35*(1-k),0,.06*(1-k))},eio);
  const useSleeve=L.pack==='sleeve'&&items.length&&sleeve;if(!sleevePivot){sleevePivot=new THREE.Group();envGroup.add(sleevePivot)}
  if(useSleeve){items.forEach((it,i)=>insideItem(it,i));scene.add(sleeve.root);sleeve.root.visible=true;sleeve.root.position.set(2.55,-.35,.03);sleeve.root.rotation.set(0,0,.1);sleeve.root.scale.setScalar(1)}
- hint(L.pack==='pinned'&&items.length?'Everything is pinned to the letter. Sealing it':'Sealing your letter');
+ hint(L.pack==='pinned'&&items.length?'Everything is pinned to the letter. Folding it':'Folding your letter');
  const mouth=new THREE.Vector3(0,EH/2-.2,.03);
  wait(1.7,()=>{SFX.unfold();tween(.75,k=>{card.userData.bot.rotation.x=-Math.PI*k},eio,()=>{SFX.unfold();tween(.75,k=>{card.userData.top.rotation.x=Math.PI*k},eio,()=>{
   if(useSleeve){spull=1;placeSleeve();sleevePivot.updateMatrixWorld(true);const tp=sleevePivot.localToWorld(new THREE.Vector3(0,SH/2,0)),tq=sleevePivot.getWorldQuaternion(new THREE.Quaternion()),P0=sleeve.root.position.clone(),Q0=sleeve.root.quaternion.clone();camFrame='pull';
@@ -841,10 +872,7 @@ async function packUp(){closeWriter();closeReader();refreshFront();await buildIt
   camFrame='pull';wait(.35,()=>tween(1.1,k=>{card.position.lerpVectors(P0,tp,k);card.position.z+=Math.sin(k*Math.PI)*.25;card.quaternion.copy(Q0).slerp(tq,k)},eio,()=>{
    cardPivot.attach(card);card.position.set(0,ch/2,0);card.rotation.set(0,0,0);setLoop(slideG,.25);
    tween(.8,k=>{pull=1-k;placeCard()},eio,()=>{setLoop(slideG,0);SFX.thwip();camFrame='open';
-    wait(.3,()=>{SFX.flap();tween(1.1,k=>{flapA=1-k;setFlap(flapA)},eio,()=>{camFrame='sealed';
-     const z0=sealGroup.position.z;sealGroup.position.z=z0+1.1;sealGroup.scale.setScalar(1.45);sealGroup.rotation.z=-.98;
-     wait(.45,()=>{sealGroup.visible=true;tween(.5,k=>{sealGroup.position.z=z0+(1-k)*1.1;sealGroup.scale.setScalar(1.45-.45*k);sealGroup.rotation.z=-.08-(1-k)*.9},k=>k*k,()=>{SFX.press();
-      tween(.25,k=>{const q=Math.sin(k*Math.PI)*.07;sealGroup.scale.set(1+q,1+q,1)},k=>k,()=>{sealGroup.scale.setScalar(1);st='sealed';hint('Sealed');lastAct=performance.now();wait(.5,()=>turnOver({quiet:true}).then(()=>{if(afterSeal){const f=afterSeal;afterSeal=null;f()}}))})})})})})})}))}
+    enterDress()})}))}
 }
 /* ---------- loop ---------- */
 let prev=performance.now(),tilt={x:0,y:0};

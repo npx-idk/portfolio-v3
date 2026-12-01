@@ -6,8 +6,10 @@ export interface LetterMeta {
   text: string
   font: LetterFont
   captions: string[]
-  /** #RRGGBB, uppercase */
+  /** envelope colour, #RRGGBB uppercase */
   accent: string
+  /** letter paper and ink colour, #RRGGBB uppercase */
+  letterAccent: string
   from: string
   to: string
   lining: LetterLining
@@ -75,6 +77,12 @@ export function validateMeta(
       return { ok: false, error: "Pick a colour for your letter." }
     accent = o.accent.toUpperCase()
   }
+  let letterAccent = accent
+  if (o.letterAccent !== undefined) {
+    if (typeof o.letterAccent !== "string" || !/^#[0-9a-fA-F]{6}$/.test(o.letterAccent))
+      return { ok: false, error: "Pick a colour for your letter." }
+    letterAccent = o.letterAccent.toUpperCase()
+  }
   const name = (v: unknown) => (typeof v === "string" ? v.trim() : "")
   const from = name(o.from)
   const to = name(o.to)
@@ -82,7 +90,7 @@ export function validateMeta(
     return { ok: false, error: `Names can be up to ${LIMITS.names} characters.` }
   const lining = o.lining === undefined ? "dither" : (o.lining as LetterLining)
   if (!LININGS.includes(lining)) return { ok: false, error: "Pick a lining for your envelope." }
-  return { ok: true, meta: { text, font, captions, accent, from, to, lining } }
+  return { ok: true, meta: { text, font, captions, accent, letterAccent, from, to, lining } }
 }
 
 type FileInfo = { type: string; size: number }
