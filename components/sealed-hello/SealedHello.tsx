@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { ArrowCounterClockwise, CaretDown, CaretLeft, CaretRight, CaretUp, MagnifyingGlassPlus, Microphone, Stop, X } from "@phosphor-icons/react"
+import { SpeakerHigh, SpeakerSlash, ArrowCounterClockwise, CaretDown, CaretLeft, CaretRight, CaretUp, MagnifyingGlassPlus, Microphone, Stop, X } from "@phosphor-icons/react"
 import { createRoot, type Root } from "react-dom/client"
 import AudioPlayer, { fmt } from "@/components/audio/AudioPlayer"
 import { Button } from "@/components/ui/button"
@@ -493,17 +493,19 @@ export default function SealedHello({ letterId, standalone = false }: { letterId
 
       {/* top bar */}
       <div className="sh-ctrl">
-        <Button variant="outline" size="lg" aria-pressed={!snap?.muted} onClick={() => engine?.setMuted(!snap?.muted)}>
-          {snap?.muted ? "Sound off" : "Sound on"}
+        <Button
+          variant="outline"
+          size="icon-lg"
+          aria-pressed={!snap?.muted}
+          aria-label={snap?.muted ? "Turn sound on" : "Turn sound off"}
+          title={snap?.muted ? "Sound off" : "Sound on"}
+          onClick={() => engine?.setMuted(!snap?.muted)}
+        >
+          {snap?.muted ? <SpeakerSlash weight="bold" /> : <SpeakerHigh weight="bold" />}
         </Button>
         {(snap?.st === "sealed" || snap?.st === "desk" || snap?.st === "dress") && (
           <Button variant="outline" size="lg" id="lookBtn" disabled={snap.turning} onClick={() => engine?.inspectEnvelope()}>
             <MagnifyingGlassPlus weight="bold" /> Look closer
-          </Button>
-        )}
-        {(snap?.st === "sealed" || snap?.st === "desk") && (
-          <Button variant="outline" size="lg" id="turnBtn" disabled={snap.turning} onClick={() => engine?.turnOver()}>
-            {snap.faceUp === "front" ? (snap.st === "sealed" ? "Back to the seal" : "Turn back") : "Turn over"}
           </Button>
         )}
         {!recipient && !writing && !dressing && snap?.st !== "busy" && !snap?.inspecting && (
