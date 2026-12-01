@@ -11,6 +11,7 @@ import Taskbar from "@/components/Taskbar"
 import { DESKTOP, findItem, type WindowConfig } from "@/lib/desktop-config"
 import TerminalWindow from "@/components/TerminalWindow"
 import LoadingScreen from "@/components/LoadingScreen"
+import ImmersiveLayer from "@/components/ImmersiveLayer"
 
 const CELL_SIZE = 20
 const GRID_PAD = 12
@@ -330,6 +331,13 @@ export default function Page() {
 
             const item = findItem(id)
             if (!item) return null
+            if (item.type === "icon" && item.window?.immersive) {
+              return (
+                <ImmersiveLayer key={id} title={item.title} onClose={() => handleClose(id)}>
+                  {item.content}
+                </ImmersiveLayer>
+              )
+            }
             const win = clampWindow(
               item.window ?? DEFAULT_WINDOW,
               rows,

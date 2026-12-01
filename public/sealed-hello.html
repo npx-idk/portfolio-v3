@@ -613,7 +613,7 @@ function openReader(){const s=$('#readSheet'),esc=t=>t.replace(/[&<>"']/g,c=>({'
  f.querySelector('#backDesk').onclick=closeReader;if(revealPending)f.querySelector('#more').onclick=revealMore;else f.querySelector('#writeBack').onclick=SHARED?writeOwn:openWriter;
  $('#read').classList.add('on');$('#read').scrollTop=0}
 function closeReader(){focused=null;const r=$('#read');if(!r.classList.contains('on'))return;r.querySelectorAll('audio,video').forEach(m=>m.pause());r.classList.remove('on')}
-addEventListener('keydown',e=>{if(e.key==='Escape'){if(st==='peek')closePeek();closeReader();if(document.querySelector('.big'))document.querySelector('.big').remove()}});
+addEventListener('keydown',e=>{if(e.key==='Escape'){const busyUi=document.querySelector('.ov.on')||st==='focus'||st==='peek';if(!busyUi&&window.parent!==window){parent.postMessage({type:'sealed-hello:close'},location.origin);return}if(st==='peek')closePeek();closeReader();if(document.querySelector('.big'))document.querySelector('.big').remove()}});
 
 /* the 3D letter: a sheet folded in three, text drawn from what you wrote */
 const LW=1024,LPH=659;let letterCv,letterTex,outerTex;

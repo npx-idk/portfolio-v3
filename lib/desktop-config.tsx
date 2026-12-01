@@ -21,6 +21,8 @@ export interface WindowConfig {
   columnStart: number;
   columnEnd: number;
   headerRows?: number;
+  /** open over the whole browser window instead of as a desktop window */
+  immersive?: boolean;
 }
 
 export interface IconItem {
@@ -164,7 +166,7 @@ export const DESKTOP: RootItem[] = [
       id: "sealed-hello",
       title: "sealed hello",
       content: <SealedHelloWindow />,
-      window: { rowStart: 3, rowEnd: 36, columnStart: 14, columnEnd: 68, headerRows: 2 },
+      window: { rowStart: 3, rowEnd: 36, columnStart: 14, columnEnd: 68, headerRows: 2, immersive: true },
     },
   },
   {
