@@ -35,3 +35,6 @@ pnpm-debug.log*
 *.tsbuildinfo
 next-env.d.ts
 .notes.json
+
+# sealed hello letters (local dev store)
+.letters/
