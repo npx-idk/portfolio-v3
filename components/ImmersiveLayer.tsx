@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect } from "react"
-import { XIcon } from "@phosphor-icons/react"
+import { ArrowLeftIcon } from "@phosphor-icons/react"
 import { Button } from "@/components/ui/button"
 import { playClose } from "@/lib/sounds"
 
@@ -49,14 +49,16 @@ export default function ImmersiveLayer({
       <Button
         variant="outline"
         size="lg"
+        aria-label="Leave Sealed Hello and go back to the portfolio"
         onClick={() => {
           playClose()
           onClose()
         }}
         className="absolute left-[max(16px,env(safe-area-inset-left))] top-[max(12px,env(safe-area-inset-top))] z-10 bg-white font-mono"
       >
-        <XIcon weight="bold" />
-        Close
+        <ArrowLeftIcon weight="bold" />
+        <span className="hidden sm:inline">Back to portfolio</span>
+        <span className="sm:hidden">Portfolio</span>
       </Button>
     </div>
   )
