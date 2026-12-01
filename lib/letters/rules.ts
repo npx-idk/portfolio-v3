@@ -1,4 +1,6 @@
 export type LetterFont = "hand" | "book" | "type"
+export type LetterLining = "dither" | "airmail" | "dots" | "waves" | "checks" | "confetti"
+const LININGS: LetterLining[] = ["dither", "airmail", "dots", "waves", "checks", "confetti"]
 
 export interface LetterMeta {
   text: string
@@ -8,6 +10,7 @@ export interface LetterMeta {
   accent: string
   from: string
   to: string
+  lining: LetterLining
 }
 
 export interface StoredLetter extends LetterMeta {
@@ -77,7 +80,9 @@ export function validateMeta(
   const to = name(o.to)
   if (from.length > LIMITS.names || to.length > LIMITS.names)
     return { ok: false, error: `Names can be up to ${LIMITS.names} characters.` }
-  return { ok: true, meta: { text, font, captions, accent, from, to } }
+  const lining = o.lining === undefined ? "dither" : (o.lining as LetterLining)
+  if (!LININGS.includes(lining)) return { ok: false, error: "Pick a lining for your envelope." }
+  return { ok: true, meta: { text, font, captions, accent, from, to, lining } }
 }
 
 type FileInfo = { type: string; size: number }

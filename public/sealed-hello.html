@@ -103,8 +103,10 @@ body{background:var(--desk);color:#0A0A0A;font:15px/1.4 "Geist",system-ui,sans-s
 .names{display:flex;gap:12px;margin-top:16px;flex-wrap:wrap}.names label{flex:1 1 150px;display:flex;flex-direction:column;gap:6px;font:500 12px "JetBrains Mono",monospace;color:#737373}
 .names input{all:unset;box-sizing:border-box;height:44px;padding:0 12px;border:1px solid #E5E5E5;border-radius:6px;font:25px "Caveat",cursive;color:var(--ink);background:#fff;-webkit-user-select:text;user-select:text}
 .names input:focus-visible{border-color:var(--acc);outline:2px solid var(--acc);outline-offset:1px}
-#frontPrev{width:240px;height:160px;border-radius:4px;box-shadow:0 18px 30px -18px rgba(0,0,0,.4);flex:none}
-@media (max-width:560px){#frontPrev{width:100%;height:auto;aspect-ratio:3/2}}
+.prev{display:flex;flex-direction:column;gap:12px;flex:none}.prev canvas{width:240px;height:160px;border-radius:4px;box-shadow:0 18px 30px -18px rgba(0,0,0,.4)}
+.lin{display:flex;flex-wrap:wrap;gap:8px}.lin button{all:unset;box-sizing:border-box;cursor:pointer;border-radius:6px;border:2px solid transparent;padding:2px;line-height:0}.lin canvas{width:56px;height:36px;border-radius:3px;box-shadow:0 0 0 1px #E5E5E5}
+.lin button[aria-pressed=true]{border-color:var(--acc)}.lin button:focus-visible{outline:2px solid #0A0A0A;outline-offset:2px}
+@media (max-width:560px){.prev{flex-direction:row;width:100%}.prev canvas{width:calc(50% - 6px);height:auto;aspect-ratio:3/2}}
 </style>
 <script>if(window.self!==window.top)document.documentElement.classList.add("embedded")</script>
 </head>
@@ -119,8 +121,9 @@ body{background:var(--desk);color:#0A0A0A;font:15px/1.4 "Geist",system-ui,sans-s
  <div class="seg" id="fontSeg" role="group" aria-label="Letter style"><button data-f="hand" aria-pressed="true">Handwritten</button><button data-f="book" aria-pressed="false">Book</button><button data-f="type" aria-pressed="false">Typewriter</button></div></div>
  <div class="mk"><div class="mk-l">
   <p class="lbl" id="colLbl">Colour</p><div class="sw" id="swatches" role="group" aria-labelledby="colLbl"><button data-c="#000ECC" style="--c:#000ECC" aria-label="Cobalt" aria-pressed="true"></button><button data-c="#E4572E" style="--c:#E4572E" aria-label="Tomato" aria-pressed="false"></button><button data-c="#F2A900" style="--c:#F2A900" aria-label="Marigold" aria-pressed="false"></button><button data-c="#2D6A3E" style="--c:#2D6A3E" aria-label="Forest" aria-pressed="false"></button><button data-c="#127A7A" style="--c:#127A7A" aria-label="Teal" aria-pressed="false"></button><button data-c="#6B2D6B" style="--c:#6B2D6B" aria-label="Plum" aria-pressed="false"></button><button data-c="#D94F7A" style="--c:#D94F7A" aria-label="Rose" aria-pressed="false"></button><button data-c="#1A1A1A" style="--c:#1A1A1A" aria-label="Ink" aria-pressed="false"></button><label class="any" title="Any colour"><input type="color" id="anyCol" value="#000ecc" aria-label="Any colour"></label></div>
+  <p class="lbl" id="linLbl" style="margin-top:16px">Lining</p><div class="lin" id="linings" role="group" aria-labelledby="linLbl"><button data-l="dither" aria-label="Dither" aria-pressed="true"><canvas width="112" height="72"></canvas></button><button data-l="airmail" aria-label="Airmail" aria-pressed="false"><canvas width="112" height="72"></canvas></button><button data-l="dots" aria-label="Dots" aria-pressed="false"><canvas width="112" height="72"></canvas></button><button data-l="waves" aria-label="Waves" aria-pressed="false"><canvas width="112" height="72"></canvas></button><button data-l="checks" aria-label="Checks" aria-pressed="false"><canvas width="112" height="72"></canvas></button><button data-l="confetti" aria-label="Confetti" aria-pressed="false"><canvas width="112" height="72"></canvas></button></div>
   <div class="names"><label>From<input id="fromIn" maxlength="40" placeholder="Your name or a nickname" autocomplete="off"></label><label>To<input id="toIn" maxlength="40" placeholder="Who it's for" autocomplete="off"></label></div>
- </div><canvas id="frontPrev" width="480" height="320" role="img" aria-label="Preview of the front of your envelope"></canvas></div>
+ </div><div class="prev"><canvas id="frontPrev" width="480" height="320" role="img" aria-label="Preview of the front of your envelope"></canvas><canvas id="insidePrev" width="480" height="320" role="img" aria-label="Preview of the inside of your envelope"></canvas></div></div>
  <div class="paper f-hand" id="paper"><textarea id="txt" aria-label="Your letter" spellcheck="true"></textarea></div>
  <p class="note" id="wc"></p>
  <div class="tb"><button id="addPh">+ Photos</button><button id="addVo">+ Voice note</button>
@@ -180,11 +183,12 @@ function paletteFrom(hex){hex=hex.toUpperCase();const [l,c,h]=toOklch(hex),paper
   seal:(()=>{const ef=fromOklch(el+.02,c,h);let sl=.86,sc=fromOklch(sl,c*.35,h);if(contrast(sc,ef)<1.5){sl=el>.6?.5:.92;sc=fromOklch(sl,c*.35,h)}return sc})(),sealInk:ink,tape:fromOklch(.9,c*.3,h),desk,grid:mix('#D9D7E3',hex,.05),ui,uiText:'#FFFFFF',tint:fromOklch(.96,c*.15,h)};
  P.liningInk=env;P.onEnv=contrast('#FFFFFF',env)>=contrast(ink,env)?'#FFFFFF':ink;return P}
 let PAL=paletteFrom('#000ECC'),slabMat=null,letterBackMat=null;const PAINT=[];
+function repaint(){PAINT.forEach(([t,d])=>{const c=t.image,x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);d(x,c.width,c.height);t.needsUpdate=true})}
 function ptex(w,h,draw,srgb=true){const t=tex(w,h,draw,srgb);PAINT.push([t,draw]);return t}
 async function applyAccent(hex,o={}){if(!/^#[0-9a-fA-F]{6}$/.test(hex||''))hex='#000ECC';PAL=paletteFrom(hex);L.accent=PAL.accent;
  const st_=document.documentElement.style;[['--accent',PAL.accent],['--acc',PAL.ui],['--ink',PAL.ink],['--paper',PAL.paper],['--desk',PAL.desk],['--grid',PAL.grid],['--tint',PAL.tint]].forEach(([k,v])=>st_.setProperty(k,v));
  if(!slabMat)return;
- PAINT.forEach(([t,d])=>{const c=t.image,x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);d(x,c.width,c.height);t.needsUpdate=true});
+ repaint();
  scene.background.set(PAL.desk);slabMat.color.set(PAL.envDeep);if(letterBackMat)letterBackMat.color.set(PAL.paper);
  if(o.items!==false&&items.length)await buildItems();if(letterCv)await drawLetter();if(window.drawPreview)drawPreview()}
 function grain(x,w,h,amt=7){const d=x.getImageData(0,0,w,h),p=d.data;for(let i=0;i<p.length;i+=4){const n=(Math.random()-.5)*amt;p[i]+=n;p[i+1]+=n;p[i+2]+=n}x.putImageData(d,0,0)}
@@ -256,7 +260,7 @@ function fitName(x,t,maxW,size,min,face){let px=size;x.font=`${px}px ${face}`;wh
  if(x.measureText(t).width>maxW){let a=[...t];while(a.length>1&&x.measureText(a.join('')+'…').width>maxW)a.pop();t=a.join('')+'…'}return t}
 function sealDate(){const d=SHARED&&SHARED.createdAt?new Date(SHARED.createdAt):new Date();return [d.getDate()+' '+d.toLocaleString('en',{month:'short'}).toUpperCase(),String(d.getFullYear())]}
 function drawFront(x,w,h){const FW=1024,FH=683;x.save();x.setTransform(w/FW,0,0,h/FH,0,0);
- x.fillStyle=PAL.env;x.fillRect(0,0,FW,FH);x.restore();if(w>300)grain(x,w,h,18);x.save();x.setTransform(w/FW,0,0,h/FH,0,0);
+ x.fillStyle=PAL.env;x.fillRect(0,0,FW,FH);x.restore();if(w>300){grain(x,w,h,18);paperNoise(x,w,h)}x.save();x.setTransform(w/FW,0,0,h/FH,0,0);
  const on=PAL.onEnv;x.strokeStyle=on;x.globalAlpha=.22;x.lineWidth=2;x.strokeRect(26,26,FW-52,FH-52);x.globalAlpha=1;
  x.textBaseline='alphabetic';x.textAlign='left';x.fillStyle=on;
  x.globalAlpha=.7;x.font='500 20px "JetBrains Mono"';spaced(x,'FROM',70,96,3,'left');x.globalAlpha=1;
@@ -275,14 +279,28 @@ let frontT=null;function refreshFront(){if(!frontT)return;const c=frontT.image;d
 
 /* ---------- envelope paper ---------- */
 const EW=2.4,EH=1.6,VD=.92,FD=.98;
-function pocketTex(x,w,h){x.fillStyle=PAL.env;x.fillRect(0,0,w,h);grain(x,w,h,26);const vy=VD/EH*h;
+function pocketTex(x,w,h){x.fillStyle=PAL.env;x.fillRect(0,0,w,h);grain(x,w,h,26);paperNoise(x,w,h);const vy=VD/EH*h;
  x.strokeStyle='rgba(0,0,40,.35)';x.lineWidth=3;x.beginPath();x.moveTo(0,0);x.lineTo(w/2,vy);x.lineTo(w,0);x.stroke();
  x.strokeStyle='rgba(0,0,40,.2)';x.lineWidth=2;x.beginPath();x.moveTo(0,h);x.lineTo(w*.43,vy+20);x.moveTo(w,h);x.lineTo(w*.57,vy+20);x.stroke();
  x.fillStyle=PAL.onEnv;x.globalAlpha=.78;x.font='500 19px "JetBrains Mono"';spaced(x,'sealed-hello.post',w-170,h-34,1);x.globalAlpha=1}
 function ditherTex(w0,h0){return (x,w,h)=>{x.fillStyle=PAL.lining;x.fillRect(0,0,w,h);const c=6;let s0=7;const r=()=>(s0=s0*16807%2147483647)/2147483647;
  for(let yy=0;yy<h;yy+=c)for(let xx=0;xx<w;xx+=c){const t=.5+.5*Math.sin(xx/w*6.2+yy/h*3.1)*Math.cos(yy/h*4.4);if(r()<t*.85){x.fillStyle=r()<.5?PAL.env:PAL.envLight;x.fillRect(xx,yy,c,c)}}}}
+const rng=seed=>{let s0=seed;return()=>(s0=s0*16807%2147483647)/2147483647};
+/* paper noise: fine speckle and short fibres, light and dark */
+function paperNoise(x,w,h){const R=rng(11);x.save();const n=Math.round(w*h/240);for(let i=0;i<n;i++){x.globalAlpha=.05+R()*.13;x.fillStyle=R()<.5?'#000':'#fff';const z=R()<.85?1:2;x.fillRect(R()*w,R()*h,z,z)}
+ x.lineWidth=1;const m=Math.round(w*h/1500);for(let i=0;i<m;i++){x.globalAlpha=.05+R()*.09;x.strokeStyle=R()<.5?'#000':'#fff';const cx=R()*w,cy=R()*h,a=R()*Math.PI*2,l=6+R()*20;x.beginPath();x.moveTo(cx,cy);x.quadraticCurveTo(cx+Math.cos(a+.7)*l*.5,cy+Math.sin(a+.7)*l*.5,cx+Math.cos(a)*l,cy+Math.sin(a)*l);x.stroke()}x.restore()}
+/* envelope linings, all drawn in the letter's palette */
+const LINING={
+ dither:(x,w,h)=>ditherTex()(x,w,h),
+ airmail:(x,w,h)=>{x.fillStyle=PAL.lining;x.fillRect(0,0,w,h);const sw=20,cols=[PAL.env,PAL.lining,PAL.envLight,PAL.lining];let i=0;for(let k=-h;k<w+h;k+=sw,i++){x.fillStyle=cols[i%4];x.beginPath();x.moveTo(k,0);x.lineTo(k+sw,0);x.lineTo(k+sw-h,h);x.lineTo(k-h,h);x.fill()}grain(x,w,h,8)},
+ dots:(x,w,h)=>{x.fillStyle=PAL.lining;x.fillRect(0,0,w,h);x.fillStyle=PAL.env;for(let y=10,r=0;y<h+20;y+=26,r++)for(let xx=(r%2?13:0);xx<w+20;xx+=26){x.beginPath();x.arc(xx,y,6,0,7);x.fill()}grain(x,w,h,8)},
+ waves:(x,w,h)=>{x.fillStyle=PAL.lining;x.fillRect(0,0,w,h);x.lineWidth=4;x.lineCap='round';let i=0;for(let y=-6;y<h+20;y+=17,i++){x.strokeStyle=i%2?PAL.envLight:PAL.env;x.beginPath();for(let t=0;t<=w;t+=4)x[t?'lineTo':'moveTo'](t,y+Math.sin(t/16+i*.8)*5);x.stroke()}grain(x,w,h,8)},
+ checks:(x,w,h)=>{x.fillStyle=PAL.lining;x.fillRect(0,0,w,h);x.fillStyle=PAL.env;x.globalAlpha=.42;for(let k=0;k<w;k+=36)x.fillRect(k,0,18,h);for(let k=0;k<h;k+=36)x.fillRect(0,k,w,18);x.globalAlpha=1;grain(x,w,h,8)},
+ confetti:(x,w,h)=>{x.fillStyle=PAL.lining;x.fillRect(0,0,w,h);const R=rng(5),cols=[PAL.env,PAL.envLight,PAL.ink];for(let i=0,n=Math.max(18,Math.round(w*h/1300));i<n;i++){x.save();x.translate(R()*w,R()*h);x.rotate(R()*Math.PI);x.fillStyle=cols[i%3];if(R()<.6)x.fillRect(-6,-2.5,12,5);else{x.beginPath();x.arc(0,0,3.4,0,7);x.fill()}x.restore()}grain(x,w,h,8)}};
+const LININGS=[['dither','Dither'],['airmail','Airmail'],['dots','Dots'],['waves','Waves'],['checks','Checks'],['confetti','Confetti']];
+const liningTex=()=>(x,w,h)=>(LINING[L.lining]||LINING.dither)(x,w,h);
 function patternTex(col,line){return (x,w,h)=>{x.fillStyle=col;x.fillRect(0,0,w,h);x.strokeStyle=line;x.lineWidth=2;for(let k=-h;k<w;k+=11){x.beginPath();x.moveTo(k,0);x.lineTo(k+h,h);x.stroke()}for(let k=0;k<w+h;k+=23){x.beginPath();x.moveTo(k,0);x.lineTo(k-h,h);x.stroke()}grain(x,w,h,8)}}
-function flapTex(x,w,h){x.fillStyle=PAL.envFlap;x.fillRect(0,0,w,h);grain(x,w,h,26);x.strokeStyle='rgba(0,0,40,.4)';x.lineWidth=5;x.beginPath();x.moveTo(4,2);x.lineTo(w/2,h-3);x.lineTo(w-4,2);x.stroke();x.strokeStyle='rgba(255,255,255,.35)';x.lineWidth=2;x.beginPath();x.moveTo(14,2);x.lineTo(w/2,h-12);x.lineTo(w-14,2);x.stroke()}
+function flapTex(x,w,h){x.fillStyle=PAL.envFlap;x.fillRect(0,0,w,h);grain(x,w,h,26);paperNoise(x,w,h);x.strokeStyle='rgba(0,0,40,.4)';x.lineWidth=5;x.beginPath();x.moveTo(4,2);x.lineTo(w/2,h-3);x.lineTo(w-4,2);x.stroke();x.strokeStyle='rgba(255,255,255,.35)';x.lineWidth=2;x.beginPath();x.moveTo(14,2);x.lineTo(w/2,h-12);x.lineTo(w-14,2);x.stroke()}
 
 /* ---------- environment for reflections ---------- */
 function makeEnv(){
@@ -313,7 +331,7 @@ function build(){
 
  envGroup=new THREE.Group();scene.add(envGroup);
  const paperM=(map,extra={})=>new THREE.MeshStandardMaterial({map,roughness:.9,metalness:0,envMapIntensity:.35,...extra});
- const base=new THREE.Mesh(new THREE.PlaneGeometry(EW,EH),paperM(ptex(512,342,ditherTex())));base.receiveShadow=true;envGroup.add(base);
+ const base=new THREE.Mesh(new THREE.PlaneGeometry(EW,EH),paperM(ptex(512,342,liningTex())));base.receiveShadow=true;envGroup.add(base);
  // back panel edge so the envelope has thickness
  const slab=new THREE.Mesh(new THREE.BoxGeometry(EW,EH,.02),(slabMat=paperM(null,{color:PAL.envDeep})));slab.position.z=-.012;slab.castShadow=true;envGroup.add(slab);
  // front (address side) faces down until the envelope is turned over
@@ -332,7 +350,7 @@ function build(){
  flapPivot=new THREE.Group();flapPivot.position.set(0,EH/2,.032);envGroup.add(flapPivot);
  const fdm=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,alphaMap:fmask,alphaTest:.5,side:THREE.DoubleSide});
  const fo=new THREE.Mesh(flapGeo,paperM(ptex(1024,420,flapTex),{side:THREE.FrontSide,alphaMap:fmask,alphaTest:.5}));fo.castShadow=true;fo.receiveShadow=true;fo.customDepthMaterial=fdm;
- const fi=new THREE.Mesh(flapGeo,paperM(ptex(512,210,ditherTex()),{side:THREE.BackSide,alphaMap:fmask,alphaTest:.5}));fi.receiveShadow=true;fi.castShadow=true;fi.customDepthMaterial=fdm;
+ const fi=new THREE.Mesh(flapGeo,paperM(ptex(512,210,liningTex()),{side:THREE.BackSide,alphaMap:fmask,alphaTest:.5}));fi.receiveShadow=true;fi.castShadow=true;fi.customDepthMaterial=fdm;
  flapPivot.add(fo,fi);
  // seal straddling the flap tip
  sealGeo=new THREE.PlaneGeometry(2*SR,2*SR,SEG,SEG);sealBase=sealGeo.attributes.position.array.slice();
@@ -571,13 +589,17 @@ $('#writeBtn').onclick=openWriter;$('#takeAll').onclick=()=>{if(st==='peek')take
 let afterSeal=null,SHARED=null;
 async function downscale(url){const im=await loadImg(url);if(!im)throw new Error("That photo format can't be read here. Try a JPEG or PNG.");const k=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
  return await new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error("That photo couldn't be prepared.")),'image/jpeg',.85))}
-L.accent='#000ECC';L.from='';L.to='';
+L.accent='#000ECC';L.from='';L.to='';L.lining='dither';
 function syncSwatches(){let hit=false;document.querySelectorAll('#swatches button').forEach(b=>{const on=b.dataset.c===L.accent;hit=hit||on;b.setAttribute('aria-pressed',on)});$('#swatches .any').classList.toggle('on',!hit);$('#anyCol').value=L.accent.toLowerCase()}
-function drawPreview(){const c=$('#frontPrev');drawFront(c.getContext('2d'),c.width,c.height);syncSwatches()}window.drawPreview=drawPreview;
+function drawInside(x,w,h){(LINING[L.lining]||LINING.dither)(x,w,h);x.save();x.fillStyle=PAL.env;x.beginPath();x.moveTo(0,h*.28);x.lineTo(w/2,h*.72);x.lineTo(w,h*.28);x.lineTo(w,h);x.lineTo(0,h);x.closePath();x.fill();
+ x.strokeStyle='rgba(0,0,0,.18)';x.lineWidth=2;x.beginPath();x.moveTo(0,h*.28);x.lineTo(w/2,h*.72);x.lineTo(w,h*.28);x.stroke();x.restore()}
+function drawPreview(){const c=$('#frontPrev');drawFront(c.getContext('2d'),c.width,c.height);const ci=$('#insidePrev');drawInside(ci.getContext('2d'),ci.width,ci.height);
+ document.querySelectorAll('#linings button').forEach(b=>{const cv=b.querySelector('canvas');(LINING[b.dataset.l])(cv.getContext('2d'),cv.width,cv.height);b.setAttribute('aria-pressed',b.dataset.l===L.lining)});syncSwatches()}
+document.querySelectorAll('#linings button').forEach(b=>b.onclick=()=>{L.lining=b.dataset.l;repaint();drawPreview()});window.drawPreview=drawPreview;
 document.querySelectorAll('#swatches button').forEach(b=>b.onclick=()=>applyAccent(b.dataset.c));
 let colT;$('#anyCol').addEventListener('input',e=>{clearTimeout(colT);colT=setTimeout(()=>applyAccent(e.target.value),120)});
 const nameIn=(k)=>e=>{L[k]=e.target.value.slice(0,40);drawPreview();refreshFront()};$('#fromIn').addEventListener('input',nameIn('from'));$('#toIn').addEventListener('input',nameIn('to'));
-async function uploadLetter(){const fd=new FormData();fd.append('meta',JSON.stringify({text:L.text,font:L.font,captions:L.photos.slice(0,3).map(p=>p.caption||''),accent:L.accent,from:L.from.trim(),to:L.to.trim()}));
+async function uploadLetter(){const fd=new FormData();fd.append('meta',JSON.stringify({text:L.text,font:L.font,captions:L.photos.slice(0,3).map(p=>p.caption||''),accent:L.accent,from:L.from.trim(),to:L.to.trim(),lining:L.lining}));
  const photos=L.photos.slice(0,3);for(let i=0;i<photos.length;i++)fd.append('photo'+i,await downscale(photos[i].url),'photo-'+i+'.jpg');
  if(L.voices[0]){const b=await (await fetch(L.voices[0].url)).blob();fd.append('voice',b,'voice')}
  let total=0;for(const [,v] of fd.entries())total+=typeof v==='string'?v.length:v.size;if(total>4.2e6)throw new Error('Your letter and its files need to be under 4 MB in total. Try a shorter voice note or fewer photos.');
@@ -597,7 +619,7 @@ $('#writeAnother').onclick=()=>{$('#shareOv').classList.remove('on');L.from='';L
 function writeOwn(){location.href=location.pathname}
 $('#ownBtn').onclick=writeOwn;$('#goneWrite').onclick=writeOwn;
 /* a shared link opens as the recipient */
-async function loadShared(id){let r;try{r=await fetch('/api/letters/'+encodeURIComponent(id))}catch(e){return 'offline'}if(r.status===404)return false;if(!r.ok)return 'offline';let d;try{d=await r.json()}catch(e){return 'offline'}if(!d||typeof d.text!=='string')return 'offline';SHARED=d;L.from=typeof d.from==='string'?d.from:'';L.to=typeof d.to==='string'?d.to:'';await applyAccent(d.accent||'#000ECC',{items:false});
+async function loadShared(id){let r;try{r=await fetch('/api/letters/'+encodeURIComponent(id))}catch(e){return 'offline'}if(r.status===404)return false;if(!r.ok)return 'offline';let d;try{d=await r.json()}catch(e){return 'offline'}if(!d||typeof d.text!=='string')return 'offline';SHARED=d;L.from=typeof d.from==='string'?d.from:'';L.to=typeof d.to==='string'?d.to:'';L.lining=LINING[d.lining]?d.lining:'dither';await applyAccent(d.accent||'#000ECC',{items:false});
  L.text=d.text;L.font=d.font;L.photos=(d.photos||[]).map((url,i)=>({url,caption:(d.captions||[])[i]||''}));L.video=null;L.voices=[];
  if(d.voice){const pk=await peaks(d.voice);L.voices=[{url:d.voice,p:pk.p,dur:pk.dur}]}return true}
 
