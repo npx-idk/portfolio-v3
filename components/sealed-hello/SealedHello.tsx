@@ -761,10 +761,12 @@ export default function SealedHello({ letterId, standalone = false }: { letterId
               </div>
               </div>
             </CollapsibleContent>
-            {envErr && <p className="note sh-err" id="envErr" role="alert">{envErr}</p>}
-            <div className="sh-foot">
+            <div className="sh-foot flex-wrap">
               <Button variant="link" size="lg" id="envBack" className="px-0" onClick={() => engine.backToLetter()}>Back to the letter</Button>
-              <Button size="lg" id="envSeal" disabled={sealing} onClick={seal}>{sealing ? "Sealing…" : "Seal it"}</Button>
+              <div className="flex items-center gap-3 min-w-0">
+                {envErr && <p className="note sh-err m-0 text-right" id="envErr" role="alert">{envErr}</p>}
+                <Button size="lg" id="envSeal" disabled={sealing} onClick={seal}>{sealing ? "Sealing…" : envErr ? "Try again" : "Seal it"}</Button>
+              </div>
             </div>
           </aside>
         </Collapsible>

@@ -116,6 +116,8 @@ const localHits = new Map<string, number>()
 
 /** True when this call goes over the hourly limit for this visitor. */
 export async function hitRateLimit(ip: string): Promise<boolean> {
+  // local development: everything comes from one address, so a shared hourly cap only gets in the way
+  if (process.env.NODE_ENV !== "production" && !remote()) return false
   const hour = Math.floor(Date.now() / 3_600_000)
   const key = `letters:rate:${ip}:${hour}`
   if (remote()) {

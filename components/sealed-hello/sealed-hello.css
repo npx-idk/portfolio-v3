@@ -234,3 +234,4 @@
 .sh-root .sh-emoji[data-state=on]{border:2px solid var(--sh-acc);background:#fff}
 .sh-root .sh-emoji-in{height:36px;width:150px;font-size:16px}
 .sh-root .sh-emoji-in.is-on{border:2px solid var(--sh-acc)}
+.sh-root .sh-foot .sh-err{margin:0;font-size:12px;line-height:1.35;max-width:340px}
