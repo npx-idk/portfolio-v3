@@ -1,0 +1,489 @@
+"use client"
+
+import { useCallback, useEffect, useRef, useState } from "react"
+import { CaretDown, CaretUp, X } from "@phosphor-icons/react"
+import { Button } from "@/components/ui/button"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { cn } from "@/lib/utils"
+import "./sealed-hello.css"
+
+/* What the scene reports back (see engine.js → API.snapshot) */
+type Voice = { url: string; p?: number[]; dur?: number }
+type Snapshot = {
+  st: string
+  faceUp: "back" | "front"
+  flapOpen: boolean
+  turning: boolean
+  writing: boolean
+  shared: boolean
+  muted: boolean
+  accent: string
+  letterAccent: string
+  lining: string
+  font: "hand" | "book" | "type"
+  from: string
+  to: string
+  text: string
+  photos: { url: string; caption: string }[]
+  voices: Voice[]
+}
+type Engine = {
+  L: { text: string }
+  snapshot(): Snapshot
+  linings: [string, string][]
+  setText(t: string): void
+  setFont(f: string): void
+  setLetterAccent(hex: string): void
+  setAccent(hex: string): void
+  setLining(k: string): void
+  setName(k: "from" | "to", v: string): void
+  addPhotos(files: File[]): void
+  removePhoto(i: number): void
+  setCaption(i: number, c: string): void
+  addVoice(f: File): Promise<void>
+  voiceEl(v: Voice, removable: boolean): HTMLElement
+  drawLining(kind: string, cv: HTMLCanvasElement): void
+  pack(): void
+  seal(): Promise<string>
+  backToLetter(): void
+  turnOver(): void
+  toggleFlap(): void
+  openAgain(): void
+  setMuted(m: boolean): void
+  writeAnother(): void
+  focusCanvas(): void
+  openWriter(): void
+  destroy(): void
+}
+
+const FONTS_HREF =
+  "https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..800;1,6..96,400..800&family=Homemade+Apple&family=Familjen+Grotesk:wght@500;700&family=Instrument+Sans:wght@400;500;600&family=Geist:wght@400..700&family=JetBrains+Mono:wght@400;500;600&family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&family=Caveat:wght@400..700&family=Newsreader:opsz,wght@6..72,400..600&family=Courier+Prime&display=swap"
+
+const SWATCHES: [string, string][] = [
+  ["Cobalt", "#000ECC"],
+  ["Tomato", "#E4572E"],
+  ["Marigold", "#F2A900"],
+  ["Forest", "#2D6A3E"],
+  ["Teal", "#127A7A"],
+  ["Plum", "#6B2D6B"],
+  ["Rose", "#D94F7A"],
+  ["Ink", "#1A1A1A"],
+]
+const STYLES: [Snapshot["font"], string][] = [
+  ["hand", "Handwritten"],
+  ["book", "Book"],
+  ["type", "Typewriter"],
+]
+
+/** One colour picker: preset swatches as a toggle group, plus any colour. */
+function ColourPicker({ id, label, value, onChange }: { id: string; label: string; value: string; onChange: (hex: string) => void }) {
+  const preset = SWATCHES.some(([, c]) => c === value)
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  return (
+    <div>
+      <Label id={`${id}-label`} className="sh-label">{label}</Label>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <ToggleGroup
+          id={id}
+          type="single"
+          spacing={1.5}
+          value={preset ? value : ""}
+          onValueChange={(v) => v && onChange(v)}
+          aria-labelledby={`${id}-label`}
+          className="flex-wrap"
+        >
+          {SWATCHES.map(([name, c]) => (
+            <ToggleGroupItem
+              key={c}
+              value={c}
+              data-c={c}
+              aria-label={name}
+              className="sh-swatch"
+              style={{ "--c": c } as React.CSSProperties}
+            />
+          ))}
+        </ToggleGroup>
+        <label className={cn("sh-swatch sh-any", !preset && "is-on")} title="Any colour">
+          <input
+            type="color"
+            aria-label={`Any ${label.toLowerCase()}`}
+            value={value.toLowerCase()}
+            onChange={(e) => {
+              const v = e.target.value
+              if (timer.current) clearTimeout(timer.current)
+              timer.current = setTimeout(() => onChange(v.toUpperCase()), 120)
+            }}
+          />
+        </label>
+      </div>
+    </div>
+  )
+}
+
+/** A voice note player built by the scene, mounted into React. */
+function VoiceNote({ engine, voice }: { engine: Engine; voice: Voice }) {
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = engine.voiceEl(voice, true)
+    box.current?.append(el)
+    return () => el.remove()
+  }, [engine, voice])
+  return <div ref={box} />
+}
+
+function LiningTile({ engine, kind, palette }: { engine: Engine; kind: string; palette: string }) {
+  const cv = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    if (cv.current) engine.drawLining(kind, cv.current)
+  }, [engine, kind, palette])
+  return <canvas ref={cv} width={112} height={72} aria-hidden="true" />
+}
+
+function MinimiseButton({ open }: { open: boolean }) {
+  return (
+    <CollapsibleTrigger asChild>
+      <Button variant="ghost" size="sm" className="sh-min" aria-label={open ? "Minimise controls" : "Show controls"}>
+        {open ? <CaretUp weight="bold" /> : <CaretDown weight="bold" />}
+        {open ? "Minimise" : "Controls"}
+      </Button>
+    </CollapsibleTrigger>
+  )
+}
+
+export default function SealedHello({ letterId, standalone = false }: { letterId?: string; standalone?: boolean }) {
+  const rootRef = useRef<HTMLDivElement>(null)
+  const [engine, setEngine] = useState<Engine | null>(null)
+  const [snap, setSnap] = useState<Snapshot | null>(null)
+  const [text, setText] = useState("")
+  const [letterOpen, setLetterOpen] = useState(true)
+  const [envOpen, setEnvOpen] = useState(true)
+  const [packErr, setPackErr] = useState("")
+  const [envErr, setEnvErr] = useState("")
+  const [sealing, setSealing] = useState(false)
+  const [shareUrl, setShareUrl] = useState("")
+  const [copied, setCopied] = useState("")
+  const [gone, setGone] = useState<"" | "gone" | "offline">("")
+  const textRef = useRef<HTMLTextAreaElement>(null)
+  const photoIn = useRef<HTMLInputElement>(null)
+  const voiceIn = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    let alive = true
+    let api: Engine | null = null
+    import("./engine").then(({ startEngine }) => {
+      if (!alive || !rootRef.current) return
+      api = startEngine(
+        rootRef.current,
+        {
+          onChange: () => api && setSnap(api.snapshot()),
+          onWrite: () => {
+            if (!api) return
+            setText(api.L.text)
+            setSnap(api.snapshot())
+          },
+          onGone: (offline: boolean) => setGone(offline ? "offline" : "gone"),
+          onWriteOwn: () => {
+            window.location.href = "/sealed-hello"
+          },
+        },
+        { letterId }
+      ) as unknown as Engine
+      setEngine(api)
+      setSnap(api.snapshot())
+    })
+    return () => {
+      alive = false
+      api?.destroy()
+      setEngine(null)
+    }
+  }, [letterId])
+
+  // grow the paper with the writing
+  useEffect(() => {
+    const t = textRef.current
+    if (!t) return
+    t.style.height = "auto"
+    t.style.height = `${t.scrollHeight}px`
+  }, [text, snap?.writing, snap?.font])
+
+  const writing = !!snap?.writing
+  const dressing = snap?.st === "dress" && !sealing
+  const recipient = !!letterId
+  const words = (text.trim().match(/\S+/g) || []).length
+
+  const pack = useCallback(() => {
+    if (!engine) return
+    setPackErr("")
+    engine.setText(text)
+    try {
+      engine.pack()
+    } catch (e) {
+      setPackErr((e as Error).message)
+    }
+  }, [engine, text])
+
+  const seal = useCallback(async () => {
+    if (!engine) return
+    setEnvErr("")
+    setSealing(true)
+    try {
+      const url = await engine.seal()
+      setShareUrl(url)
+    } catch (e) {
+      setEnvErr((e as Error).message)
+    } finally {
+      setSealing(false)
+    }
+  }, [engine])
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(shareUrl)
+      setCopied("Link copied.")
+    } catch {
+      setCopied("Select the link and copy it.")
+    }
+  }
+
+  return (
+    <div ref={rootRef} className="sh-root">
+      <link rel="stylesheet" href={FONTS_HREF} precedence="default" />
+      <canvas id="c" tabIndex={0} aria-label="A sealed envelope. Peel the seal, lift the flap and pull out the letter. Press Enter to do the next step." />
+      {standalone && <div className="brand">Sealed Hello</div>}
+
+      {/* top bar */}
+      <div className="sh-ctrl">
+        <Button variant="outline" size="lg" aria-pressed={!snap?.muted} onClick={() => engine?.setMuted(!snap?.muted)}>
+          {snap?.muted ? "Sound off" : "Sound on"}
+        </Button>
+        {(snap?.st === "sealed" || snap?.st === "desk") && (
+          <Button variant="outline" size="lg" id="turnBtn" disabled={snap.turning} onClick={() => engine?.turnOver()}>
+            {snap.faceUp === "front" ? (snap.st === "sealed" ? "Back to the seal" : "Turn back") : "Turn over"}
+          </Button>
+        )}
+        {!recipient && !writing && !dressing && snap?.st !== "busy" && (
+          <>
+            <Button variant="outline" size="lg" id="again" onClick={() => engine?.openAgain()}>Open again</Button>
+            <Button size="lg" id="writeBtn" onClick={() => engine?.openWriter()}>Write</Button>
+          </>
+        )}
+        {recipient && (
+          <Button size="lg" id="ownBtn" onClick={() => (window.location.href = "/sealed-hello")}>Write your own</Button>
+        )}
+      </div>
+
+      {/* step 1: the letter, with its controls on the sheet */}
+      {writing && engine && snap && (
+        <section className="ov on sh-composer" id="write" aria-label="Write a letter">
+          <Collapsible open={letterOpen} onOpenChange={setLetterOpen} asChild>
+            <div className="sheet sh-sheet">
+              <div className="sh-head">
+                <h2>Your letter</h2>
+                <MinimiseButton open={letterOpen} />
+              </div>
+              <CollapsibleContent className="sh-controls">
+                <div>
+                  <Label id="style-label" className="sh-label">Style</Label>
+                  <ToggleGroup
+                    id="fontSeg"
+                    type="single"
+                    variant="outline"
+                    spacing={0}
+                    value={snap.font}
+                    onValueChange={(v) => v && engine.setFont(v)}
+                    aria-labelledby="style-label"
+                  >
+                    {STYLES.map(([f, name]) => (
+                      <ToggleGroupItem key={f} value={f} data-f={f} className="sh-seg">{name}</ToggleGroupItem>
+                    ))}
+                  </ToggleGroup>
+                </div>
+                <ColourPicker id="lswatches" label="Letter colour" value={snap.letterAccent} onChange={(c) => engine.setLetterAccent(c)} />
+              </CollapsibleContent>
+
+              <div className={`paper f-${snap.font}`} id="paper">
+                <textarea
+                  id="txt"
+                  ref={textRef}
+                  aria-label="Your letter"
+                  spellCheck
+                  value={text}
+                  onChange={(e) => {
+                    setText(e.target.value)
+                    engine.setText(e.target.value)
+                  }}
+                />
+              </div>
+
+              <CollapsibleContent className="sh-controls">
+                <div>
+                  <Label className="sh-label">Attachments</Label>
+                  <div className="flex flex-wrap gap-2">
+                    <Button variant="outline" size="lg" id="addPh" disabled={snap.photos.length >= 3} onClick={() => photoIn.current?.click()}>
+                      {snap.photos.length >= 3 ? "3 photos max" : "+ Photos"}
+                    </Button>
+                    <Button variant="outline" size="lg" id="addVo" disabled={snap.voices.length >= 1} onClick={() => voiceIn.current?.click()}>
+                      {snap.voices.length >= 1 ? "1 voice note max" : "+ Voice note"}
+                    </Button>
+                    <input ref={photoIn} type="file" accept="image/*" multiple hidden onChange={(e) => { engine.addPhotos([...(e.target.files || [])]); e.target.value = "" }} />
+                    <input
+                      ref={voiceIn}
+                      type="file"
+                      accept="audio/*"
+                      hidden
+                      onChange={async (e) => {
+                        const f = e.target.files?.[0]
+                        e.target.value = ""
+                        if (!f) return
+                        try {
+                          await engine.addVoice(f)
+                        } catch (err) {
+                          setPackErr((err as Error).message)
+                        }
+                      }}
+                    />
+                  </div>
+                  <p className="note">Up to 3 photos and one voice note (up to 3 MB), pinned to the letter. Anyone with the link can see them.</p>
+                  <div className="att" id="att">
+                    {snap.photos.length > 0 && (
+                      <div className="pgrid">
+                        {snap.photos.map((ph, i) => (
+                          <div className="pitem" key={ph.url}>
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={ph.url} alt="" />
+                            <Input placeholder="Add a caption" aria-label="Photo caption" defaultValue={ph.caption} maxLength={120} onChange={(e) => engine.setCaption(i, e.target.value)} />
+                            <Button variant="secondary" size="icon-sm" className="sh-x" aria-label="Remove photo" onClick={() => engine.removePhoto(i)}>
+                              <X weight="bold" />
+                            </Button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    {snap.voices.map((v) => (
+                      <VoiceNote key={v.url} engine={engine} voice={v} />
+                    ))}
+                  </div>
+                </div>
+              </CollapsibleContent>
+
+              <div className="sh-foot">
+                <p className="note" id="wc">{words} words</p>
+                <div className="flex flex-col items-end gap-1.5">
+                  <Button size="lg" id="packBtn" onClick={pack}>Put it in the envelope</Button>
+                  {packErr && <p className="note sh-err" id="packErr" role="alert">{packErr}</p>}
+                </div>
+              </div>
+            </div>
+          </Collapsible>
+        </section>
+      )}
+
+      {/* step 2: the envelope */}
+      {engine && snap && (
+        <Collapsible open={envOpen} onOpenChange={setEnvOpen} asChild>
+          <aside className="envp sh-envp" id="envPanel" aria-label="Your envelope" hidden={!dressing}>
+            <div className="sh-head">
+              <h2>The envelope</h2>
+              <MinimiseButton open={envOpen} />
+            </div>
+            <CollapsibleContent className="sh-controls">
+              <p className="sub">Your letter is inside. Tap the flap to open or close it, tap the envelope to turn it over.</p>
+              <ColourPicker id="swatches" label="Envelope colour" value={snap.accent} onChange={(c) => engine.setAccent(c)} />
+              <div>
+                <Label id="lining-label" className="sh-label">Lining</Label>
+                <ToggleGroup
+                  id="linings"
+                  type="single"
+                  spacing={1.5}
+                  value={snap.lining}
+                  onValueChange={(v) => v && engine.setLining(v)}
+                  aria-labelledby="lining-label"
+                  className="flex-wrap"
+                >
+                  {engine.linings.map(([k, name]) => (
+                    <ToggleGroupItem key={k} value={k} data-l={k} aria-label={name} className="sh-lining">
+                      <LiningTile engine={engine} kind={k} palette={snap.accent} />
+                    </ToggleGroupItem>
+                  ))}
+                </ToggleGroup>
+              </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid gap-1.5">
+                  <Label htmlFor="fromIn" className="sh-label">From</Label>
+                  <Input id="fromIn" className="sh-name" maxLength={40} placeholder="Your name or a nickname" autoComplete="off" value={snap.from} onChange={(e) => engine.setName("from", e.target.value)} />
+                </div>
+                <div className="grid gap-1.5">
+                  <Label htmlFor="toIn" className="sh-label">To</Label>
+                  <Input id="toIn" className="sh-name" maxLength={40} placeholder="Who it's for" autoComplete="off" value={snap.to} onChange={(e) => engine.setName("to", e.target.value)} />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <Button variant="outline" size="lg" id="envTurn" disabled={snap.turning || !dressing} onClick={() => engine.turnOver()}>
+                  {snap.faceUp === "front" ? "Turn back" : "Turn over"}
+                </Button>
+                <Button variant="outline" size="lg" id="envFlap" disabled={snap.turning || !dressing} onClick={() => engine.toggleFlap()}>
+                  {snap.flapOpen ? "Close flap" : "Open flap"}
+                </Button>
+              </div>
+            </CollapsibleContent>
+            {envErr && <p className="note sh-err" id="envErr" role="alert">{envErr}</p>}
+            <div className="sh-foot">
+              <Button variant="link" size="lg" id="envBack" className="px-0" onClick={() => engine.backToLetter()}>Back to the letter</Button>
+              <Button size="lg" id="envSeal" disabled={sealing} onClick={seal}>{sealing ? "Sealing…" : "Seal it"}</Button>
+            </div>
+          </aside>
+        </Collapsible>
+      )}
+
+      {/* scene-owned overlays (the scene fills these) */}
+      <div className="peekbar" id="peekbar" hidden>
+        <span>Tap something to take it out</span>
+        <button id="takeAll">Take everything out</button>
+        <button id="putDown">Put it down</button>
+      </div>
+      <section className="ov read" id="read" aria-label="Your letter">
+        <div className="sheet" id="readSheet" />
+      </section>
+
+      {/* step 3: the link */}
+      {shareUrl && (
+        <section className="ov on" id="shareOv" aria-label="Your link">
+          <div className="sheet sh-small">
+            <h2>Sealed. Here&apos;s your link.</h2>
+            <p className="sub">Send it to anyone. It opens for 30 days.</p>
+            <div className="mt-5 flex flex-wrap gap-2">
+              <Input id="shareUrl" readOnly aria-label="Link to your letter" value={shareUrl} className="sh-url" onFocus={(e) => e.target.select()} />
+              <Button size="lg" id="copyLink" onClick={copy}>Copy link</Button>
+              {typeof navigator !== "undefined" && "share" in navigator && (
+                <Button variant="outline" size="lg" onClick={() => navigator.share({ title: "A letter for you", url: shareUrl }).catch(() => {})}>Share</Button>
+              )}
+            </div>
+            <p className="note" role="status">{copied}</p>
+            <div className="sh-foot">
+              <Button variant="outline" size="lg" id="openSelf" onClick={() => { setShareUrl(""); setCopied(""); engine?.focusCanvas() }}>Open it yourself</Button>
+              <Button variant="outline" size="lg" id="writeAnother" onClick={() => { setShareUrl(""); setCopied(""); engine?.writeAnother() }}>Write another</Button>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {gone && (
+        <section className="ov on" id="goneOv" aria-label="Letter not found">
+          <div className="sheet sh-small text-center">
+            <h2>{gone === "offline" ? "Couldn't open this letter right now." : "This letter has expired or the link is wrong."}</h2>
+            <p className="sub">{gone === "offline" ? "Check your connection and reload the page." : "Letters open for 30 days after they're sealed."}</p>
+            <div className="sh-foot justify-center">
+              <Button size="lg" id="goneWrite" onClick={() => (window.location.href = "/sealed-hello")}>Write your own</Button>
+            </div>
+          </div>
+        </section>
+      )}
+
+      <p className="hint" id="hint">Getting your letter ready</p>
+      <div className="load" id="load">Getting your letter ready</div>
+    </div>
+  )
+}

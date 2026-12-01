@@ -50,7 +50,7 @@ export async function POST(req: Request) {
     const origin = new URL(req.url).origin
     const letter = await saveLetter(checked.meta, photos, voice, origin)
     return NextResponse.json(
-      { id: letter.id, url: `${origin}/sealed-hello.html?l=${letter.id}` },
+      { id: letter.id, url: `${origin}/sealed-hello?l=${letter.id}` },
       { status: 201 }
     )
   } catch (e) {

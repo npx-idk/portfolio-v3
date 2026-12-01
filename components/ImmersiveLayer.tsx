@@ -23,7 +23,8 @@ export default function ImmersiveLayer({
       onClose()
     }
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close()
+      // the scene handles Escape first when a letter or photo is open; it marks the event handled
+      if (e.key === "Escape") setTimeout(() => !e.defaultPrevented && close(), 0)
     }
     const onMessage = (e: MessageEvent) => {
       if (e.origin !== window.location.origin) return
