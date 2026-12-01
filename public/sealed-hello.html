@@ -737,7 +737,7 @@ Promise.race([Promise.all(fonts.map(f=>document.fonts.load(f))),new Promise(r=>s
  build();fit();if(SNAP)setInterval(()=>frame(performance.now()),120);else requestAnimationFrame(frame);
  const LID=new URLSearchParams(location.search).get('l');
  if(LID){$('#load').textContent='Opening your letter';$('#writeBtn').hidden=true;$('#again').hidden=true;$('#ownBtn').hidden=false;
-  loadShared(LID).then(async ok=>{if(!ok){$('#load').classList.add('done');$('#goneOv').classList.add('on');return}await buildItems();await drawLetter();reset();$('#load').classList.add('done');canvas.focus({preventScroll:true})})}
+  loadShared(LID).then(async ok=>{if(!ok){$('#load').classList.add('done');canvas.style.visibility='hidden';$('#hint').hidden=true;$('#goneOv').classList.add('on');return}await buildItems();await drawLetter();reset();$('#load').classList.add('done');canvas.focus({preventScroll:true})})}
  else drawLetter().then(()=>{$('#load').classList.add('done');if(!SNAP)openWriter()});
  const live=()=>{if($('#write').classList.contains('on'))renderAtt();};
  if(!LID)Promise.all([0,1,2].map(samplePhoto)).then(u=>{L.photos=u.map((url,i)=>({url,caption:['Keyboard no. 3. Every switch lubed by hand.','The terrace, 1 am. That line is the satellite.','Fuel.'][i]})).concat(L.photos);live()});
