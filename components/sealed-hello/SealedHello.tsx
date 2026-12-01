@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { CaretDown, CaretLeft, CaretRight, CaretUp, Microphone, Stop, X } from "@phosphor-icons/react"
+import { ArrowCounterClockwise, CaretDown, CaretLeft, CaretRight, CaretUp, MagnifyingGlassPlus, Microphone, Stop, X } from "@phosphor-icons/react"
 import { createRoot, type Root } from "react-dom/client"
 import AudioPlayer, { fmt } from "@/components/audio/AudioPlayer"
 import { Button } from "@/components/ui/button"
@@ -19,6 +19,7 @@ import "./sealed-hello.css"
 type Voice = { url: string; p?: number[]; dur?: number }
 type Snapshot = {
   st: string
+  inspecting: boolean
   faceUp: "back" | "front"
   flapOpen: boolean
   turning: boolean
@@ -52,6 +53,9 @@ type Engine = {
   voiceEl(v: Voice, removable: boolean): HTMLElement
   removeVoice(): void
   setEnvelopeControlsMinimised(m: boolean): void
+  inspectEnvelope(): void
+  putBack(): void
+  resetView(): void
   drawLining(kind: string, cv: HTMLCanvasElement): void
   pack(): void
   seal(): Promise<string>
@@ -492,6 +496,11 @@ export default function SealedHello({ letterId, standalone = false }: { letterId
         <Button variant="outline" size="lg" aria-pressed={!snap?.muted} onClick={() => engine?.setMuted(!snap?.muted)}>
           {snap?.muted ? "Sound off" : "Sound on"}
         </Button>
+        {(snap?.st === "sealed" || snap?.st === "desk" || snap?.st === "dress") && (
+          <Button variant="outline" size="lg" id="lookBtn" disabled={snap.turning} onClick={() => engine?.inspectEnvelope()}>
+            <MagnifyingGlassPlus weight="bold" /> Look closer
+          </Button>
+        )}
         {(snap?.st === "sealed" || snap?.st === "desk") && (
           <Button variant="outline" size="lg" id="turnBtn" disabled={snap.turning} onClick={() => engine?.turnOver()}>
             {snap.faceUp === "front" ? (snap.st === "sealed" ? "Back to the seal" : "Turn back") : "Turn over"}
@@ -744,6 +753,18 @@ export default function SealedHello({ letterId, standalone = false }: { letterId
             engine?.closeFocus()
           }}
         />
+      )}
+
+      {snap?.inspecting && (
+        <div className="sh-inspect" role="region" aria-label="Looking closer">
+          <p className="note">Drag to turn it · scroll or pinch to zoom · shift-drag or two fingers to move · double-tap to reset</p>
+          <div className="flex gap-2">
+            <Button variant="outline" size="lg" onClick={() => engine?.resetView()}>
+              <ArrowCounterClockwise weight="bold" /> Reset
+            </Button>
+            <Button size="lg" id="putBack" onClick={() => engine?.putBack()}>Put it back</Button>
+          </div>
+        </div>
       )}
 
       <p className="hint" id="hint">Getting your letter ready</p>

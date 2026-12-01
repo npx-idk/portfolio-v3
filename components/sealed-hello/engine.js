@@ -303,7 +303,7 @@ function turnOver(o={}){if(st==='dress'&&faceUp==='back'&&flapA>.02&&!turning)re
   if(sealed&&!o.quiet){hint(faceUp==='front'?(stampOn?'Peel the stamp, or tap to turn it back over':'Tap the envelope to turn it back over'):'Peel the seal, or tap the envelope to turn it over')}
   syncTurnBtn();res(true)}))}
 every(syncTurnBtn,250);
-window.turnOver=turnOver;window.__stamp=()=>({on:stampOn,busy:stampBusy,parentIsEnv:stampGroup&&stampGroup.parent===envGroup});window.__peelStamp=()=>{stampGrab(.6,.8);finishStamp()};window.__envPoint=(fx,fy)=>{const v=envGroup.localToWorld(new THREE.Vector3(fx*EW/2,fy*EH/2,.03)).project(cam),r=canvas.getBoundingClientRect();return {x:r.left+(v.x+1)/2*r.width,y:r.top+(1-v.y)/2*r.height}};window.__stampCorner=()=>{const v=stampGroup.localToWorld(new THREE.Vector3(STW*.42,STH*.42,0)).project(cam),r=canvas.getBoundingClientRect();return {x:r.left+(v.x+1)/2*r.width,y:r.top+(1-v.y)/2*r.height}};Object.defineProperty(window,'faceUp',{get:()=>faceUp,configurable:true});
+window.turnOver=turnOver;window.__stamp=()=>({on:stampOn,busy:stampBusy,parentIsEnv:stampGroup&&stampGroup.parent===envGroup});window.__peelStamp=()=>{stampGrab(.6,.8);finishStamp()};window.__insp=()=>insp&&{dist:insp.dist,base:insp.base,scale:insp.obj.scale.x,aspect:cam.aspect,fov:cam.fov,cam:cam.position.toArray().map(v=>+v.toFixed(2)),obj:insp.obj.position.toArray().map(v=>+v.toFixed(2)),size:new THREE.Box3().setFromObject(insp.obj).getSize(new THREE.Vector3()).toArray().map(v=>+v.toFixed(2))};window.__sealPoint=()=>{const v=sealGroup.getWorldPosition(new THREE.Vector3()).project(cam),r=canvas.getBoundingClientRect();return {x:r.left+(v.x+1)/2*r.width,y:r.top+(1-v.y)/2*r.height}};window.__st=()=>st;window.__envPoint=(fx,fy)=>{const v=envGroup.localToWorld(new THREE.Vector3(fx*EW/2,fy*EH/2,.03)).project(cam),r=canvas.getBoundingClientRect();return {x:r.left+(v.x+1)/2*r.width,y:r.top+(1-v.y)/2*r.height}};window.__stampCorner=()=>{const v=stampGroup.localToWorld(new THREE.Vector3(STW*.42,STH*.42,0)).project(cam),r=canvas.getBoundingClientRect();return {x:r.left+(v.x+1)/2*r.width,y:r.top+(1-v.y)/2*r.height}};Object.defineProperty(window,'faceUp',{get:()=>faceUp,configurable:true});
 /* ---------- envelope stage: dress it, then seal it ---------- */
 function syncEnvBtns(){}
 function enterDress(){st='dress';camFrame='dress';$('#hint').hidden=true;refreshFront();lastAct=performance.now();emit()}
@@ -314,6 +314,34 @@ async function sealUp(){if(faceUp==='front')await turnOver({quiet:true});st='bus
      const z0=sealGroup.position.z;sealGroup.position.z=z0+1.1;sealGroup.scale.setScalar(1.45);sealGroup.rotation.z=-.98;
      wait(.45,()=>{sealGroup.visible=true;tween(.5,k=>{sealGroup.position.z=z0+(1-k)*1.1;sealGroup.scale.setScalar(1.45-.45*k);sealGroup.rotation.z=-.08-(1-k)*.9},k=>k*k,()=>{SFX.press();
       tween(.25,k=>{const q=Math.sin(k*Math.PI)*.07;sealGroup.scale.set(1+q,1+q,1)},k=>k,()=>{sealGroup.scale.setScalar(1);st='sealed';hint('Sealed');lastAct=performance.now();wait(.5,()=>turnOver({quiet:true}).then(()=>{if(afterSeal){const f=afterSeal;afterSeal=null;f()}}))})})})})})}
+/* ---------- look closer: lift an object up to the viewer, turn, zoom and move it ---------- */
+let insp=null;const ptrs=new Map();
+function inspect(obj){if(insp||turning||!obj)return;audio();SFX.flap();killNudge();
+ obj.updateMatrixWorld(true);const box=new THREE.Box3().setFromObject(obj),size=box.getSize(new THREE.Vector3()).length();
+ const I={obj,parent:obj.parent,pos:obj.position.clone(),quat:obj.quaternion.clone(),scale:obj.scale.clone(),prevSt:st,prevFrame:camFrame,base:Math.max(1.4,size/(2*Math.tan(THREE.MathUtils.degToRad(cam.fov/2))*Math.min(1,cam.aspect))/.8),pan:new THREE.Vector2(),anim:0,leaving:false};
+ I.dist=I.base;scene.attach(obj);I.q0=obj.quaternion.clone();I.p0=obj.position.clone();I.s0=obj.scale.clone();
+ // keep how it looks now, then ease it square-on to the viewer
+ I.rot=cam.quaternion.clone().invert().multiply(obj.quaternion);I.rotGoal=new THREE.Quaternion();
+ insp=I;st='inspect';$('#hint').hidden=true;tween(RM?.05:.85,k=>{I.anim=k},eio);emit()}
+function inspTarget(){const I=insp,f=new THREE.Vector3(0,0,-1).applyQuaternion(cam.quaternion),maxD=f.z<-.05?(cam.position.z-.35)/-f.z*.8:I.dist,d=Math.min(I.dist,Math.max(.5,maxD)),k=d/I.dist,rt=new THREE.Vector3(1,0,0).applyQuaternion(cam.quaternion),up=new THREE.Vector3(0,1,0).applyQuaternion(cam.quaternion);
+ return {p:cam.position.clone().addScaledVector(f,d).addScaledVector(rt,I.pan.x*k).addScaledVector(up,I.pan.y*k),q:cam.quaternion.clone().multiply(I.rot),s:I.scale.clone().multiplyScalar(k)}}
+function stepInspect(){const I=insp;if(!I||I.leaving)return;I.rot.slerp(I.rotGoal,I.anim<1?.06:0);
+ const t=inspTarget();if(I.anim<1){I.obj.position.lerpVectors(I.p0,t.p,I.anim);I.obj.quaternion.copy(I.q0).slerp(t.q,I.anim);I.obj.scale.lerpVectors(I.s0,t.s,I.anim)}else{I.obj.position.lerp(t.p,.35);I.obj.quaternion.slerp(t.q,.35);I.obj.scale.lerp(t.s,.35)}}
+function resetInspect(){if(!insp)return;insp.rotGoal=new THREE.Quaternion();const r0=insp.rot.clone(),d0=insp.dist,p0=insp.pan.clone();tween(.5,k=>{insp&&(insp.rot.copy(r0).slerp(insp.rotGoal,k),insp.dist=d0+(insp.base-d0)*k,insp.pan.set(p0.x*(1-k),p0.y*(1-k)))},eio)}
+function putBack(){const I=insp;if(!I||I.leaving)return;I.leaving=true;ptrs.clear();drag=null;SFX.land();
+ I.parent.updateMatrixWorld(true);const wp=I.parent.localToWorld(I.pos.clone()),wq=I.parent.getWorldQuaternion(new THREE.Quaternion()).multiply(I.quat),p0=I.obj.position.clone(),q0=I.obj.quaternion.clone(),s0=I.obj.scale.clone();
+ tween(RM?.05:.7,k=>{I.obj.position.lerpVectors(p0,wp,k);I.obj.quaternion.copy(q0).slerp(wq,k);I.obj.scale.lerpVectors(s0,I.scale,k)},eio,()=>{I.parent.attach(I.obj);I.obj.position.copy(I.pos);I.obj.quaternion.copy(I.quat);I.obj.scale.copy(I.scale);insp=null;st=I.prevSt;camFrame=I.prevFrame;if(st!=='dress')$('#hint').hidden=false;lastAct=performance.now();emit()})}
+function killNudge(){nudging=false}
+function inspPointer(e,down){const p={x:e.clientX,y:e.clientY};
+ if(down){ptrs.set(e.pointerId,p);canvas.setPointerCapture(e.pointerId);canvas.style.cursor='grabbing';
+  if(ptrs.size>=2){const [a,b]=[...ptrs.values()];drag={kind:'insp',mode:'pinch',d0:Math.hypot(a.x-b.x,a.y-b.y)||1,dist0:insp.dist,m0:{x:(a.x+b.x)/2,y:(a.y+b.y)/2},pan0:insp.pan.clone(),moved:99}}
+  else{const now=performance.now();if(insp.lastTap&&now-insp.lastTap<320){resetInspect();insp.lastTap=0}else insp.lastTap=now;drag={kind:'insp',mode:(e.shiftKey||e.button===1||e.button===2)?'pan':'rot',x:p.x,y:p.y,moved:0}}return}
+ if(!drag||drag.kind!=='insp')return;ptrs.set(e.pointerId,p);const k=insp.dist*1.15/canvas.clientHeight;
+ if(drag.mode==='pinch'&&ptrs.size>=2){const [a,b]=[...ptrs.values()],d=Math.hypot(a.x-b.x,a.y-b.y)||1,m={x:(a.x+b.x)/2,y:(a.y+b.y)/2};insp.dist=Math.min(insp.base*2.6,Math.max(.55,drag.dist0*drag.d0/d));insp.pan.set(drag.pan0.x+(m.x-drag.m0.x)*k,drag.pan0.y-(m.y-drag.m0.y)*k);return}
+ const dx=p.x-drag.x,dy=p.y-drag.y;drag.x=p.x;drag.y=p.y;drag.moved+=Math.abs(dx)+Math.abs(dy);
+ if(drag.mode==='pan'){insp.pan.x+=dx*k;insp.pan.y-=dy*k;return}
+ const qy=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),dx*.0085),qx=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),dy*.0085);
+ insp.rot.premultiply(qy).premultiply(qx);insp.rotGoal.copy(insp.rot)}
 function hint(t){const h=$('#hint');h.classList.add('fade');setTimeout(()=>{h.textContent=t;h.classList.remove('fade')},250)}
 function reset(){
  killTweens();st='sealed';flapA=0;pull=0;cardFlip=cardFlipT=0;present=null;
@@ -339,7 +367,7 @@ let drag=null,ptr={x:0,y:0,in:false},lastF=0,lastP=0,lastT=0;
 function setRay(e){const r=canvas.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ndc,cam)}
 function onPlane(z){const p=new THREE.Plane(new THREE.Vector3(0,0,1),-z);return ray.ray.intersectPlane(p,new THREE.Vector3())}
 function hitEnv(){return ray.intersectObject(envGroup,true).length>0}
-canvas.addEventListener('pointerdown',e=>{audio();if(AC&&AC.state==='suspended')AC.resume();setRay(e);lastAct=performance.now();if(turning)return;
+canvas.addEventListener('pointerdown',e=>{audio();if(AC&&AC.state==='suspended')AC.resume();setRay(e);lastAct=performance.now();if(turning)return;if(st==='inspect'){if(insp&&!insp.leaving)inspPointer(e,true);return}
  if(faceUp==='front'&&(st==='sealed'||st==='desk')&&stampOn&&!stampBusy){const h=ray.intersectObject(stampMesh,false)[0];if(h){const l=stampGroup.worldToLocal(h.point.clone());stampGrab(l.x,l.y);drag={kind:'stamp',z:h.point.z,x0:e.clientX,y0:e.clientY,moved:0};canvas.setPointerCapture(e.pointerId);canvas.style.cursor='grabbing';lastT=performance.now();return}}
  if(st==='dress'&&faceUp==='back'){flapGeo.computeBoundingSphere();const fh=ray.intersectObject(flapPivot,true).find(h=>h.uv&&Math.abs(h.uv.x-.5)<.5*h.uv.y+.02);if(fh){drag={kind:'flap',dress:true,y0:onPlane(.03).y,a0:flapA,moved:0};canvas.setPointerCapture(e.pointerId);canvas.style.cursor='grabbing';lastT=performance.now();return}}
  if((st==='sealed'&&faceUp==='front')||st==='dress'){if(hitEnv()){drag={kind:'flip',x0:e.clientX,y0:e.clientY,moved:0};canvas.setPointerCapture(e.pointerId)}return}
@@ -349,9 +377,10 @@ canvas.addEventListener('pointerdown',e=>{audio();if(AC&&AC.state==='suspended')
  else if(st==='card'){drag={kind:'tap',x0:e.clientX,y0:e.clientY}}
  else if(st==='spull'&&hitEnv()){drag={kind:'spull',y0:onPlane(.03).y,p0:spull,moved:0}}
  else if(st==='peek'){const kids=items.filter(i=>i.inSleeve).map(i=>i.root),h=ray.intersectObjects(kids,true)[0];if(h){let o=h.object;while(o&&!kids.includes(o))o=o.parent;const it=items.find(i=>i.root===o);if(it)takeOut(it)}return}
- else if(st==='desk'){const t=pickDesk();if(t){const p=onPlane(.02);drag={kind:'desk',t,ox:t.root.position.x-p.x,oy:t.root.position.y-p.y,x0:e.clientX,y0:e.clientY,moved:0}}}
+ else if(st==='desk'){if(!stampOn&&stampGroup&&stampGroup.parent===scene&&ray.intersectObject(stampMesh,false).length){inspect(stampGroup);return}const t=pickDesk();if(t){const p=onPlane(.02);drag={kind:'desk',t,ox:t.root.position.x-p.x,oy:t.root.position.y-p.y,x0:e.clientX,y0:e.clientY,moved:0}}}
  if(drag){canvas.setPointerCapture(e.pointerId);canvas.style.cursor='grabbing';lastT=performance.now()}});
 canvas.addEventListener('pointermove',e=>{const r=canvas.getBoundingClientRect();ptr.x=(e.clientX-r.left)/r.width*2-1;ptr.y=-(e.clientY-r.top)/r.height*2+1;ptr.in=true;setRay(e);
+ if(st==='inspect'){if(drag&&drag.kind==='insp')inspPointer(e,false);else canvas.style.cursor='grab';return}
  if(!drag){let over=false;if(faceUp==='front'&&stampOn&&!stampBusy&&(st==='sealed'||st==='desk')&&ray.intersectObject(stampMesh,false).length){canvas.style.cursor='grab';return}if(st==='sealed'&&faceUp==='front'){canvas.style.cursor=hitEnv()?'pointer':'default';return}if(st==='sealed')over=ray.intersectObject(sealGroup.userData.hit,false).length>0;else if(st==='open'||st==='pull')over=hitEnv();else if(st==='card')over=true;else if(st==='desk'){hovered=pickDesk();over=!!hovered}else if(st==='spull')over=hitEnv();else if(st==='peek'){const kids=items.filter(i=>i.inSleeve).map(i=>i.root);over=ray.intersectObjects(kids,true).length>0}canvas.style.cursor=over?(st==='card'||st==='desk'?'pointer':'grab'):((st==='sealed'||st==='dress')&&hitEnv()?'pointer':'default');return}
  lastAct=performance.now();const now=performance.now(),dt=Math.max(1,now-lastT)/1000;lastT=now;
  if(drag.kind==='flip'){drag.moved=Math.max(drag.moved,Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0));return}
@@ -371,8 +400,11 @@ function release(){if(!drag)return;const d=drag;drag=null;canvas.style.cursor='d
  else if(d.kind==='pull'){if(pull>.48||d.moved<.03)pullOut();else{const p0=pull;tween(.45,k=>{pull=p0*(1-k);placeCard()},eo)}}
  else if(d.kind==='tap'){flipCard()}
  else if(d.kind==='spull'){if(spull>.45||d.moved<.03)sleeveOut();else{const p0=spull;tween(.45,k=>{spull=p0*(1-k);placeSleeve()},eo)}}
- else if(d.kind==='desk'){if(d.t.drag){d.t.drag=false;SFX.land()}else if(d.t.kind==='env')turnOver();else focusItem(d.t)}}
-canvas.addEventListener('pointerup',release);canvas.addEventListener('pointercancel',release);
+ else if(d.kind==='desk'){if(d.t.drag){d.t.drag=false;SFX.land()}else if(d.t.kind==='env'||d.t.kind==='seal')inspect(d.t.root);else focusItem(d.t)}}
+const _up=e=>{if(st==='inspect'||(drag&&drag.kind==='insp')){ptrs.delete(e.pointerId);if(ptrs.size&&drag&&drag.kind==='insp'){const q=[...ptrs.values()][0];drag={kind:'insp',mode:'rot',x:q.x,y:q.y,moved:99}}else{drag=null;canvas.style.cursor='grab'}return}release()};canvas.addEventListener('pointerup',_up);canvas.addEventListener('pointercancel',_up);
+on(canvas,'wheel',e=>{if(st!=='inspect'||!insp)return;e.preventDefault();insp.dist=Math.min(insp.base*2.6,Math.max(.55,insp.dist*Math.exp(e.deltaY*.0015)))});
+on(canvas,'contextmenu',e=>{if(st==='inspect')e.preventDefault()});
+on(canvas,'dblclick',e=>{if(st==='inspect')resetInspect()});
 canvas.addEventListener('pointerleave',()=>{ptr.in=false});
 
 /* ---------- steps ---------- */
@@ -397,7 +429,7 @@ canvas.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.prevent
 
 /* ---------- idle nudges: show what can be touched ---------- */
 let nudging=false;
-function nudge(){if(RM||nudging||drag||turning||faceUp==='front'||st==='dress')return;nudging=true;SFX.nudge();
+function nudge(){if(RM||nudging||drag||turning||faceUp==='front'||st==='dress'||st==='inspect')return;nudging=true;SFX.nudge();
  if(st==='sealed'){setGrab(.7,-.7);tween(.9,k=>setPeel(Math.sin(k*Math.PI)*.07),k=>k,()=>nudging=false)}
  else if(st==='open'){tween(.9,k=>setFlap(Math.sin(k*Math.PI)*.07),k=>k,()=>{setFlap(0);nudging=false})}
  else if(st==='pull'){tween(.9,k=>{pull=Math.sin(k*Math.PI)*.06;placeCard()},k=>k,()=>{pull=0;placeCard();nudging=false})}
@@ -500,7 +532,7 @@ function openReader(){const s=$('#readSheet'),esc=t=>t.replace(/[&<>"']/g,c=>({'
  f.querySelector('#backDesk').onclick=closeReader;if(revealPending)f.querySelector('#more').onclick=revealMore;else f.querySelector('#writeBack').onclick=SHARED?writeOwn:openWriter;
  $('#read').classList.add('on');$('#read').scrollTop=0}
 function closeReader(){focused=null;const r=$('#read');if(!r.classList.contains('on'))return;r.querySelectorAll('audio,video').forEach(m=>m.pause());r.classList.remove('on')}
-on(window,'keydown',e=>{if(e.key!=='Escape')return;const big=root.querySelector('.big'),open=root.querySelector('#read.on')||st==='focus'||st==='peek'||big;if(!open)return;e.preventDefault();if(st==='peek')closePeek();closeReader();if(big)big.remove()});
+on(window,'keydown',e=>{if(e.key!=='Escape')return;if(st==='inspect'){e.preventDefault();putBack();return}const big=root.querySelector('.big'),open=root.querySelector('#read.on')||st==='focus'||st==='peek'||big;if(!open)return;e.preventDefault();if(st==='peek')closePeek();closeReader();if(big)big.remove()});
 
 /* the 3D letter: a sheet folded in three, text drawn from what you wrote */
 const LW=1024,LPH=659;let letterCv,letterTex,outerTex;
@@ -692,7 +724,7 @@ let prev=performance.now(),tilt={x:0,y:0};
 const PREVIEW=new URLSearchParams(location.search).has('at');
 let _sig='';function frame(now){if(DEAD)return;try{frame2(now);const sg=[st,faceUp,flapA>.5,turning,stampOn,stampBusy,writingFlag,L.photos.length,L.voices.length,L.accent,L.letterAccent,L.lining].join('|');if(sg!==_sig){_sig=sg;emit()}}catch(e){console.log('FRAMEERR',e.message);if(!SNAP)requestAnimationFrame(frame)}}
 function frame2(now){const dt=Math.min(PREVIEW?.6:.05,(now-prev)/1000);prev=now;
- camFrame=st==='busy'?camFrame:(st==='sealed'&&faceUp==='front')?'open':(st==='dress'&&dressMin)?'dressMin':st;const ct=camTarget(),ck=RM||SNAP?1:1-Math.pow(.12,dt);camK.d+=(ct.d-camK.d)*ck;camK.y+=(ct.y-camK.y)*ck;camK.t+=(ct.t-camK.t)*ck;camK.x+=(ct.x-camK.x)*ck;placeCam();
+ camFrame=(st==='busy'||st==='inspect')?camFrame:(st==='sealed'&&faceUp==='front')?'open':(st==='dress'&&dressMin)?'dressMin':st;const ct=camTarget(),ck=RM||SNAP?1:1-Math.pow(.12,dt);camK.d+=(ct.d-camK.d)*ck;camK.y+=(ct.y-camK.y)*ck;camK.t+=(ct.t-camK.t)*ck;camK.x+=(ct.x-camK.x)*ck;placeCam();
  for(let i=tweens.length-1;i>=0;i--){const tw=tweens[i];tw.t+=dt;const k=Math.min(1,tw.t/tw.dur);tw.fn(tw.ease(k));if(k>=1){tweens.splice(i,1);tw.done&&tw.done()}}
  if(!drag&&st!=='busy'&&st!=='card'&&st!=='desk'&&st!=='peek'&&now-lastAct>4200)nudge();
  if(st==='peek'&&sleeve){const tx=ptr.in?ptr.x:Math.sin(now/1800)*.5,ty=ptr.in?ptr.y:Math.cos(now/2300)*.4;peekTilt.x+=(-ty*.22-peekTilt.x)*.08;peekTilt.y+=(tx*.32-peekTilt.y)*.08;sleeve.root.rotation.set(FR.peek[2]+peekTilt.x,peekTilt.y,0)}
@@ -700,7 +732,7 @@ function frame2(now){const dt=Math.min(PREVIEW?.6:.05,(now-prev)/1000);prev=now;
  if(st==='card'&&present){const idle=!ptr.in||now-lastAct>2500;const tx=idle&&!RM?Math.sin(now/1900)*.32:ptr.x*.42,ty=idle&&!RM?Math.cos(now/2400)*.2:ptr.y*.3;
   tilt.x+=(ty*-1-tilt.x)*.08;tilt.y+=(tx-tilt.y)*.08;cardFlip+=(cardFlipT-cardFlip)*.12;
   card.rotation.set(tilt.x*.25,tilt.y*.25,0);glint.position.set(tx*3,FR.card[1]+ty*2.2,present.z+1.6)}
- R.render(scene,cam);if(!SNAP)requestAnimationFrame(frame)}
+ if(insp)stepInspect();R.render(scene,cam);if(!SNAP)requestAnimationFrame(frame)}
 
 /* ---------- start once fonts are in ---------- */
 const fonts=['400 30px "Libre Caslon Text"','500 20px "JetBrains Mono"','500 20px "Geist"','500 40px "Caveat"','400 30px "Newsreader"','30px "Courier Prime"','italic 800 40px "Bodoni Moda"','400 20px "Bodoni Moda"','600 20px "Bodoni Moda"','20px "Homemade Apple"','700 20px "Familjen Grotesk"','600 20px "Familjen Grotesk"'];
@@ -724,7 +756,7 @@ Promise.race([Promise.all(fonts.map(f=>document.fonts.load(f))),new Promise(r=>s
 /* ---------- the page talks to the scene through this ---------- */
 const API={
  get L(){return L},
- snapshot(){return {st,faceUp,flapOpen:flapA>.5,turning,stampOn,writing:writingFlag,shared:!!SHARED,muted,
+ snapshot(){return {inspecting:!!insp,st,faceUp,flapOpen:flapA>.5,turning,stampOn,writing:writingFlag,shared:!!SHARED,muted,
   accent:L.accent,letterAccent:L.letterAccent,lining:L.lining,font:L.font,from:L.from,to:L.to,text:L.text,
   photos:L.photos.map(p=>({url:p.url,caption:p.caption||''})),voices:L.voices.slice()}},
  linings:LININGS,
@@ -740,6 +772,9 @@ const API={
  async addVoice(f){if(L.voices.length>=1)return;if(f.size>3e6)throw new Error('The voice note needs to be under 3 MB. Try a shorter one.');const url=URL.createObjectURL(f),pk=await peaks(url);L.voices.push({url,p:pk.p,dur:pk.dur});emit()},
  voiceEl:(v,removable)=>voiceEl(v,removable),
  removeVoice(){L.voices=[];emit()},
+ inspectEnvelope(){if(['sealed','desk','dress'].includes(st))inspect(envGroup)},
+ putBack:()=>putBack(),
+ resetView:()=>resetInspect(),
  setEnvelopeControlsMinimised(m){dressMin=!!m;lastAct=performance.now()},
  drawLining(kind,cv){(LINING[kind]||LINING.dither)(cv.getContext('2d'),cv.width,cv.height)},
  pack(){if(!L.text.trim())throw new Error('Write something before you put it in the envelope.');packUp()},

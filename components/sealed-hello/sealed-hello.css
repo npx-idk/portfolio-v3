@@ -225,3 +225,7 @@
 .sh-root .att>*{min-width:0}
 .sh-root .sh-polaroids{scroll-padding-inline:6px}
 .sh-root .sh-polaroids{scroll-snap-type:none}
+
+.sh-root .sh-inspect{position:fixed;z-index:7;left:50%;transform:translateX(-50%);bottom:max(16px,env(safe-area-inset-bottom));width:min(720px,calc(100% - 32px));display:flex;align-items:center;justify-content:space-between;gap:16px;background:#fff;border:1px solid #E5E5E5;padding:10px 12px 10px 16px;box-shadow:0 20px 40px -28px rgba(0,0,0,.35)}
+.sh-root .sh-inspect .note{margin:0;font:500 12px/1.4 "JetBrains Mono",monospace;color:#737373}
+@media (max-width:760px){.sh-root .sh-inspect{flex-direction:column;align-items:stretch}.sh-root .sh-inspect .flex>*{flex:1}}
