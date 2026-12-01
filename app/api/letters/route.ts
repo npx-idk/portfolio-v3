@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server"
 import { LIMITS, validateFiles, validateMeta } from "@/lib/letters/rules"
-import { hitRateLimit, saveLetter } from "@/lib/letters/store"
+import { NotConfiguredError, hitRateLimit, saveLetter } from "@/lib/letters/store"
 
 export const runtime = "nodejs"
 
@@ -42,7 +42,7 @@ export async function POST(req: Request) {
     voice ? (extraVoice ? [voice, voice] : [voice]) : []
   )
   if (fileError) {
-    const tooBig = /under 5 MB/.test(fileError)
+    const tooBig = /under \d MB/.test(fileError)
     return NextResponse.json({ error: fileError }, { status: tooBig ? 413 : 400 })
   }
 
@@ -54,6 +54,8 @@ export async function POST(req: Request) {
       { status: 201 }
     )
   } catch (e) {
+    if (e instanceof NotConfiguredError)
+      return NextResponse.json({ error: "Letters aren't set up on this site yet." }, { status: 503 })
     console.error("letter save failed", e)
     return NextResponse.json(
       { error: "Your letter couldn't be saved. Please try again." },

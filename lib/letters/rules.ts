@@ -19,6 +19,7 @@ export const LIMITS = {
   photos: 3,
   voices: 1,
   fileBytes: 5_000_000,
+  voiceBytes: 3_000_000,
   text: 5000,
   caption: 120,
   ttlSeconds: 2_592_000, // 30 days
@@ -75,7 +76,7 @@ export function validateFiles(photos: FileInfo[], voices: FileInfo[]): string | 
   }
   for (const v of voices) {
     if (!v.type.startsWith("audio/")) return "The voice note needs to be an audio file."
-    if (v.size > LIMITS.fileBytes) return "The voice note needs to be under 5 MB."
+    if (v.size > LIMITS.voiceBytes) return "The voice note needs to be under 3 MB."
   }
   return null
 }

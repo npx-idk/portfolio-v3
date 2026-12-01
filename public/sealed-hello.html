@@ -108,7 +108,7 @@ body{background:#F4F2EB;color:#0A0A0A;font:15px/1.4 "Geist",system-ui,sans-serif
  <p class="note" id="wc"></p>
  <div class="tb"><button id="addPh">+ Photos</button><button id="addVo">+ Voice note</button>
  <input type="file" id="inPh" accept="image/*" multiple hidden><input type="file" id="inVo" accept="audio/*" hidden></div>
- <p class="note" id="attNote">Up to 3 photos and one voice note (an audio file up to 5 MB). Anyone with the link can see them.</p>
+ <p class="note" id="attNote">Up to 3 photos and one voice note (an audio file up to 3 MB). Anyone with the link can see them.</p>
  <div class="att" id="att"></div>
  <div class="foot"><span class="note" style="margin:0">Photos, voice notes and video are pinned to your letter and stay on it. Sample letter and media, made on this page.</span><div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px"><button class="btn pri" id="sealBtn">Seal it</button><p class="note" id="sealErr" role="alert" style="margin:0;color:#B42318"></p></div></div>
 </div></section>
@@ -486,7 +486,7 @@ const pick=(id,fn)=>{const inp=$(id);inp.onchange=()=>{[...inp.files].forEach(fn
 $('#addPh').onclick=()=>$('#inPh').click();$('#addVo').onclick=()=>$('#inVo').click();
 function syncAddButtons(){$('#addPh').disabled=L.photos.length>=3;$('#addVo').disabled=L.voices.length>=1;$('#addPh').textContent=L.photos.length>=3?'3 photos max':'+ Photos';$('#addVo').textContent=L.voices.length>=1?'1 voice note max':'+ Voice note'}
 pick('#inPh',f=>{if(L.photos.length>=3)return;L.photos.push({url:URL.createObjectURL(f),caption:''});renderAtt()});
-pick('#inVo',async f=>{if(L.voices.length>=1)return;if(f.size>5e6){$('#sealErr').textContent='The voice note needs to be under 5 MB.';return}const url=URL.createObjectURL(f),pk=await peaks(url);L.voices.push({url,p:pk.p,dur:pk.dur});renderAtt()});
+pick('#inVo',async f=>{if(L.voices.length>=1)return;if(f.size>3e6){$('#sealErr').textContent='The voice note needs to be under 3 MB. Try a shorter one.';return}const url=URL.createObjectURL(f),pk=await peaks(url);L.voices.push({url,p:pk.p,dur:pk.dur});renderAtt()});
 function openWriter(){closeReader();$('#write').classList.add('on');txt.value=L.text;setFont(L.font);requestAnimationFrame(autosize);renderAtt();hint('Write your letter, then seal it')}
 function closeWriter(){$('#write').classList.remove('on')}
 $('#writeBtn').onclick=openWriter;$('#takeAll').onclick=()=>{if(st==='peek')takeAll()};$('#putDown').onclick=()=>{if(st==='peek')closePeek()};
@@ -496,8 +496,9 @@ async function downscale(url){const im=await loadImg(url);if(!im)throw new Error
 async function uploadLetter(){const fd=new FormData();fd.append('meta',JSON.stringify({text:L.text,font:L.font,captions:L.photos.slice(0,3).map(p=>p.caption||'')}));
  const photos=L.photos.slice(0,3);for(let i=0;i<photos.length;i++)fd.append('photo'+i,await downscale(photos[i].url),'photo-'+i+'.jpg');
  if(L.voices[0]){const b=await (await fetch(L.voices[0].url)).blob();fd.append('voice',b,'voice')}
+ let total=0;for(const [,v] of fd.entries())total+=typeof v==='string'?v.length:v.size;if(total>4.2e6)throw new Error('Your letter and its files need to be under 4 MB in total. Try a shorter voice note or fewer photos.');
  let r;try{r=await fetch('/api/letters',{method:'POST',body:fd})}catch(e){throw new Error("Couldn't reach the site. Check your connection and try again.")}
- const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Your letter couldn\'t be saved. Please try again.');return j}
+ const j=await r.json().catch(()=>({}));if(r.status===413&&!j.error)throw new Error('Your letter and its files need to be under 4 MB in total. Try a shorter voice note or fewer photos.');if(!r.ok)throw new Error(j.error||'Your letter couldn\'t be saved. Please try again.');return j}
 $('#sealBtn').onclick=async()=>{L.text=txt.value;const btn=$('#sealBtn'),err=$('#sealErr');err.textContent='';
  if(!L.text.trim()){err.textContent='Write something before sealing.';return}
  btn.disabled=true;btn.textContent='Sealing…';
@@ -512,7 +513,7 @@ $('#writeAnother').onclick=()=>{$('#shareOv').classList.remove('on');L.text='';L
 function writeOwn(){location.href=location.pathname}
 $('#ownBtn').onclick=writeOwn;$('#goneWrite').onclick=writeOwn;
 /* a shared link opens as the recipient */
-async function loadShared(id){let r;try{r=await fetch('/api/letters/'+encodeURIComponent(id))}catch(e){return false}if(!r.ok)return false;const d=await r.json();SHARED=d;
+async function loadShared(id){let r;try{r=await fetch('/api/letters/'+encodeURIComponent(id))}catch(e){return 'offline'}if(r.status===404)return false;if(!r.ok)return 'offline';let d;try{d=await r.json()}catch(e){return 'offline'}if(!d||typeof d.text!=='string')return 'offline';SHARED=d;
  L.text=d.text;L.font=d.font;L.photos=(d.photos||[]).map((url,i)=>({url,caption:(d.captions||[])[i]||''}));L.video=null;L.voices=[];
  if(d.voice){const pk=await peaks(d.voice);L.voices=[{url:d.voice,p:pk.p,dur:pk.dur}]}return true}
 
@@ -533,7 +534,7 @@ addEventListener('keydown',e=>{if(e.key==='Escape'){if(st==='peek')closePeek();c
 /* the 3D letter: a sheet folded in three, text drawn from what you wrote */
 const LW=1024,LPH=659;let letterCv,letterTex,outerTex;
 function wrapLines(x,text,maxW){const out=[];text.split('\n').forEach(par=>{if(!par.trim()){out.push('');return}let line='';par.split(/\s+/).forEach(w=>{const t=line?line+' '+w:w;if(x.measureText(t).width>maxW&&line){out.push(line);line=w}else line=t});out.push(line)});return out}
-const loadImg=u=>new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=u});
+const loadImg=u=>new Promise(r=>{const i=new Image();if(!/^(blob|data):/.test(u))i.crossOrigin='anonymous';i.onload=()=>r(i);i.onerror=()=>r(null);i.src=u});
 let PINS=[];
 async function drawLetter(opts={}){const media=opts.media??(L.pack==='pinned'&&items.length>0),x=letterCv.getContext('2d'),H=LPH*3,F=FONTS[L.font];
  x.fillStyle='#FBFAF6';x.fillRect(0,0,LW,H);grain(x,LW,H,7);
@@ -737,7 +738,8 @@ Promise.race([Promise.all(fonts.map(f=>document.fonts.load(f))),new Promise(r=>s
  build();fit();if(SNAP)setInterval(()=>frame(performance.now()),120);else requestAnimationFrame(frame);
  const LID=new URLSearchParams(location.search).get('l');
  if(LID){$('#load').textContent='Opening your letter';$('#writeBtn').hidden=true;$('#again').hidden=true;$('#ownBtn').hidden=false;
-  loadShared(LID).then(async ok=>{if(!ok){$('#load').classList.add('done');canvas.style.visibility='hidden';$('#hint').hidden=true;$('#goneOv').classList.add('on');return}await buildItems();await drawLetter();reset();$('#load').classList.add('done');canvas.focus({preventScroll:true})})}
+  const gone=(offline)=>{$('#load').classList.add('done');canvas.style.visibility='hidden';$('#hint').hidden=true;if(offline){$('#goneOv h2').textContent="Couldn't open this letter right now.";$('#goneOv .sub').textContent='Check your connection and reload the page.'}$('#goneOv').classList.add('on')};
+  loadShared(LID).then(async ok=>{if(ok!==true)return gone(ok==='offline');await buildItems();await drawLetter();reset();$('#load').classList.add('done');canvas.focus({preventScroll:true})}).catch(()=>gone(true))}
  else drawLetter().then(()=>{$('#load').classList.add('done');if(!SNAP)openWriter()});
  const live=()=>{if($('#write').classList.contains('on'))renderAtt();};
  if(!LID)Promise.all([0,1,2].map(samplePhoto)).then(u=>{L.photos=u.map((url,i)=>({url,caption:['Keyboard no. 3. Every switch lubed by hand.','The terrace, 1 am. That line is the satellite.','Fuel.'][i]})).concat(L.photos);live()});

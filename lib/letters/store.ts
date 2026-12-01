@@ -11,6 +11,16 @@ import { LIMITS, newLetterId, type LetterMeta, type StoredLetter } from "./rules
 const LOCAL_DIR = path.join(process.cwd(), ".letters")
 const remote = () => Boolean(process.env.KV_REST_API_URL && process.env.BLOB_READ_WRITE_TOKEN)
 
+export class NotConfiguredError extends Error {}
+/** On Vercel without both stores, fail clearly instead of writing to a read-only disk. */
+function assertConfigured() {
+  if (process.env.VERCEL && !remote()) {
+    const missing = [!process.env.KV_REST_API_URL && "KV_REST_API_URL", !process.env.BLOB_READ_WRITE_TOKEN && "BLOB_READ_WRITE_TOKEN"].filter(Boolean).join(", ")
+    console.error(`sealed hello letters: storage not configured (missing ${missing})`)
+    throw new NotConfiguredError(missing)
+  }
+}
+
 const EXT: Record<string, string> = {
   "image/jpeg": "jpg",
   "image/png": "png",
@@ -60,6 +70,7 @@ export async function saveLetter(
   voice: File | null,
   origin: string
 ): Promise<StoredLetter> {
+  assertConfigured()
   const id = newLetterId()
   const photoUrls: string[] = []
   for (let i = 0; i < photos.length; i++) {
