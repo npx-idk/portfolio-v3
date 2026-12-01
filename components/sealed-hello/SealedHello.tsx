@@ -51,6 +51,7 @@ type Engine = {
   addVoice(f: File): Promise<void>
   voiceEl(v: Voice, removable: boolean): HTMLElement
   removeVoice(): void
+  setEnvelopeControlsMinimised(m: boolean): void
   drawLining(kind: string, cv: HTMLCanvasElement): void
   pack(): void
   seal(): Promise<string>
@@ -427,6 +428,11 @@ export default function SealedHello({ letterId, standalone = false }: { letterId
       setEngine(null)
     }
   }, [letterId])
+
+  // centre the envelope when its controls are minimised
+  useEffect(() => {
+    engine?.setEnvelopeControlsMinimised(!envOpen)
+  }, [engine, envOpen])
 
   // grow the paper with the writing
   useEffect(() => {
