@@ -506,7 +506,7 @@ export default function SealedHello({ letterId, standalone = false }: { letterId
             {snap.faceUp === "front" ? (snap.st === "sealed" ? "Back to the seal" : "Turn back") : "Turn over"}
           </Button>
         )}
-        {!recipient && !writing && !dressing && snap?.st !== "busy" && (
+        {!recipient && !writing && !dressing && snap?.st !== "busy" && !snap?.inspecting && (
           <>
             <Button variant="outline" size="lg" id="again" onClick={() => engine?.openAgain()}>Open again</Button>
             <Button size="lg" id="writeBtn" onClick={() => engine?.openWriter()}>Write</Button>
@@ -757,7 +757,7 @@ export default function SealedHello({ letterId, standalone = false }: { letterId
 
       {snap?.inspecting && (
         <div className="sh-inspect" role="region" aria-label="Looking closer">
-          <p className="note">Drag to turn it · scroll or pinch to zoom · shift-drag or two fingers to move · double-tap to reset</p>
+          <p className="note">Drag to turn it · scroll or pinch to zoom · shift-drag or two fingers to move · double-tap to reset · tap outside to put it back</p>
           <div className="flex gap-2">
             <Button variant="outline" size="lg" onClick={() => engine?.resetView()}>
               <ArrowCounterClockwise weight="bold" /> Reset
