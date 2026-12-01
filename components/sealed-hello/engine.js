@@ -260,7 +260,7 @@ function finishStamp(){stampBusy=true;const f0=sF,f1=stE*2+Math.PI*RC+.15;
  tween(.3,k=>setStampPeel(f0+(f1-f0)*k),eo,()=>{SFX.sealOff();stampOn=false;scene.attach(stampGroup);const p0=stampGroup.position.clone(),q0=stampGroup.quaternion.clone(),[tx,ty,tr]=stampSpot(),q1=new THREE.Quaternion().setFromEuler(new THREE.Euler(0,0,tr));
   tween(1.1,k=>{stampGroup.position.set(p0.x+(tx-p0.x)*k,p0.y+(ty-p0.y)*k,p0.z+(.014-p0.z)*k+Math.sin(k*Math.PI)*.9);stampGroup.quaternion.copy(q0).slerp(q1,k);setStampPeel(f1*(1-k))},eio,()=>{setStampPeel(0);SFX.land();stampBusy=false;lastAct=performance.now();if(st==='sealed'&&faceUp==='front')hint('Tap the envelope to turn it back over')})})}
 
-/* ---------- sound: real recordings (public/sounds/sealed-hello, CC0 from Freesound), generated fallback ---------- */
+/* ---------- sound (generated, no files) ---------- */
 let AC=null,master,wet,nb,peelG,slideG,muted=false;
 function audio(){if(AC)return;try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){return}
  master=AC.createGain();master.gain.value=muted?0:.9;master.connect(AC.destination);
@@ -269,31 +269,21 @@ function audio(){if(AC)return;try{AC=new(window.AudioContext||window.webkitAudio
  const cv=AC.createConvolver();cv.buffer=ir;wet=AC.createGain();wet.gain.value=.28;wet.connect(cv);cv.connect(master);
  const loop=(type,f,q)=>{const s=AC.createBufferSource();s.buffer=nb;s.loop=true;const fl=AC.createBiquadFilter();fl.type=type;fl.frequency.value=f;fl.Q.value=q;const g=AC.createGain();g.gain.value=0;s.connect(fl);fl.connect(g);g.connect(master);s.start();return g};
  peelG=loop('bandpass',2800,.9);slideG=loop('lowpass',900,.7);
- loadSounds();
 }
-const SND={},SND_FILES=['peel-loop','seal-off','flap','flap-short','slide','slide-loop','unfold','unfold-short','flip','land','land-2','press'];
-async function loadSounds(){await Promise.all(SND_FILES.map(async n=>{try{const b=await (await fetch('/sounds/sealed-hello/'+n+'.wav')).arrayBuffer();SND[n]=await AC.decodeAudioData(b)}catch(e){}}));
- // swap the noise loops for recorded ones once they are in
- const swap=(oldG,name)=>{if(!SND[name]||!oldG)return oldG;const s=AC.createBufferSource();s.buffer=SND[name];s.loop=true;const g=AC.createGain();g.gain.value=0;s.connect(g);g.connect(master);s.start();oldG.gain.value=0;oldG.disconnect();return g};
- peelG=swap(peelG,'peel-loop');slideG=swap(slideG,'slide-loop')}
-/* play a recording with a little natural variation; false if it isn't loaded */
-function play(names,gain=1,rate=1,delay=0){if(!AC)return false;const list=[].concat(names).filter(n=>SND[n]);if(!list.length)return false;
- const t=AC.currentTime+delay,s=AC.createBufferSource(),g=AC.createGain();s.buffer=SND[list[Math.floor(Math.random()*list.length)]];s.playbackRate.value=rate*(.94+Math.random()*.12);g.gain.value=gain*(.85+Math.random()*.3);
- s.connect(g);g.connect(master);s.start(t);return true}
 function burst(type,f0,f1,dur,gain,delay=0,q=.7,toWet=false){if(!AC)return;const t=AC.currentTime+delay,s=AC.createBufferSource();s.buffer=nb;s.playbackRate.value=.8+Math.random()*.4;const fl=AC.createBiquadFilter();fl.type=type;fl.Q.value=q;fl.frequency.setValueAtTime(f0,t);fl.frequency.exponentialRampToValueAtTime(f1,t+dur);const g=AC.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(gain,t+Math.min(.02,dur/4));g.gain.exponentialRampToValueAtTime(.0001,t+dur);s.connect(fl);fl.connect(g);g.connect(master);if(toWet)g.connect(wet);s.start(t,Math.random());s.stop(t+dur+.05)}
 function tone(f,dur,gain,delay=0,type='sine'){if(!AC)return;const t=AC.currentTime+delay,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(gain,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(master);g.connect(wet);o.start(t);o.stop(t+dur+.05)}
 const SFX={
- crackle:()=>{if(!SND['peel-loop'])burst('highpass',3200,5200,.018+Math.random()*.02,.08+Math.random()*.16,0,1)},
- sealOff:()=>{if(!play('seal-off',.9)){burst('bandpass',2400,5200,.22,.3,0,1.2);burst('highpass',4000,7000,.08,.12,.1)}},
- flap:()=>{if(!play(['flap','flap-short'],.8)){burst('lowpass',500,2600,.5,.32);tone(92,.18,.12,.02)}},
- thwip:()=>{if(!play('slide',.8,1.15)){burst('highpass',1600,5200,.14,.28);tone(523,.5,.05,.04,'triangle')}},
+ crackle:()=>burst('highpass',3200,5200,.018+Math.random()*.02,.08+Math.random()*.16,0,1),
+ sealOff:()=>{burst('bandpass',2400,5200,.22,.3,0,1.2);burst('highpass',4000,7000,.08,.12,.1)},
+ flap:()=>{burst('lowpass',500,2600,.5,.32);tone(92,.18,.12,.02)},
+ thwip:()=>{burst('highpass',1600,5200,.14,.28);tone(523,.5,.05,.04,'triangle')},
  chime:()=>[784,988,1175,1568,1976].forEach((f,i)=>tone(f,1.4,.045,.08+i*.075)),
- flip:()=>{if(!play('flip',.8))burst('lowpass',1800,600,.28,.22)},
- nudge:()=>{if(!play('flip',.18,1.3))burst('bandpass',3000,3600,.06,.05,0,1.4)},
- unfold:()=>{if(!play(['unfold-short','unfold'],.75)){burst('lowpass',700,3200,.38,.26);burst('highpass',2500,4200,.12,.08,.22)}},
- slideIn:()=>{if(!play('slide',.75))burst('lowpass',1500,420,.32,.2)},
- land:()=>{if(!play(['land','land-2'],.6)){burst('lowpass',700,180,.14,.16);tone(150,.12,.05)}},
- press:()=>{if(!play('press',.9)){tone(70,.25,.22);burst('lowpass',900,160,.2,.3);for(let i=0;i<6;i++)burst('highpass',3200,5200,.02,.12,.05+i*.035,1)}},
+ flip:()=>burst('lowpass',1800,600,.28,.22),
+ nudge:()=>burst('bandpass',3000,3600,.06,.05,0,1.4),
+ unfold:()=>{burst('lowpass',700,3200,.38,.26);burst('highpass',2500,4200,.12,.08,.22)},
+ slideIn:()=>burst('lowpass',1500,420,.32,.2),
+ land:()=>{burst('lowpass',700,180,.14,.16);tone(150,.12,.05)},
+ press:()=>{tone(70,.25,.22);burst('lowpass',900,160,.2,.3);for(let i=0;i<6;i++)burst('highpass',3200,5200,.02,.12,.05+i*.035,1)},
 };
 function setLoop(g,v){if(g)g.gain.setTargetAtTime(muted?0:v,AC.currentTime,.035)}
 
@@ -324,7 +314,7 @@ function turnOver(o={}){if(st==='dress'&&faceUp==='back'&&flapA>.02&&!turning)re
   if(sealed&&!o.quiet){hint(faceUp==='front'?(stampOn?'Peel the stamp, or tap to turn it back over':'Tap the envelope to turn it back over'):'Peel the seal, or tap the envelope to turn it over')}
   syncTurnBtn();res(true)}))}
 every(syncTurnBtn,250);
-window.turnOver=turnOver;window.__stamp=()=>({on:stampOn,busy:stampBusy,parentIsEnv:stampGroup&&stampGroup.parent===envGroup});window.__peelStamp=()=>{stampGrab(.6,.8);finishStamp()};window.__insp=()=>insp&&{dist:insp.dist,base:insp.base,scale:insp.obj.scale.x,aspect:cam.aspect,fov:cam.fov,cam:cam.position.toArray().map(v=>+v.toFixed(2)),obj:insp.obj.position.toArray().map(v=>+v.toFixed(2)),size:new THREE.Box3().setFromObject(insp.obj).getSize(new THREE.Vector3()).toArray().map(v=>+v.toFixed(2))};window.__sealPoint=()=>{const v=sealGroup.getWorldPosition(new THREE.Vector3()).project(cam),r=canvas.getBoundingClientRect();return {x:r.left+(v.x+1)/2*r.width,y:r.top+(1-v.y)/2*r.height}};window.__st=()=>st;window.__snd=()=>({loaded:Object.keys(SND).sort(),ac:AC&&AC.state,played:['sealOff','flap','thwip','flip','unfold','slideIn','land','press'].map(k=>{try{SFX[k]();return k}catch(e){return k+':'+e.message}})});window.__setFlap=a=>{flapA=a;setFlap(a)};window.__sealWorld=()=>sealGroup.getWorldPosition(new THREE.Vector3()).toArray().map(v=>+v.toFixed(2));window.__stampWorld=()=>stampGroup.getWorldPosition(new THREE.Vector3()).toArray().map(v=>+v.toFixed(2));window.__stampScreen=()=>{const v=stampGroup.getWorldPosition(new THREE.Vector3()).project(cam),r=canvas.getBoundingClientRect();return {x:r.left+(v.x+1)/2*r.width,y:r.top+(1-v.y)/2*r.height}};window.__envPoint=(fx,fy)=>{const v=envGroup.localToWorld(new THREE.Vector3(fx*EW/2,fy*EH/2,.03)).project(cam),r=canvas.getBoundingClientRect();return {x:r.left+(v.x+1)/2*r.width,y:r.top+(1-v.y)/2*r.height}};window.__stampCorner=()=>{const v=stampGroup.localToWorld(new THREE.Vector3(STW*.42,STH*.42,0)).project(cam),r=canvas.getBoundingClientRect();return {x:r.left+(v.x+1)/2*r.width,y:r.top+(1-v.y)/2*r.height}};Object.defineProperty(window,'faceUp',{get:()=>faceUp,configurable:true});
+window.turnOver=turnOver;window.__stamp=()=>({on:stampOn,busy:stampBusy,parentIsEnv:stampGroup&&stampGroup.parent===envGroup});window.__peelStamp=()=>{stampGrab(.6,.8);finishStamp()};window.__insp=()=>insp&&{dist:insp.dist,base:insp.base,scale:insp.obj.scale.x,aspect:cam.aspect,fov:cam.fov,cam:cam.position.toArray().map(v=>+v.toFixed(2)),obj:insp.obj.position.toArray().map(v=>+v.toFixed(2)),size:new THREE.Box3().setFromObject(insp.obj).getSize(new THREE.Vector3()).toArray().map(v=>+v.toFixed(2))};window.__sealPoint=()=>{const v=sealGroup.getWorldPosition(new THREE.Vector3()).project(cam),r=canvas.getBoundingClientRect();return {x:r.left+(v.x+1)/2*r.width,y:r.top+(1-v.y)/2*r.height}};window.__st=()=>st;window.__setFlap=a=>{flapA=a;setFlap(a)};window.__sealWorld=()=>sealGroup.getWorldPosition(new THREE.Vector3()).toArray().map(v=>+v.toFixed(2));window.__stampWorld=()=>stampGroup.getWorldPosition(new THREE.Vector3()).toArray().map(v=>+v.toFixed(2));window.__stampScreen=()=>{const v=stampGroup.getWorldPosition(new THREE.Vector3()).project(cam),r=canvas.getBoundingClientRect();return {x:r.left+(v.x+1)/2*r.width,y:r.top+(1-v.y)/2*r.height}};window.__envPoint=(fx,fy)=>{const v=envGroup.localToWorld(new THREE.Vector3(fx*EW/2,fy*EH/2,.03)).project(cam),r=canvas.getBoundingClientRect();return {x:r.left+(v.x+1)/2*r.width,y:r.top+(1-v.y)/2*r.height}};window.__stampCorner=()=>{const v=stampGroup.localToWorld(new THREE.Vector3(STW*.42,STH*.42,0)).project(cam),r=canvas.getBoundingClientRect();return {x:r.left+(v.x+1)/2*r.width,y:r.top+(1-v.y)/2*r.height}};Object.defineProperty(window,'faceUp',{get:()=>faceUp,configurable:true});
 /* ---------- envelope stage: dress it, then seal it ---------- */
 function syncEnvBtns(){}
 function enterDress(){st='dress';camFrame='dress';$('#hint').hidden=true;refreshFront();lastAct=performance.now();emit()}
