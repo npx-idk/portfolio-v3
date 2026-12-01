@@ -176,7 +176,7 @@ function flapTex(x,w,h){x.fillStyle=PAL.envFlap;x.fillRect(0,0,w,h);grain(x,w,h,
 /* ---------- environment for reflections ---------- */
 function makeEnv(){
  const es=new THREE.Scene();
- const g=tex(16,256,(x,w,h)=>{const gr=x.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#9DB2DD');gr.addColorStop(.45,'#2C3854');gr.addColorStop(1,'#0E121B');x.fillStyle=gr;x.fillRect(0,0,w,h)});
+ const g=tex(16,256,(x,w,h)=>{const gr=x.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#B4C6E8');gr.addColorStop(.45,'#8796B8');gr.addColorStop(1,'#6C7896');x.fillStyle=gr;x.fillRect(0,0,w,h)});
  es.add(new THREE.Mesh(new THREE.SphereGeometry(20,32,16),new THREE.MeshBasicMaterial({map:g,side:THREE.BackSide})));
  const panel=(c,k,pos,s)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(s[0],s[1]),new THREE.MeshBasicMaterial({color:new THREE.Color(c).multiplyScalar(k),side:THREE.DoubleSide}));m.position.set(...pos);m.lookAt(0,0,0);es.add(m)};
  const rb=tex(512,64,(x,w,h)=>{const gr=x.createLinearGradient(0,0,w,0);['#FF7AB6','#FFD36B','#8CFFC1','#6FD8FF','#FF9E7A','#FF7AB6'].forEach((c,i,a)=>gr.addColorStop(i/(a.length-1),c));x.fillStyle=gr;x.fillRect(0,0,w,h)});
@@ -332,16 +332,16 @@ function inspect(obj){if(insp||turning||!obj)return;audio();SFX.flap();killNudge
  const I={obj,parent:obj.parent,pos:obj.position.clone(),quat:obj.quaternion.clone(),scale:obj.scale.clone(),prevSt:st,prevFrame:camFrame,base:Math.max(1.4,size/(2*Math.tan(THREE.MathUtils.degToRad(cam.fov/2))*Math.min(1,cam.aspect))/.8),pan:new THREE.Vector2(),anim:0,leaving:false};
  I.dist=I.base;scene.attach(obj);I.q0=obj.quaternion.clone();I.p0=obj.position.clone();I.s0=obj.scale.clone();
  // keep how it looks now, then ease it square-on to the viewer
- I.rot=cam.quaternion.clone().invert().multiply(obj.quaternion);I.rotGoal=new THREE.Quaternion();
- insp=I;st='inspect';if(obj===sealGroup){const m=sealGroup.userData.hit.material;I.gloss=[m.envMapIntensity,m.clearcoat];m.envMapIntensity=2.4;m.clearcoat=1}$('#hint').hidden=true;tween(RM?.05:.85,k=>{I.anim=k},eio);emit()}
+ I.rot=cam.quaternion.clone().invert().multiply(obj.quaternion);I.rot0=I.rot.clone();I.rotGoal=I.rot.clone();
+ insp=I;st='inspect';$('#hint').hidden=true;tween(RM?.05:.85,k=>{I.anim=k},eio);emit()}
 function inspTarget(){const I=insp,f=new THREE.Vector3(0,0,-1).applyQuaternion(cam.quaternion),maxD=f.z<-.05?(cam.position.z-.35)/-f.z*.8:I.dist,d=Math.min(I.dist,Math.max(.5,maxD)),k=d/I.dist,rt=new THREE.Vector3(1,0,0).applyQuaternion(cam.quaternion),up=new THREE.Vector3(0,1,0).applyQuaternion(cam.quaternion);
  return {p:cam.position.clone().addScaledVector(f,d).addScaledVector(rt,I.pan.x*k).addScaledVector(up,I.pan.y*k),q:cam.quaternion.clone().multiply(I.rot),s:I.scale.clone().multiplyScalar(k)}}
 function stepInspect(){const I=insp;if(!I||I.leaving)return;I.rot.slerp(I.rotGoal,I.anim<1?.06:0);
  const t=inspTarget();if(I.anim<1){I.obj.position.lerpVectors(I.p0,t.p,I.anim);I.obj.quaternion.copy(I.q0).slerp(t.q,I.anim);I.obj.scale.lerpVectors(I.s0,t.s,I.anim)}else{I.obj.position.lerp(t.p,.35);I.obj.quaternion.slerp(t.q,.35);I.obj.scale.lerp(t.s,.35)}}
-function resetInspect(){if(!insp)return;insp.rotGoal=new THREE.Quaternion();const r0=insp.rot.clone(),d0=insp.dist,p0=insp.pan.clone();tween(.5,k=>{insp&&(insp.rot.copy(r0).slerp(insp.rotGoal,k),insp.dist=d0+(insp.base-d0)*k,insp.pan.set(p0.x*(1-k),p0.y*(1-k)))},eio)}
+function resetInspect(){if(!insp)return;insp.rotGoal=insp.rot0.clone();const r0=insp.rot.clone(),d0=insp.dist,p0=insp.pan.clone();tween(.5,k=>{insp&&(insp.rot.copy(r0).slerp(insp.rotGoal,k),insp.dist=d0+(insp.base-d0)*k,insp.pan.set(p0.x*(1-k),p0.y*(1-k)))},eio)}
 function putBack(){const I=insp;if(!I||I.leaving)return;I.leaving=true;ptrs.clear();drag=null;SFX.land();
  I.parent.updateMatrixWorld(true);const wp=I.parent.localToWorld(I.pos.clone()),wq=I.parent.getWorldQuaternion(new THREE.Quaternion()).multiply(I.quat),p0=I.obj.position.clone(),q0=I.obj.quaternion.clone(),s0=I.obj.scale.clone();
- tween(RM?.05:.7,k=>{I.obj.position.lerpVectors(p0,wp,k);I.obj.quaternion.copy(q0).slerp(wq,k);I.obj.scale.lerpVectors(s0,I.scale,k)},eio,()=>{I.parent.attach(I.obj);I.obj.position.copy(I.pos);I.obj.quaternion.copy(I.quat);I.obj.scale.copy(I.scale);if(I.gloss){const m=sealGroup.userData.hit.material;m.envMapIntensity=I.gloss[0];m.clearcoat=I.gloss[1]}insp=null;st=I.prevSt;camFrame=I.prevFrame;if(st!=='dress')$('#hint').hidden=false;lastAct=performance.now();emit()})}
+ tween(RM?.05:.7,k=>{I.obj.position.lerpVectors(p0,wp,k);I.obj.quaternion.copy(q0).slerp(wq,k);I.obj.scale.lerpVectors(s0,I.scale,k)},eio,()=>{I.parent.attach(I.obj);I.obj.position.copy(I.pos);I.obj.quaternion.copy(I.quat);I.obj.scale.copy(I.scale);insp=null;st=I.prevSt;camFrame=I.prevFrame;if(st!=='dress')$('#hint').hidden=false;lastAct=performance.now();emit()})}
 function killNudge(){nudging=false}
 function inspPointer(e,down){const p={x:e.clientX,y:e.clientY};
  if(down){ptrs.set(e.pointerId,p);canvas.setPointerCapture(e.pointerId);canvas.style.cursor='grabbing';
