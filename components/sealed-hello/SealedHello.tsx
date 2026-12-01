@@ -6,6 +6,9 @@ import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet"
+import Lightbox from "@/components/gallery/Lightbox"
+import Polaroid from "@/components/gallery/Polaroid"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { cn } from "@/lib/utils"
 import "./sealed-hello.css"
@@ -55,6 +58,7 @@ type Engine = {
   setMuted(m: boolean): void
   writeAnother(): void
   focusCanvas(): void
+  closeFocus(): void
   openWriter(): void
   destroy(): void
 }
@@ -78,10 +82,97 @@ const STYLES: [Snapshot["font"], string][] = [
   ["type", "Typewriter"],
 ]
 
-/** One colour picker: preset swatches as a toggle group, plus any colour. */
+const clamp01 = (n: number) => Math.min(1, Math.max(0, n))
+function hexToHsv(hex: string): [number, number, number] {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn
+  let h = 0
+  if (d) h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4
+  return [(h * 60 + 360) % 360, mx ? d / mx : 0, mx]
+}
+function hsvToHex(h: number, s: number, v: number) {
+  const f = (n: number) => {
+    const k = (n + h / 60) % 6
+    return Math.round((v - v * s * Math.max(0, Math.min(k, 4 - k, 1))) * 255).toString(16).padStart(2, "0")
+  }
+  return `#${f(5)}${f(3)}${f(1)}`.toUpperCase()
+}
+
+/** Any colour: saturation/brightness pad, hue slider and a hex field. Mounted fresh each time the sheet opens. */
+function ColourSheetBody({ value, onChange }: { value: string; onChange: (hex: string) => void }) {
+  const [hsv, setHsv] = useState(() => hexToHsv(value))
+  const [hexText, setHexText] = useState(value)
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const pad = useRef<HTMLDivElement>(null)
+  const apply = (next: [number, number, number]) => {
+    setHsv(next)
+    const hex = hsvToHex(...next)
+    setHexText(hex)
+    if (timer.current) clearTimeout(timer.current)
+    timer.current = setTimeout(() => onChange(hex), 120)
+  }
+  const fromPad = (e: React.PointerEvent) => {
+    const r = pad.current!.getBoundingClientRect()
+    apply([hsv[0], clamp01((e.clientX - r.left) / r.width), 1 - clamp01((e.clientY - r.top) / r.height)])
+  }
+  const hex = hsvToHex(...hsv)
+  return (
+    <div className="grid gap-4 px-4 pb-2">
+      <div
+        ref={pad}
+        className="sh-pad"
+        role="slider"
+        aria-label="Saturation and brightness"
+        aria-valuetext={hex}
+        aria-valuenow={Math.round(hsv[1] * 100)}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        tabIndex={0}
+        style={{ background: `linear-gradient(to top,#000,transparent),linear-gradient(to right,#fff,hsl(${hsv[0]} 100% 50%))` }}
+        onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); fromPad(e) }}
+        onPointerMove={(e) => e.buttons && fromPad(e)}
+        onKeyDown={(e) => {
+          const st = 0.04
+          if (e.key === "ArrowRight") apply([hsv[0], clamp01(hsv[1] + st), hsv[2]])
+          if (e.key === "ArrowLeft") apply([hsv[0], clamp01(hsv[1] - st), hsv[2]])
+          if (e.key === "ArrowUp") apply([hsv[0], hsv[1], clamp01(hsv[2] + st)])
+          if (e.key === "ArrowDown") apply([hsv[0], hsv[1], clamp01(hsv[2] - st)])
+        }}
+      >
+        <span className="sh-pad-thumb" style={{ left: `${hsv[1] * 100}%`, top: `${(1 - hsv[2]) * 100}%`, background: hex }} />
+      </div>
+      <input
+        type="range"
+        min={0}
+        max={359}
+        value={Math.round(hsv[0])}
+        aria-label="Hue"
+        className="sh-hue"
+        onChange={(e) => apply([+e.target.value, hsv[1], hsv[2]])}
+      />
+      <div className="flex items-center gap-3">
+        <span className="size-10 shrink-0 border border-border" style={{ background: hex }} aria-hidden="true" />
+        <Label htmlFor="hexIn" className="font-mono text-xs text-muted-foreground">Hex</Label>
+        <Input
+          id="hexIn"
+          value={hexText}
+          maxLength={7}
+          className="font-mono uppercase"
+          onChange={(e) => {
+            const t = e.target.value.startsWith("#") ? e.target.value : `#${e.target.value}`
+            setHexText(t.toUpperCase())
+            if (/^#[0-9a-fA-F]{6}$/.test(t)) apply(hexToHsv(t))
+          }}
+        />
+      </div>
+    </div>
+  )
+}
+
+/** One colour picker: preset swatches as a toggle group, plus "any colour" in a bottom sheet. */
 function ColourPicker({ id, label, value, onChange }: { id: string; label: string; value: string; onChange: (hex: string) => void }) {
   const preset = SWATCHES.some(([, c]) => c === value)
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [open, setOpen] = useState(false)
   return (
     <div>
       <Label id={`${id}-label`} className="sh-label">{label}</Label>
@@ -106,19 +197,28 @@ function ColourPicker({ id, label, value, onChange }: { id: string; label: strin
             />
           ))}
         </ToggleGroup>
-        <label className={cn("sh-swatch sh-any", !preset && "is-on")} title="Any colour">
-          <input
-            type="color"
-            aria-label={`Any ${label.toLowerCase()}`}
-            value={value.toLowerCase()}
-            onChange={(e) => {
-              const v = e.target.value
-              if (timer.current) clearTimeout(timer.current)
-              timer.current = setTimeout(() => onChange(v.toUpperCase()), 120)
-            }}
-          />
-        </label>
+        <button
+          type="button"
+          className={cn("sh-swatch sh-any", !preset && "is-on")}
+          style={!preset ? ({ "--c": value } as React.CSSProperties) : undefined}
+          aria-label={`Any ${label.toLowerCase()}`}
+          aria-haspopup="dialog"
+          data-any={id}
+          onClick={() => setOpen(true)}
+        />
       </div>
+      <Sheet open={open} onOpenChange={setOpen}>
+        <SheetContent side="bottom" className="sh-sheet-bottom z-[120]" overlayClassName="z-[120]">
+          <SheetHeader>
+            <SheetTitle className="font-mono">{label}</SheetTitle>
+            <SheetDescription className="font-mono">Pick any colour. The letter changes as you go.</SheetDescription>
+          </SheetHeader>
+          {open && <ColourSheetBody value={value} onChange={onChange} />}
+          <SheetFooter>
+            <Button size="lg" onClick={() => setOpen(false)}>Done</Button>
+          </SheetFooter>
+        </SheetContent>
+      </Sheet>
     </div>
   )
 }
@@ -166,6 +266,7 @@ export default function SealedHello({ letterId, standalone = false }: { letterId
   const [shareUrl, setShareUrl] = useState("")
   const [copied, setCopied] = useState("")
   const [gone, setGone] = useState<"" | "gone" | "offline">("")
+  const [photoIdx, setPhotoIdx] = useState<number | null>(null)
   const textRef = useRef<HTMLTextAreaElement>(null)
   const photoIn = useRef<HTMLInputElement>(null)
   const voiceIn = useRef<HTMLInputElement>(null)
@@ -185,6 +286,7 @@ export default function SealedHello({ letterId, standalone = false }: { letterId
             setSnap(api.snapshot())
           },
           onGone: (offline: boolean) => setGone(offline ? "offline" : "gone"),
+          onPhoto: (i: number) => setPhotoIdx(i),
           onWriteOwn: () => {
             window.location.href = "/sealed-hello"
           },
@@ -349,13 +451,14 @@ export default function SealedHello({ letterId, standalone = false }: { letterId
                   <p className="note">Up to 3 photos and one voice note (up to 3 MB), pinned to the letter. Anyone with the link can see them.</p>
                   <div className="att" id="att">
                     {snap.photos.length > 0 && (
-                      <div className="pgrid">
+                      <div className="sh-polaroids">
                         {snap.photos.map((ph, i) => (
-                          <div className="pitem" key={ph.url}>
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src={ph.url} alt="" />
-                            <Input placeholder="Add a caption" aria-label="Photo caption" defaultValue={ph.caption} maxLength={120} onChange={(e) => engine.setCaption(i, e.target.value)} />
-                            <Button variant="secondary" size="icon-sm" className="sh-x" aria-label="Remove photo" onClick={() => engine.removePhoto(i)}>
+                          <div className="relative" key={ph.url} style={{ rotate: `${[-2, 1.6, -1][i % 3]}deg` }}>
+                            <button type="button" className="block" aria-label={`View photo ${i + 1}`} onClick={() => setPhotoIdx(i)}>
+                              <Polaroid src={ph.url} alt={ph.caption || `Photo ${i + 1}`} width={132} height={156} unoptimized />
+                            </button>
+                            <Input placeholder="Add a caption" aria-label={`Caption for photo ${i + 1}`} defaultValue={ph.caption} maxLength={120} className="sh-caption" onChange={(e) => engine.setCaption(i, e.target.value)} />
+                            <Button variant="secondary" size="icon-sm" className="sh-x" aria-label={`Remove photo ${i + 1}`} onClick={() => engine.removePhoto(i)}>
                               <X weight="bold" />
                             </Button>
                           </div>
@@ -480,6 +583,20 @@ export default function SealedHello({ letterId, standalone = false }: { letterId
             </div>
           </div>
         </section>
+      )}
+
+      {photoIdx !== null && snap && snap.photos[photoIdx] && (
+        <Lightbox
+          className="fixed z-30"
+          unoptimized
+          items={snap.photos.map((p, i) => ({ src: p.url, title: p.caption || `Photo ${i + 1}`, meta: "Pinned to the letter", w: 800, h: 1000 }))}
+          index={photoIdx}
+          onIndex={setPhotoIdx}
+          onClose={() => {
+            setPhotoIdx(null)
+            engine?.closeFocus()
+          }}
+        />
       )}
 
       <p className="hint" id="hint">Getting your letter ready</p>

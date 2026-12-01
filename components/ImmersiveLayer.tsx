@@ -1,6 +1,8 @@
 "use client"
 
 import { useEffect } from "react"
+import { XIcon } from "@phosphor-icons/react"
+import { Button } from "@/components/ui/button"
 import { playClose } from "@/lib/sounds"
 
 /**
@@ -44,19 +46,18 @@ export default function ImmersiveLayer({
   return (
     <div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-[100] bg-[#F4F2EB]">
       {children}
-      <button
-        type="button"
+      <Button
+        variant="outline"
+        size="lg"
         onClick={() => {
           playClose()
           onClose()
         }}
-        className="absolute left-[max(16px,env(safe-area-inset-left))] top-[max(12px,env(safe-area-inset-top))] z-10 flex h-9 items-center gap-2 rounded-md border border-[#E5E5E5] bg-white px-3 font-mono text-xs font-medium text-[#0A0A0A] shadow-sm hover:bg-[#F4F2EB] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#000ECC]"
+        className="absolute left-[max(16px,env(safe-area-inset-left))] top-[max(12px,env(safe-area-inset-top))] z-10 bg-white font-mono"
       >
-        <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-          <path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-        </svg>
+        <XIcon weight="bold" />
         Close
-      </button>
+      </Button>
     </div>
   )
 }

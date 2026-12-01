@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Image from "next/image";
+import Lightbox from "@/components/gallery/Lightbox";
+import Polaroid from "@/components/gallery/Polaroid";
 
 const PIECES = [
   { id: 0,  title: "Cassette",     medium: "Digital",  year: "2024", src: "/art/01-cassette.jpg",    w: 160, h: 200, x: 40,  y: 50,  rotate: -2.2 },
@@ -24,12 +25,9 @@ const PIECES = [
   { id: 17, title: "Cafe",         medium: "Digital",  year: "2021", src: "/art/18-cafe.jpg",         w: 160, h: 210, x: 400, y: 1100, rotate: -2.2 },
 ];
 
-const CLAMP_ZOOM = (z: number) => Math.min(4, Math.max(0.5, z));
-
 export default function ArtGalleryWindow() {
   const [pan, setPan] = useState({ x: 40, y: 30 });
   const [lightbox, setLightbox] = useState<number | null>(null);
-  const [zoom, setZoom] = useState(1);
   const [grabbing, setGrabbing] = useState(false);
 
   const isPanning = useRef(false);
@@ -82,23 +80,8 @@ export default function ArtGalleryWindow() {
     };
   }, []);
 
-  // ── lightbox keyboard ────────────────────────────────────────────
-  useEffect(() => {
-    if (lightbox === null) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "ArrowLeft")  setLightbox(i => i !== null ? (i - 1 + PIECES.length) % PIECES.length : null);
-      if (e.key === "ArrowRight") setLightbox(i => i !== null ? (i + 1) % PIECES.length : null);
-      if (e.key === "Escape")     setLightbox(null);
-      if (e.key === "+" || e.key === "=") setZoom(z => CLAMP_ZOOM(z + 0.25));
-      if (e.key === "-")          setZoom(z => CLAMP_ZOOM(z - 0.25));
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [lightbox]);
 
-  const openPiece = (idx: number) => { setLightbox(idx); setZoom(1); };
-  const goPrev = () => { setLightbox(i => i !== null ? (i - 1 + PIECES.length) % PIECES.length : null); setZoom(1); };
-  const goNext = () => { setLightbox(i => i !== null ? (i + 1) % PIECES.length : null); setZoom(1); };
+  const openPiece = (idx: number) => setLightbox(idx);
 
   return (
     <div className="relative h-full overflow-hidden select-none bg-background">
@@ -133,34 +116,15 @@ export default function ArtGalleryWindow() {
               }}
             >
               {/* polaroid card */}
-              <div
-                className="flex flex-col bg-white transition-transform duration-150 group-hover:-translate-y-1"
-                style={{
-                  width: piece.w + 16,
-                  padding: 8,
-                  paddingBottom: 28,
-                  boxShadow: "0 2px 12px oklch(0 0 0 / 0.18), 0 0 0 1px oklch(0 0 0 / 0.06)",
-                }}
-              >
-                <div style={{ width: piece.w, height: piece.h, position: "relative", overflow: "hidden" }}>
-                  <Image
-                    src={piece.src}
-                    alt={piece.title}
-                    fill
-                    sizes={`${piece.w}px`}
-                    style={{ objectFit: "cover" }}
-                    draggable={false}
-                  />
-                </div>
-                <div className="mt-2 px-1 flex flex-col gap-0.5">
-                  <p className="font-mono text-[10px] font-semibold leading-none text-neutral-800">
-                    {piece.title}
-                  </p>
-                  <p className="font-mono text-[9px] leading-none text-neutral-400">
-                    {piece.medium} · {piece.year}
-                  </p>
-                </div>
-              </div>
+              <Polaroid
+                src={piece.src}
+                alt={piece.title}
+                width={piece.w}
+                height={piece.h}
+                title={piece.title}
+                meta={`${piece.medium} · ${piece.year}`}
+                className="transition-transform duration-150 group-hover:-translate-y-1"
+              />
             </button>
           ))}
         </div>
@@ -172,102 +136,14 @@ export default function ArtGalleryWindow() {
       </p>
 
       {/* ── lightbox ── */}
-      {lightbox !== null && (() => {
-        const piece = PIECES[lightbox];
-        return (
-          <div className="absolute inset-0 z-20 flex flex-col bg-background">
-
-            {/* top bar */}
-            <div
-              className="flex items-center justify-between px-4 shrink-0"
-              style={{ height: 40, borderBottom: "1px solid oklch(0.388506 0.260338 264.1546 / 0.15)" }}
-            >
-              <div className="flex items-center gap-3">
-                <span className="font-mono text-xs font-semibold" style={{ color: "var(--brand-primary)" }}>
-                  {piece.title}
-                </span>
-                <span className="font-mono text-[10px]" style={{ color: "var(--brand-primary)", opacity: 0.4 }}>
-                  {piece.medium} · {piece.year}
-                </span>
-                <span className="font-mono text-[10px]" style={{ color: "var(--brand-primary)", opacity: 0.3 }}>
-                  {lightbox + 1} / {PIECES.length}
-                </span>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => setZoom(z => CLAMP_ZOOM(z - 0.25))}
-                  className="font-mono text-sm w-6 h-6 flex items-center justify-center border transition-opacity hover:opacity-100"
-                  style={{ color: "var(--brand-primary)", borderColor: "oklch(0.388506 0.260338 264.1546 / 0.3)", opacity: 0.6 }}
-                >−</button>
-                <span className="font-mono text-[10px] w-9 text-center" style={{ color: "var(--brand-primary)", opacity: 0.5 }}>
-                  {Math.round(zoom * 100)}%
-                </span>
-                <button
-                  onClick={() => setZoom(z => CLAMP_ZOOM(z + 0.25))}
-                  className="font-mono text-sm w-6 h-6 flex items-center justify-center border transition-opacity hover:opacity-100"
-                  style={{ color: "var(--brand-primary)", borderColor: "oklch(0.388506 0.260338 264.1546 / 0.3)", opacity: 0.6 }}
-                >+</button>
-                <div className="w-px h-4 mx-1" style={{ backgroundColor: "oklch(0.388506 0.260338 264.1546 / 0.2)" }} />
-                <button
-                  onClick={() => setLightbox(null)}
-                  className="font-mono text-xs transition-opacity hover:opacity-100"
-                  style={{ color: "var(--brand-primary)", opacity: 0.45 }}
-                >✕ close</button>
-              </div>
-            </div>
-
-            {/* image area */}
-            <div
-              className="flex-1 flex items-center justify-center overflow-hidden"
-              onWheel={(e) => { e.preventDefault(); setZoom(z => CLAMP_ZOOM(z - e.deltaY * 0.001)); }}
-            >
-              <div
-                style={{
-                  position: "relative",
-                  width: piece.w * 2.2,
-                  height: piece.h * 2.2,
-                  transform: `scale(${zoom})`,
-                  transition: "transform 0.12s ease",
-                }}
-              >
-                <Image
-                  src={piece.src}
-                  alt={piece.title}
-                  fill
-                  sizes={`${piece.w * 2.2}px`}
-                  style={{ objectFit: "contain" }}
-                  draggable={false}
-                />
-              </div>
-            </div>
-
-            {/* prev / next */}
-            <button
-              onClick={goPrev}
-              className="absolute left-3 top-1/2 -translate-y-1/2 font-mono text-lg transition-opacity hover:opacity-100"
-              style={{ color: "var(--brand-primary)", opacity: 0.35, marginTop: 20 }}
-            >←</button>
-            <button
-              onClick={goNext}
-              className="absolute right-3 top-1/2 -translate-y-1/2 font-mono text-lg transition-opacity hover:opacity-100"
-              style={{ color: "var(--brand-primary)", opacity: 0.35, marginTop: 20 }}
-            >→</button>
-
-            {/* dot navigation */}
-            <div className="flex justify-center gap-1.5 pb-3 flex-wrap px-8">
-              {PIECES.map((_, i) => (
-                <button
-                  key={i}
-                  onClick={() => { setLightbox(i); setZoom(1); }}
-                  className="rounded-full transition-opacity"
-                  style={{ width: 6, height: 6, backgroundColor: "var(--brand-primary)", opacity: i === lightbox ? 0.8 : 0.2 }}
-                />
-              ))}
-            </div>
-          </div>
-        );
-      })()}
+      {lightbox !== null && (
+        <Lightbox
+          items={PIECES.map((p) => ({ src: p.src, title: p.title, meta: `${p.medium} · ${p.year}`, w: p.w, h: p.h }))}
+          index={lightbox}
+          onIndex={setLightbox}
+          onClose={() => setLightbox(null)}
+        />
+      )}
     </div>
   );
 }

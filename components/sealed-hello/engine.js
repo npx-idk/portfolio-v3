@@ -491,7 +491,7 @@ async function loadShared(id){let r;try{r=await fetch('/api/letters/'+encodeURIC
 function openReader(){const s=$('#readSheet'),esc=t=>t.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  s.innerHTML=`<p class="from">${SHARED?'A letter for you · opens until '+new Date(SHARED.expiresAt).toLocaleDateString(undefined,{day:'numeric',month:'short'}):'Your letter'}</p><div class="body f-${L.font}">${esc(L.text)}</div>`;
  if(!revealPending&&(L.photos.length||L.voices.length||L.video)){const e=document.createElement('div');e.className='encl';e.innerHTML='<h3>Enclosed</h3>';
-  if(L.photos.length){const g=document.createElement('div');g.className='pols';L.photos.forEach((ph,i)=>{const p=document.createElement('figure');p.className='pol';p.style.margin='0';p.style.setProperty('--r',[-3,2.5,-1.5,3.5][i%4]+'deg');p.innerHTML='<img alt="Enclosed photo">'+(ph.caption?`<p>${esc(ph.caption)}</p>`:'');p.querySelector('img').src=ph.url;p.querySelector('img').onclick=()=>{const b=document.createElement('div');b.className='big';b.innerHTML='<img alt="">';b.querySelector('img').src=ph.url;b.onclick=()=>b.remove();root.append(b)};g.append(p)});e.append(g)}
+  if(L.photos.length){const g=document.createElement('div');g.className='pols';L.photos.forEach((ph,i)=>{const p=document.createElement('figure');p.className='pol';p.style.margin='0';p.style.setProperty('--r',[-3,2.5,-1.5,3.5][i%4]+'deg');p.innerHTML='<img alt="Enclosed photo">'+(ph.caption?`<p>${esc(ph.caption)}</p>`:'');p.querySelector('img').src=ph.url;p.querySelector('img').onclick=()=>{if(hooks.onPhoto){hooks.onPhoto(i);return}const b=document.createElement('div');b.className='big';b.innerHTML='<img alt="">';b.querySelector('img').src=ph.url;b.onclick=()=>b.remove();root.append(b)};g.append(p)});e.append(g)}
   if(L.voices.length){const vb=document.createElement('div');vb.style.cssText='display:grid;gap:12px;margin-top:26px';L.voices.forEach(v=>vb.append(voiceEl(v,false)));e.append(vb)}
   if(L.video){const d=document.createElement('div');d.className='vid';d.style.marginTop='26px';d.innerHTML='<video controls playsinline preload="metadata"></video>';d.querySelector('video').src=L.video;e.append(d)}
   s.append(e)}
@@ -633,7 +633,9 @@ function focusItem(d){lastAct=performance.now();
  if(d.kind==='seal'){SFX.flip();const r0=d.root.rotation.y;tween(.7,k=>{d.root.rotation.y=r0+Math.PI*k},eio);return}
  if(d.kind==='env'){if(revealPending){revealMore();return}SFX.flap();const r0=d.root.rotation.z;tween(.5,k=>{d.root.rotation.z=r0+Math.sin(k*Math.PI*3)*.05*(1-k)},k=>k);return}
  if(d.kind==='sleeve'){if(sleeve.contents.children.length)peekSleeve();else{SFX.slideIn();const r0=d.root.rotation.z;tween(.5,k=>{d.root.rotation.z=r0+Math.sin(k*Math.PI*2)*.06*(1-k)},k=>k)}return}
- focused=desk.includes(d)?d:null;const s=$('#readSheet');s.innerHTML='';
+ focused=desk.includes(d)?d:null;
+ if(d.kind==='photo'&&hooks.onPhoto){hooks.onPhoto(Math.max(0,L.photos.findIndex(p=>p.url===d.data.url)));return}
+ const s=$('#readSheet');s.innerHTML='';
  if(d.kind==='photo'){s.innerHTML=`<p class="from">A photo from the letter</p><figure class="pol" style="--r:-1deg;margin:8px auto 0;max-width:560px"><img alt="Enclosed photo" style="cursor:default"></figure>`;s.querySelector('img').src=d.data.url;if(d.data.caption){const c=document.createElement('p');c.textContent=d.data.caption;s.querySelector('.pol').append(c)}}
  else if(d.kind==='voice'){s.innerHTML='<p class="from">A voice note from the letter</p>';s.append(voiceEl(d.data,false))}
  else if(d.kind==='video'){s.innerHTML='<p class="from">A video from Indigo Heron</p><div class="vid"><video controls playsinline autoplay></video></div>';s.querySelector('video').src=d.data}
@@ -747,6 +749,7 @@ const API={
  writeAnother(){L.from='';L.to='';SHARED=null;refreshFront();L.text='';L.photos=[];L.voices=[];L.video=null;reset();openWriter()},
  openWriter:()=>openWriter(),closeWriter:()=>closeWriter(),
  focusCanvas(){canvas.focus({preventScroll:true})},
+ closeFocus(){if(!root.querySelector('#read.on')){focused=null}canvas.focus({preventScroll:true})},
  destroy(){DEAD=true;_iv.forEach(clearInterval);_off.forEach(f=>f());try{_ro.disconnect()}catch(e){}try{killTweens()}catch(e){}try{AC&&AC.close()}catch(e){}try{R.dispose();R.forceContextLoss()}catch(e){}}
 };
 return API;
