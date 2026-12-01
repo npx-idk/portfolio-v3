@@ -1,7 +1,9 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { CaretDown, CaretUp, X } from "@phosphor-icons/react"
+import { CaretDown, CaretUp, Microphone, Stop, X } from "@phosphor-icons/react"
+import { createRoot, type Root } from "react-dom/client"
+import AudioPlayer, { fmt } from "@/components/audio/AudioPlayer"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Input } from "@/components/ui/input"
@@ -48,6 +50,7 @@ type Engine = {
   setCaption(i: number, c: string): void
   addVoice(f: File): Promise<void>
   voiceEl(v: Voice, removable: boolean): HTMLElement
+  removeVoice(): void
   drawLining(kind: string, cv: HTMLCanvasElement): void
   pack(): void
   seal(): Promise<string>
@@ -223,15 +226,93 @@ function ColourPicker({ id, label, value, onChange }: { id: string; label: strin
   )
 }
 
-/** A voice note player built by the scene, mounted into React. */
-function VoiceNote({ engine, voice }: { engine: Engine; voice: Voice }) {
-  const box = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const el = engine.voiceEl(voice, true)
-    box.current?.append(el)
-    return () => el.remove()
-  }, [engine, voice])
-  return <div ref={box} />
+/** A voice note in the portfolio's music player. */
+function VoicePlayer({ voice, onRemove }: { voice: Voice; onRemove?: () => void }) {
+  return (
+    <AudioPlayer
+      className="sh-player"
+      tracks={[{ name: "Voice note", artist: onRemove ? "Pinned to your letter" : "Pinned to the letter", file: voice.url }]}
+      durationHint={voice.dur}
+      trailing={
+        onRemove && (
+          <Button variant="secondary" size="icon-sm" aria-label="Remove voice note" onClick={onRemove}>
+            <X weight="bold" />
+          </Button>
+        )
+      }
+    />
+  )
+}
+
+/** Record a voice note with the microphone. Stops by itself at three minutes. */
+function Recorder({ disabled, onDone, onError }: { disabled: boolean; onDone: (f: File) => void; onError: (m: string) => void }) {
+  const [secs, setSecs] = useState<number | null>(null)
+  const rec = useRef<MediaRecorder | null>(null)
+  const timer = useRef<ReturnType<typeof setInterval> | null>(null)
+  const cancelled = useRef(false)
+  const MAX = 180
+
+  const stopTracks = () => rec.current?.stream.getTracks().forEach((t) => t.stop())
+  useEffect(() => () => {
+    cancelled.current = true
+    if (rec.current?.state === "recording") rec.current.stop()
+    stopTracks()
+    if (timer.current) clearInterval(timer.current)
+  }, [])
+
+  const start = async () => {
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      onError("Recording isn't supported in this browser. Add an audio file instead.")
+      return
+    }
+    let stream: MediaStream
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })
+    } catch {
+      onError("Microphone access was blocked. Allow it in your browser's site settings, or add an audio file instead.")
+      return
+    }
+    const type = ["audio/webm;codecs=opus", "audio/mp4", "audio/webm", "audio/ogg;codecs=opus"].find((t) => MediaRecorder.isTypeSupported(t))
+    const r = new MediaRecorder(stream, type ? { mimeType: type, audioBitsPerSecond: 48000 } : undefined)
+    const chunks: Blob[] = []
+    cancelled.current = false
+    r.ondataavailable = (e) => e.data.size && chunks.push(e.data)
+    r.onstop = () => {
+      stream.getTracks().forEach((t) => t.stop())
+      if (timer.current) clearInterval(timer.current)
+      setSecs(null)
+      if (cancelled.current || !chunks.length) return
+      const mime = (r.mimeType || type || "audio/webm").split(";")[0]
+      const ext = mime.includes("mp4") ? "m4a" : mime.includes("ogg") ? "ogg" : "webm"
+      onDone(new File(chunks, `voice-note.${ext}`, { type: mime }))
+    }
+    rec.current = r
+    r.start(250)
+    setSecs(0)
+    const t0 = Date.now()
+    timer.current = setInterval(() => {
+      const s = Math.floor((Date.now() - t0) / 1000)
+      setSecs(s)
+      if (s >= MAX && r.state === "recording") r.stop()
+    }, 250)
+  }
+
+  if (secs === null)
+    return (
+      <Button variant="outline" size="lg" id="recBtn" disabled={disabled} onClick={start}>
+        <Microphone weight="bold" /> Record
+      </Button>
+    )
+  return (
+    <div className="flex items-center gap-2" role="status" aria-live="polite">
+      <Button size="lg" id="recStop" onClick={() => rec.current?.stop()}>
+        <Stop weight="fill" /> Stop · {fmt(secs)}
+      </Button>
+      <Button variant="ghost" size="lg" onClick={() => { cancelled.current = true; rec.current?.stop() }}>Cancel</Button>
+      <span className="sh-rec-dot" aria-hidden="true" />
+      <span className="font-mono text-xs text-muted-foreground">Recording · up to {fmt(MAX)}</span>
+    </div>
+  )
 }
 
 function LiningTile({ engine, kind, palette }: { engine: Engine; kind: string; palette: string }) {
@@ -274,6 +355,7 @@ export default function SealedHello({ letterId, standalone = false }: { letterId
   useEffect(() => {
     let alive = true
     let api: Engine | null = null
+    const voiceRoots: Root[] = []
     import("./engine").then(({ startEngine }) => {
       if (!alive || !rootRef.current) return
       api = startEngine(
@@ -287,6 +369,11 @@ export default function SealedHello({ letterId, standalone = false }: { letterId
           },
           onGone: (offline: boolean) => setGone(offline ? "offline" : "gone"),
           onPhoto: (i: number) => setPhotoIdx(i),
+          renderVoice: (el: HTMLElement, v: Voice) => {
+            const root = createRoot(el)
+            root.render(<VoicePlayer voice={v} />)
+            voiceRoots.push(root)
+          },
           onWriteOwn: () => {
             window.location.href = "/sealed-hello"
           },
@@ -298,6 +385,7 @@ export default function SealedHello({ letterId, standalone = false }: { letterId
     })
     return () => {
       alive = false
+      voiceRoots.forEach((r) => setTimeout(() => r.unmount(), 0))
       api?.destroy()
       setEngine(null)
     }
@@ -428,8 +516,20 @@ export default function SealedHello({ letterId, standalone = false }: { letterId
                       {snap.photos.length >= 3 ? "3 photos max" : "+ Photos"}
                     </Button>
                     <Button variant="outline" size="lg" id="addVo" disabled={snap.voices.length >= 1} onClick={() => voiceIn.current?.click()}>
-                      {snap.voices.length >= 1 ? "1 voice note max" : "+ Voice note"}
+                      {snap.voices.length >= 1 ? "1 voice note max" : "+ Audio file"}
                     </Button>
+                    <Recorder
+                      disabled={snap.voices.length >= 1}
+                      onError={setPackErr}
+                      onDone={async (f) => {
+                        setPackErr("")
+                        try {
+                          await engine.addVoice(f)
+                        } catch (err) {
+                          setPackErr((err as Error).message)
+                        }
+                      }}
+                    />
                     <input ref={photoIn} type="file" accept="image/*" multiple hidden onChange={(e) => { engine.addPhotos([...(e.target.files || [])]); e.target.value = "" }} />
                     <input
                       ref={voiceIn}
@@ -448,7 +548,7 @@ export default function SealedHello({ letterId, standalone = false }: { letterId
                       }}
                     />
                   </div>
-                  <p className="note">Up to 3 photos and one voice note (up to 3 MB), pinned to the letter. Anyone with the link can see them.</p>
+                  <p className="note">Up to 3 photos and one voice note (record up to 3 minutes, or add a file up to 3 MB), pinned to the letter. Anyone with the link can see them.</p>
                   <div className="att" id="att">
                     {snap.photos.length > 0 && (
                       <div className="sh-polaroids">
@@ -466,7 +566,7 @@ export default function SealedHello({ letterId, standalone = false }: { letterId
                       </div>
                     )}
                     {snap.voices.map((v) => (
-                      <VoiceNote key={v.url} engine={engine} voice={v} />
+                      <VoicePlayer key={v.url} voice={v} onRemove={() => engine.removeVoice()} />
                     ))}
                   </div>
                 </div>

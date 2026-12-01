@@ -453,7 +453,8 @@ function sampleVideo(){return new Promise(res=>{try{const c=document.createEleme
 /* waveform from any audio url */
 async function peaks(url,n=90){try{const ab=await (await fetch(url)).arrayBuffer();const b=await new OfflineAudioContext(1,1,44100).decodeAudioData(ab);const d=b.getChannelData(0),st=Math.floor(d.length/n),out=[];for(let i=0;i<n;i++){let m=0;for(let j=i*st;j<(i+1)*st;j+=8)m=Math.max(m,Math.abs(d[j]||0));out.push(m)}const mx=Math.max(...out)||1;return {p:out.map(v=>v/mx),dur:b.duration}}catch(e){return {p:Array.from({length:n},(_,i)=>.3+.5*Math.abs(Math.sin(i*.7))),dur:0}}}
 const fmtT=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
-function voiceEl(v,removable){const el=document.createElement('div');el.className='vn';el.innerHTML=`<button class="play" aria-label="Play voice note"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M4 2l10 6-10 6z" fill="#fff"/></svg></button><canvas aria-hidden="true"></canvas><span class="t">${v.dur?fmtT(v.dur):'0:00'}</span>${removable?'<button class="x" aria-label="Remove voice note">×</button>':''}`;
+function voiceEl(v,removable){if(hooks.renderVoice){const m=document.createElement('div');m.className='sh-voice-mount';hooks.renderVoice(m,v);return m}
+const el=document.createElement('div');el.className='vn';el.innerHTML=`<button class="play" aria-label="Play voice note"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M4 2l10 6-10 6z" fill="#fff"/></svg></button><canvas aria-hidden="true"></canvas><span class="t">${v.dur?fmtT(v.dur):'0:00'}</span>${removable?'<button class="x" aria-label="Remove voice note">×</button>':''}`;
  const a=new Audio(v.url),cv=el.querySelector('canvas'),btn=el.querySelector('.play'),tt=el.querySelector('.t');let raf;
  const draw=()=>{const r=cv.getBoundingClientRect(),dpr=Math.min(2,devicePixelRatio||1);cv.width=Math.max(10,r.width*dpr);cv.height=40*dpr;const x=cv.getContext('2d'),n=v.p?v.p.length:60,bw=cv.width/n,prog=a.duration?a.currentTime/a.duration:0;for(let i=0;i<n;i++){const h=Math.max(3*dpr,(v.p?v.p[i]:.4)*cv.height*.9);x.fillStyle=i/n<prog?LPAL.ink:'#C9CCF2';x.fillRect(i*bw+bw*.2,(cv.height-h)/2,bw*.6,h)}if(!a.paused){tt.textContent=fmtT(a.currentTime);raf=requestAnimationFrame(draw)}};
  btn.onclick=()=>{if(a.paused){a.play().catch(()=>{});btn.innerHTML='<svg width="16" height="16" viewBox="0 0 16 16"><path d="M3 2h4v12H3zM9 2h4v12H9z" fill="#FBFAF6"/></svg>';btn.setAttribute('aria-label','Pause voice note');draw()}else{a.pause()}};
@@ -738,6 +739,7 @@ const API={
  setCaption(i,c){if(L.photos[i])L.photos[i].caption=c},
  async addVoice(f){if(L.voices.length>=1)return;if(f.size>3e6)throw new Error('The voice note needs to be under 3 MB. Try a shorter one.');const url=URL.createObjectURL(f),pk=await peaks(url);L.voices.push({url,p:pk.p,dur:pk.dur});emit()},
  voiceEl:(v,removable)=>voiceEl(v,removable),
+ removeVoice(){L.voices=[];emit()},
  drawLining(kind,cv){(LINING[kind]||LINING.dither)(cv.getContext('2d'),cv.width,cv.height)},
  pack(){if(!L.text.trim())throw new Error('Write something before you put it in the envelope.');packUp()},
  async seal(){const {url}=await uploadLetter();leaveDress();return await new Promise(res=>{afterSeal=()=>setTimeout(()=>res(url),900);sealUp()})},

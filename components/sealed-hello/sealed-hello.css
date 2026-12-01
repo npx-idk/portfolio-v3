@@ -196,3 +196,8 @@
 .sh-hue::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:22px;background:#fff;border:1px solid #0A0A0A}
 .sh-hue::-moz-range-thumb{width:12px;height:22px;background:#fff;border:1px solid #0A0A0A;border-radius:0}
 .sh-sheet-bottom{max-width:560px;margin:0 auto}
+
+.sh-root .sh-player{border:1px solid #E5E5E5;--brand-primary:var(--sh-ink);margin-top:10px;max-width:420px}
+.sh-root .sh-voice-mount{margin-top:8px}
+.sh-root .sh-rec-dot{width:10px;height:10px;background:#D92D20;animation:shrec 1s steps(2,end) infinite}
+@keyframes shrec{50%{opacity:.2}}
