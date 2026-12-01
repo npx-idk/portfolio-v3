@@ -103,13 +103,18 @@ body{background:var(--desk);color:#0A0A0A;font:15px/1.4 "Geist",system-ui,sans-s
 .names{display:flex;gap:12px;margin-top:16px;flex-wrap:wrap}.names label{flex:1 1 150px;display:flex;flex-direction:column;gap:6px;font:500 12px "JetBrains Mono",monospace;color:#737373}
 .names input{all:unset;box-sizing:border-box;height:44px;padding:0 12px;border:1px solid #E5E5E5;border-radius:6px;font:25px "Caveat",cursive;color:var(--ink);background:#fff;-webkit-user-select:text;user-select:text}
 .names input:focus-visible{border-color:var(--acc);outline:2px solid var(--acc);outline-offset:1px}
-.envp{position:fixed;z-index:6;right:16px;top:72px;bottom:16px;width:340px;overflow:auto;background:#fff;border:1px solid #E5E5E5;border-radius:10px;box-shadow:0 30px 60px -40px rgba(0,0,0,.35);padding:22px;color:#0A0A0A;-webkit-user-select:text;user-select:text;animation:sheetin .5s cubic-bezier(.2,.8,.2,1)}
+.envp{box-sizing:border-box;position:fixed;z-index:6;right:16px;top:72px;bottom:16px;width:340px;overflow:auto;background:#fff;border:1px solid #E5E5E5;border-radius:10px;box-shadow:0 30px 60px -40px rgba(0,0,0,.35);padding:22px;color:#0A0A0A;-webkit-user-select:text;user-select:text;animation:sheetin .5s cubic-bezier(.2,.8,.2,1)}
 .envp[hidden]{display:none}.envp h2{font:700 24px/1.1 "Libre Caslon Text",serif;margin:0;color:var(--acc)}.envp .sub{margin:6px 0 4px;color:#737373;font-size:14px;line-height:1.4}.envp .lbl{margin-top:16px}
 .envp-act{display:flex;gap:8px;margin-top:18px;flex-wrap:wrap}.envp-act .btn{flex:1 1 auto;justify-content:center}
 .envp-foot{position:sticky;bottom:-22px;margin:16px -22px -22px;padding:14px 22px;background:#fff;display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid #E5E5E5}
 .envp .sw{gap:6px}.envp .sw button,.envp .sw .any{width:29px;height:29px;border-width:2px}.envp .names{gap:10px;margin-top:14px}.envp .names label{flex:1 1 120px}.envp .lin canvas{width:52px;height:33px}.envp .lin{gap:6px}
 .linkb{all:unset;cursor:pointer;font:500 13px "JetBrains Mono",monospace;color:#737373;text-decoration:underline;text-underline-offset:3px;min-height:44px;display:inline-flex;align-items:center}.linkb:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 @media (max-width:760px){.envp{left:0;right:0;bottom:0;top:auto;width:auto;max-height:54vh;border-radius:14px 14px 0 0;padding:18px 16px 16px}.envp-foot{bottom:-16px;margin:16px -16px -16px;padding:12px 16px calc(12px + env(safe-area-inset-bottom))}.envp .sub{display:none}}
+.lpanel{z-index:20}.lsheet{background:var(--paper);padding:clamp(20px,5vw,56px) clamp(18px,5vw,64px)}.lsheet .paper{margin-top:0}
+.lpanel .seg{display:flex}.lpanel .seg button{flex:1;text-align:center}.lpanel .tb{display:flex;gap:8px;flex-wrap:wrap}.lpanel .tb button{flex:1 1 auto;justify-content:center}
+.lpanel .att{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}.lpanel .att>*{min-width:0}.lpanel .att .vn{grid-column:1/-1}.lpanel .envp-foot .note{flex:1;font-size:12px;line-height:1.3}
+@media (min-width:761px){#write.ov{padding-right:calc(340px + 40px)}}
+@media (max-width:760px){#write.ov{padding-bottom:calc(48vh + 16px)}.lpanel{max-height:46vh}}
 .prev{display:flex;flex-direction:column;gap:12px;flex:none}.prev canvas{width:240px;height:160px;border-radius:4px;box-shadow:0 18px 30px -18px rgba(0,0,0,.4)}
 .lin{display:flex;flex-wrap:wrap;gap:8px}.lin button{all:unset;box-sizing:border-box;cursor:pointer;border-radius:6px;border:2px solid transparent;padding:2px;line-height:0}.lin canvas{width:56px;height:36px;border-radius:3px;box-shadow:0 0 0 1px #E5E5E5}
 .lin button[aria-pressed=true]{border-color:var(--acc)}.lin button:focus-visible{outline:2px solid #0A0A0A;outline-offset:2px}
@@ -123,18 +128,21 @@ body{background:var(--desk);color:#0A0A0A;font:15px/1.4 "Geist",system-ui,sans-s
 <canvas id="c" tabindex="0" aria-label="A sealed envelope. Peel the seal, lift the flap and pull out the card. Press Enter to do the next step."></canvas>
 <div class="brand">Sealed Hello</div>
 <div class="ctrl"><button id="snd" aria-pressed="true">Sound on</button><button id="turnBtn" hidden>Turn over</button><button id="again">Open again</button><button id="writeBtn" class="pri">Write</button><button id="ownBtn" class="pri" hidden>Write your own</button></div>
-<section class="ov" id="write" aria-label="Write a letter"><div class="sheet">
- <div class="row"><div><h2>Write a letter</h2><p class="sub">Write your letter first. Next you'll put it in an envelope, make the envelope yours and seal it.</p></div>
- <div class="seg" id="fontSeg" role="group" aria-label="Letter style"><button data-f="hand" aria-pressed="true">Handwritten</button><button data-f="book" aria-pressed="false">Book</button><button data-f="type" aria-pressed="false">Typewriter</button></div></div>
- <div class="mk"><div class="mk-l"><p class="lbl" id="lcolLbl">Letter colour</p><div class="sw" id="lswatches" role="group" aria-labelledby="lcolLbl"><button data-c="#000ECC" style="--c:#000ECC" aria-label="Cobalt" aria-pressed="true"></button><button data-c="#E4572E" style="--c:#E4572E" aria-label="Tomato" aria-pressed="false"></button><button data-c="#F2A900" style="--c:#F2A900" aria-label="Marigold" aria-pressed="false"></button><button data-c="#2D6A3E" style="--c:#2D6A3E" aria-label="Forest" aria-pressed="false"></button><button data-c="#127A7A" style="--c:#127A7A" aria-label="Teal" aria-pressed="false"></button><button data-c="#6B2D6B" style="--c:#6B2D6B" aria-label="Plum" aria-pressed="false"></button><button data-c="#D94F7A" style="--c:#D94F7A" aria-label="Rose" aria-pressed="false"></button><button data-c="#1A1A1A" style="--c:#1A1A1A" aria-label="Ink" aria-pressed="false"></button><label class="any" title="Any colour"><input type="color" id="lanyCol" value="#000ecc" aria-label="Any letter colour"></label></div></div></div>
+<section class="ov" id="write" aria-label="Write a letter"><div class="sheet lsheet">
  <div class="paper f-hand" id="paper"><textarea id="txt" aria-label="Your letter" spellcheck="true"></textarea></div>
- <p class="note" id="wc"></p>
- <div class="tb"><button id="addPh">+ Photos</button><button id="addVo">+ Voice note</button>
- <input type="file" id="inPh" accept="image/*" multiple hidden><input type="file" id="inVo" accept="audio/*" hidden></div>
- <p class="note" id="attNote">Up to 3 photos and one voice note (an audio file up to 3 MB). Anyone with the link can see them.</p>
- <div class="att" id="att"></div>
- <div class="foot"><span class="note" style="margin:0">Photos and voice notes are pinned to your letter. Next, you'll dress the envelope.</span><div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px"><button class="btn pri" id="packBtn">Put it in the envelope</button><p class="note" id="packErr" role="alert" style="margin:0;color:#B42318"></p></div></div>
 </div></section>
+<aside class="envp lpanel" id="letterPanel" aria-label="Your letter" hidden>
+ <h2>Your letter</h2><p class="sub">Write it on the paper. Next, it goes in an envelope.</p>
+ <p class="lbl">Style</p><div class="seg" id="fontSeg" role="group" aria-label="Letter style"><button data-f="hand" aria-pressed="true">Handwritten</button><button data-f="book" aria-pressed="false">Book</button><button data-f="type" aria-pressed="false">Typewriter</button></div>
+ <p class="lbl" id="lcolLbl">Letter colour</p><div class="sw" id="lswatches" role="group" aria-labelledby="lcolLbl"><button data-c="#000ECC" style="--c:#000ECC" aria-label="Cobalt" aria-pressed="true"></button><button data-c="#E4572E" style="--c:#E4572E" aria-label="Tomato" aria-pressed="false"></button><button data-c="#F2A900" style="--c:#F2A900" aria-label="Marigold" aria-pressed="false"></button><button data-c="#2D6A3E" style="--c:#2D6A3E" aria-label="Forest" aria-pressed="false"></button><button data-c="#127A7A" style="--c:#127A7A" aria-label="Teal" aria-pressed="false"></button><button data-c="#6B2D6B" style="--c:#6B2D6B" aria-label="Plum" aria-pressed="false"></button><button data-c="#D94F7A" style="--c:#D94F7A" aria-label="Rose" aria-pressed="false"></button><button data-c="#1A1A1A" style="--c:#1A1A1A" aria-label="Ink" aria-pressed="false"></button><label class="any" title="Any colour"><input type="color" id="lanyCol" value="#000ecc" aria-label="Any letter colour"></label></div>
+ <p class="lbl">Attachments</p><div class="tb"><button id="addPh">+ Photos</button><button id="addVo">+ Voice note</button>
+ <input type="file" id="inPh" accept="image/*" multiple hidden><input type="file" id="inVo" accept="audio/*" hidden></div>
+ <p class="note" id="attNote">Up to 3 photos and one voice note (up to 3 MB), pinned to the letter. Anyone with the link can see them.</p>
+ <div class="att" id="att"></div>
+ <p class="note" id="wc"></p>
+ <p class="note" id="packErr" role="alert" style="color:#B42318;margin:8px 0 0"></p>
+ <div class="envp-foot"><button class="btn pri" id="packBtn" style="flex:1;justify-content:center">Put it in the envelope</button></div>
+</aside>
 <div class="peekbar" id="peekbar" hidden><span>Tap something to take it out</span><button id="takeAll">Take everything out</button><button id="putDown">Put it down</button></div>
 <aside class="envp" id="envPanel" aria-label="Your envelope" hidden>
  <h2>The envelope</h2><p class="sub">Your letter is inside. Make the envelope yours, then seal it.</p>
@@ -356,7 +364,7 @@ function build(){
  // back panel edge so the envelope has thickness
  const slab=new THREE.Mesh(new THREE.BoxGeometry(EW,EH,.02),(slabMat=paperM(null,{color:PAL.envDeep})));slab.position.z=-.012;slab.castShadow=true;envGroup.add(slab);
  // front (address side) faces down until the envelope is turned over
- frontT=ptex(1024,683,(x,w,h)=>drawFront(x,w,h,{stamp:false}));const front=new THREE.Mesh(new THREE.PlaneGeometry(EW,EH),paperM(frontT));front.rotation.x=Math.PI;front.position.z=-.0225;front.receiveShadow=true;envGroup.add(front);
+ frontT=ptex(1024,683,(x,w,h)=>drawFront(x,w,h,{stamp:false}));const front=new THREE.Mesh(new THREE.PlaneGeometry(EW,EH),paperM(frontT));front.rotation.y=Math.PI;front.position.z=-.0225;front.receiveShadow=true;envGroup.add(front);
  // the stamp is its own sticker, so it can be peeled like the seal
  STW=EW*STAMP[2]/1024;STH=EH*STAMP[3]/683;stampGeo=new THREE.PlaneGeometry(STW,STH,30,36);stampBase=stampGeo.attributes.position.array.slice();
  stampT=ptex(280,344,drawStampTex);const smask=tex(280,344,stampMaskTex,false);
@@ -400,11 +408,11 @@ function setPeel(f){pF=f;peelDeform(sealGeo,sealBase,pS,pDir,f)}
 function setStampPeel(f){sF=f;peelDeform(stampGeo,stampBase,sS,sD,f)}
 function stampGrab(lx,ly){const v=new THREE.Vector2(lx,ly);if(v.length()<.03)v.set(.6,.8);v.normalize();stE=Math.abs(v.x)*STW/2+Math.abs(v.y)*STH/2;sS.copy(v).multiplyScalar(stE);sD.copy(v).negate()}
 function resetStamp(){if(!stampGroup)return;if(stampGroup.parent!==envGroup)envGroup.add(stampGroup);const cx=(STAMP[0]+STAMP[2]/2)/1024*EW-EW/2,cy=EH/2-(STAMP[1]+STAMP[3]/2)/683*EH;
- stampGroup.position.set(cx,-cy,-.024);stampGroup.rotation.set(Math.PI,0,0);stampGroup.scale.setScalar(1);stampGrab(.6,.8);setStampPeel(0);stampOn=true;stampBusy=false}
+ stampGroup.position.set(-cx,cy,-.024);stampGroup.rotation.set(0,Math.PI,0);stampGroup.scale.setScalar(1);stampGrab(.6,.8);setStampPeel(0);stampOn=true;stampBusy=false}
 function stampSpot(){const [sx,sy]=spots().seal;return [sx+.72,sy-.42,.18]}
 function finishStamp(){stampBusy=true;const f0=sF,f1=stE*2+Math.PI*RC+.15;
  tween(.3,k=>setStampPeel(f0+(f1-f0)*k),eo,()=>{SFX.sealOff();stampOn=false;scene.attach(stampGroup);const p0=stampGroup.position.clone(),q0=stampGroup.quaternion.clone(),[tx,ty,tr]=stampSpot(),q1=new THREE.Quaternion().setFromEuler(new THREE.Euler(0,0,tr));
-  tween(1.1,k=>{stampGroup.position.set(p0.x+(tx-p0.x)*k,p0.y+(ty-p0.y)*k,p0.z+(.014-p0.z)*k+Math.sin(k*Math.PI)*.9);stampGroup.quaternion.copy(q0).slerp(q1,k);setStampPeel(f1*(1-k))},eio,()=>{setStampPeel(0);SFX.land();stampBusy=false;lastAct=performance.now();if(st==='sealed'&&faceUp==='front')hint('Turn it back over to peel the seal')})})}
+  tween(1.1,k=>{stampGroup.position.set(p0.x+(tx-p0.x)*k,p0.y+(ty-p0.y)*k,p0.z+(.014-p0.z)*k+Math.sin(k*Math.PI)*.9);stampGroup.quaternion.copy(q0).slerp(q1,k);setStampPeel(f1*(1-k))},eio,()=>{setStampPeel(0);SFX.land();stampBusy=false;lastAct=performance.now();if(st==='sealed'&&faceUp==='front')hint('Tap the envelope to turn it back over')})})}
 
 /* ---------- sound (generated, no files) ---------- */
 let AC=null,master,wet,nb,peelG,slideG,muted=false;
@@ -454,13 +462,13 @@ function placeCard(){cardPivot.position.set(0,CARD0.y+pull*1.78,CARD0.z);const k
 let faceUp='back',turning=false;
 function syncTurnBtn(){syncEnvBtns();const b=$('#turnBtn');if(!b)return;b.hidden=!(st==='sealed'||st==='desk');const t=faceUp==='front'?(st==='sealed'?'Back to the seal':'Turn back'):'Turn over';if(b.textContent!==t)b.textContent=t;b.disabled=turning}
 function turnOver(o={}){if(st==='dress'&&faceUp==='back'&&flapA>.02&&!turning)return setFlapOpen(false).then(()=>turnOver(o));if(turning||drag||stampBusy||!(st==='sealed'||st==='desk'||st==='dress'))return Promise.resolve(false);turning=true;audio();SFX.flap();syncTurnBtn();
- const r0=envGroup.rotation.x,r1=faceUp==='back'?Math.PI:0,z0=envGroup.position.z,sealed=st==='sealed';
- return new Promise(res=>tween(RM?.05:.9,k=>{envGroup.rotation.x=r0+(r1-r0)*k;envGroup.position.z=z0+Math.sin(k*Math.PI)*(EH/2+.25)},eio,()=>{
-  envGroup.rotation.x=r1;envGroup.position.z=z0;faceUp=r1?'front':'back';turning=false;SFX.land();lastAct=performance.now();
-  if(sealed&&!o.quiet){hint(faceUp==='front'?(stampOn?'Peel the stamp, or turn it back over for the seal':'Turn it back over to peel the seal'):'Peel the seal: grab its edge and pull')}
+ const r0=envGroup.rotation.y,r1=faceUp==='back'?Math.PI:0,z0=envGroup.position.z,sealed=st==='sealed';
+ return new Promise(res=>tween(RM?.05:.9,k=>{envGroup.rotation.y=r0+(r1-r0)*k;envGroup.position.z=z0+Math.sin(k*Math.PI)*(EW/2+.25)},eio,()=>{
+  envGroup.rotation.y=r1;envGroup.position.z=z0;faceUp=r1?'front':'back';turning=false;SFX.land();lastAct=performance.now();
+  if(sealed&&!o.quiet){hint(faceUp==='front'?(stampOn?'Peel the stamp, or tap to turn it back over':'Tap the envelope to turn it back over'):'Peel the seal, or tap the envelope to turn it over')}
   syncTurnBtn();res(true)}))}
 setInterval(syncTurnBtn,250);
-window.turnOver=turnOver;window.__stamp=()=>({on:stampOn,busy:stampBusy,parentIsEnv:stampGroup&&stampGroup.parent===envGroup});window.__peelStamp=()=>{stampGrab(.6,.8);finishStamp()};window.__stampCorner=()=>{const v=stampGroup.localToWorld(new THREE.Vector3(STW*.42,STH*.42,0)).project(cam),r=canvas.getBoundingClientRect();return {x:r.left+(v.x+1)/2*r.width,y:r.top+(1-v.y)/2*r.height}};Object.defineProperty(window,'faceUp',{get:()=>faceUp});
+window.turnOver=turnOver;window.__stamp=()=>({on:stampOn,busy:stampBusy,parentIsEnv:stampGroup&&stampGroup.parent===envGroup});window.__peelStamp=()=>{stampGrab(.6,.8);finishStamp()};window.__envPoint=(fx,fy)=>{const v=envGroup.localToWorld(new THREE.Vector3(fx*EW/2,fy*EH/2,.03)).project(cam),r=canvas.getBoundingClientRect();return {x:r.left+(v.x+1)/2*r.width,y:r.top+(1-v.y)/2*r.height}};window.__stampCorner=()=>{const v=stampGroup.localToWorld(new THREE.Vector3(STW*.42,STH*.42,0)).project(cam),r=canvas.getBoundingClientRect();return {x:r.left+(v.x+1)/2*r.width,y:r.top+(1-v.y)/2*r.height}};Object.defineProperty(window,'faceUp',{get:()=>faceUp});
 /* ---------- envelope stage: dress it, then seal it ---------- */
 function syncEnvBtns(){const t=$('#envTurn'),f=$('#envFlap');if(!t)return;const tt=faceUp==='front'?'Turn back':'Turn over',ft=flapA>.5?'Close flap':'Open flap';if(t.textContent!==tt)t.textContent=tt;if(f.textContent!==ft)f.textContent=ft;t.disabled=f.disabled=turning||st!=='dress'}
 function enterDress(){st='dress';['#again','#writeBtn'].forEach(q=>{const b=$(q);b.dataset.wasHidden=b.hidden?'1':'';b.hidden=true});camFrame='dress';$('#envPanel').hidden=false;$('#hint').hidden=true;$('#envErr').textContent='';drawPreview();refreshFront();syncEnvBtns();lastAct=performance.now()}
@@ -479,7 +487,7 @@ function reset(){
  sealGroup.visible=true;sealGroup.position.set(0,EH/2-FD,.039);sealGroup.rotation.set(0,0,-.08);sealGroup.scale.setScalar(1);
  if(sealGroup.parent!==envGroup)envGroup.add(sealGroup);items.forEach(it=>{it.root.visible=false;it.inSleeve=false;scene.add(it.root);it.root.scale.setScalar(1);slimItem(it,false)});if(sleeve)sleeve.root.visible=false;if(L.pack==='sleeve')stowSleeve();$('#peekbar').hidden=true;desk=[];hovered=focused=null;revealPending=false;if(letterCv)drawLetter();
  setGrab(.7,-.7);setPeel(0);setFlap(0);placeCard();glint.intensity=0;
- $('#hint').textContent='Peel the seal: grab its edge and pull';lastAct=performance.now();camFrame='sealed';
+ $('#hint').textContent='Peel the seal, or tap the envelope to turn it over';lastAct=performance.now();camFrame='sealed';
 }
 
 /* ---------- camera fit ---------- */
@@ -497,9 +505,9 @@ function setRay(e){const r=canvas.getBoundingClientRect();ndc.set((e.clientX-r.l
 function onPlane(z){const p=new THREE.Plane(new THREE.Vector3(0,0,1),-z);return ray.ray.intersectPlane(p,new THREE.Vector3())}
 function hitEnv(){return ray.intersectObject(envGroup,true).length>0}
 canvas.addEventListener('pointerdown',e=>{audio();if(AC&&AC.state==='suspended')AC.resume();setRay(e);lastAct=performance.now();if(turning)return;
- if(faceUp==='front'&&(st==='sealed'||st==='desk')&&stampOn&&!stampBusy){const h=ray.intersectObject(stampMesh,false)[0];if(h){const l=stampGroup.worldToLocal(h.point.clone());stampGrab(l.x,l.y);drag={kind:'stamp',z:h.point.z};canvas.setPointerCapture(e.pointerId);canvas.style.cursor='grabbing';lastT=performance.now();return}}
- if(st==='sealed'&&faceUp==='front'){if(hitEnv())turnOver();return}
- if(st==='sealed'){const h=ray.intersectObject(sealGroup.userData.hit,false)[0];if(!h)return;const l=sealGroup.worldToLocal(h.point.clone());setGrab(l.x,l.y);drag={kind:'peel',z:sealGroup.position.z};}
+ if(faceUp==='front'&&(st==='sealed'||st==='desk')&&stampOn&&!stampBusy){const h=ray.intersectObject(stampMesh,false)[0];if(h){const l=stampGroup.worldToLocal(h.point.clone());stampGrab(l.x,l.y);drag={kind:'stamp',z:h.point.z,x0:e.clientX,y0:e.clientY,moved:0};canvas.setPointerCapture(e.pointerId);canvas.style.cursor='grabbing';lastT=performance.now();return}}
+ if((st==='sealed'&&faceUp==='front')||st==='dress'){if(hitEnv()){drag={kind:'flip',x0:e.clientX,y0:e.clientY,moved:0};canvas.setPointerCapture(e.pointerId)}return}
+ if(st==='sealed'){const h=ray.intersectObject(sealGroup.userData.hit,false)[0];if(!h){if(hitEnv()){drag={kind:'flip',x0:e.clientX,y0:e.clientY,moved:0};canvas.setPointerCapture(e.pointerId)}return}const l=sealGroup.worldToLocal(h.point.clone());setGrab(l.x,l.y);drag={kind:'peel',z:sealGroup.position.z};}
  else if(st==='open'&&hitEnv()){drag={kind:'flap',y0:onPlane(.03).y,a0:flapA,moved:0}}
  else if(st==='pull'&&hitEnv()){drag={kind:'pull',y0:onPlane(.03).y,p0:pull,moved:0}}
  else if(st==='card'){drag={kind:'tap',x0:e.clientX,y0:e.clientY}}
@@ -508,9 +516,10 @@ canvas.addEventListener('pointerdown',e=>{audio();if(AC&&AC.state==='suspended')
  else if(st==='desk'){const t=pickDesk();if(t){const p=onPlane(.02);drag={kind:'desk',t,ox:t.root.position.x-p.x,oy:t.root.position.y-p.y,x0:e.clientX,y0:e.clientY,moved:0}}}
  if(drag){canvas.setPointerCapture(e.pointerId);canvas.style.cursor='grabbing';lastT=performance.now()}});
 canvas.addEventListener('pointermove',e=>{const r=canvas.getBoundingClientRect();ptr.x=(e.clientX-r.left)/r.width*2-1;ptr.y=-(e.clientY-r.top)/r.height*2+1;ptr.in=true;setRay(e);
- if(!drag){let over=false;if(faceUp==='front'&&stampOn&&!stampBusy&&(st==='sealed'||st==='desk')&&ray.intersectObject(stampMesh,false).length){canvas.style.cursor='grab';return}if(st==='sealed'&&faceUp==='front'){canvas.style.cursor=hitEnv()?'pointer':'default';return}if(st==='sealed')over=ray.intersectObject(sealGroup.userData.hit,false).length>0;else if(st==='open'||st==='pull')over=hitEnv();else if(st==='card')over=true;else if(st==='desk'){hovered=pickDesk();over=!!hovered}else if(st==='spull')over=hitEnv();else if(st==='peek'){const kids=items.filter(i=>i.inSleeve).map(i=>i.root);over=ray.intersectObjects(kids,true).length>0}canvas.style.cursor=over?(st==='card'||st==='desk'?'pointer':'grab'):'default';return}
+ if(!drag){let over=false;if(faceUp==='front'&&stampOn&&!stampBusy&&(st==='sealed'||st==='desk')&&ray.intersectObject(stampMesh,false).length){canvas.style.cursor='grab';return}if(st==='sealed'&&faceUp==='front'){canvas.style.cursor=hitEnv()?'pointer':'default';return}if(st==='sealed')over=ray.intersectObject(sealGroup.userData.hit,false).length>0;else if(st==='open'||st==='pull')over=hitEnv();else if(st==='card')over=true;else if(st==='desk'){hovered=pickDesk();over=!!hovered}else if(st==='spull')over=hitEnv();else if(st==='peek'){const kids=items.filter(i=>i.inSleeve).map(i=>i.root);over=ray.intersectObjects(kids,true).length>0}canvas.style.cursor=over?(st==='card'||st==='desk'?'pointer':'grab'):((st==='sealed'||st==='dress')&&hitEnv()?'pointer':'default');return}
  lastAct=performance.now();const now=performance.now(),dt=Math.max(1,now-lastT)/1000;lastT=now;
- if(drag.kind==='stamp'){const p=onPlane(drag.z);if(!p)return;const l=stampGroup.worldToLocal(p),pd=(l.x-sS.x)*sD.x+(l.y-sS.y)*sD.y,f=Math.max(0,Math.min(stE*2+.2,pd*.5+.02)),sp=Math.abs(f-sF)/dt;setStampPeel(f);setLoop(peelG,Math.min(.5,sp*.9));if(Math.random()<Math.min(.9,sp*1.6))SFX.crackle();return}
+ if(drag.kind==='flip'){drag.moved=Math.max(drag.moved,Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0));return}
+ if(drag.kind==='stamp'){drag.moved=Math.max(drag.moved,Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0));const p=onPlane(drag.z);if(!p)return;const l=stampGroup.worldToLocal(p),pd=(l.x-sS.x)*sD.x+(l.y-sS.y)*sD.y,f=Math.max(0,Math.min(stE*2+.2,pd*.5+.02)),sp=Math.abs(f-sF)/dt;setStampPeel(f);setLoop(peelG,Math.min(.5,sp*.9));if(Math.random()<Math.min(.9,sp*1.6))SFX.crackle();return}
  if(drag.kind==='spull'){const y=onPlane(.03).y;drag.moved=Math.max(drag.moved,Math.abs(y-drag.y0));const p=Math.max(0,Math.min(1,drag.p0+(y-drag.y0)/1.7)),sp=Math.abs(p-spull)/dt;spull=p;placeSleeve();setLoop(slideG,Math.min(.45,sp*.5));return}
  if(drag.kind==='desk'){drag.moved=Math.max(drag.moved,Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0));if(drag.moved>6){const p=onPlane(.02);if(p){drag.t.drag=true;drag.t.root.position.x=p.x+drag.ox;drag.t.root.position.y=p.y+drag.oy}}return}
  if(drag.kind==='peel'){const p=onPlane(drag.z);if(!p)return;const l=sealGroup.worldToLocal(p);const pullD=(l.x-pS.x)*pDir.x+(l.y-pS.y)*pDir.y;const f=Math.max(0,Math.min(2*SR+.25,pullD*.5+.02));
@@ -518,13 +527,14 @@ canvas.addEventListener('pointermove',e=>{const r=canvas.getBoundingClientRect()
  else if(drag.kind==='flap'){const y=onPlane(.03).y;drag.moved=Math.max(drag.moved,Math.abs(y-drag.y0));const a=Math.max(0,Math.min(1,drag.a0+(y-drag.y0)/1.15));flapA=a;setFlap(a)}
  else if(drag.kind==='pull'){const y=onPlane(.03).y;drag.moved=Math.max(drag.moved,Math.abs(y-drag.y0));const p=Math.max(0,Math.min(1,drag.p0+(y-drag.y0)/1.75));const sp=Math.abs(p-pull)/dt;pull=p;placeCard();setLoop(slideG,Math.min(.45,sp*.5))}});
 function release(){if(!drag)return;const d=drag;drag=null;canvas.style.cursor='default';setLoop(peelG,0);setLoop(slideG,0);
- if(d.kind==='stamp'){if(sF>stE*1.1)finishStamp();else{const f0=sF;tween(.38,k=>setStampPeel(f0*(1-k)),back)}}
+ if(d.kind==='flip'){if(d.moved<10)turnOver()}
+ else if(d.kind==='stamp'){if(sF>stE*1.1)finishStamp();else{const f0=sF;tween(.38,k=>setStampPeel(f0*(1-k)),back);if(d.moved<10)turnOver()}}
  else if(d.kind==='peel'){if(pF>SR*1.1)finishPeel();else{const f0=pF;tween(.38,k=>setPeel(f0*(1-k)),back)}}
  else if(d.kind==='flap'){if(flapA>.38||d.moved<.03)openFlap();else{const a0=flapA;tween(.4,k=>{flapA=a0*(1-k);setFlap(flapA)},eo)}}
  else if(d.kind==='pull'){if(pull>.48||d.moved<.03)pullOut();else{const p0=pull;tween(.45,k=>{pull=p0*(1-k);placeCard()},eo)}}
  else if(d.kind==='tap'){flipCard()}
  else if(d.kind==='spull'){if(spull>.45||d.moved<.03)sleeveOut();else{const p0=spull;tween(.45,k=>{spull=p0*(1-k);placeSleeve()},eo)}}
- else if(d.kind==='desk'){if(d.t.drag){d.t.drag=false;SFX.land()}else focusItem(d.t)}}
+ else if(d.kind==='desk'){if(d.t.drag){d.t.drag=false;SFX.land()}else if(d.t.kind==='env')turnOver();else focusItem(d.t)}}
 canvas.addEventListener('pointerup',release);canvas.addEventListener('pointercancel',release);
 canvas.addEventListener('pointerleave',()=>{ptr.in=false});
 
@@ -632,8 +642,8 @@ $('#addPh').onclick=()=>$('#inPh').click();$('#addVo').onclick=()=>$('#inVo').cl
 function syncAddButtons(){$('#addPh').disabled=L.photos.length>=3;$('#addVo').disabled=L.voices.length>=1;$('#addPh').textContent=L.photos.length>=3?'3 photos max':'+ Photos';$('#addVo').textContent=L.voices.length>=1?'1 voice note max':'+ Voice note'}
 pick('#inPh',f=>{if(L.photos.length>=3)return;L.photos.push({url:URL.createObjectURL(f),caption:''});renderAtt()});
 pick('#inVo',async f=>{if(L.voices.length>=1)return;if(f.size>3e6){$('#packErr').textContent='The voice note needs to be under 3 MB. Try a shorter one.';return}const url=URL.createObjectURL(f),pk=await peaks(url);L.voices.push({url,p:pk.p,dur:pk.dur});renderAtt()});
-function openWriter(){closeReader();$('#write').classList.add('on');setUi(LPAL);syncLetterSwatches();txt.value=L.text;$('#fromIn').value=L.from;$('#toIn').value=L.to;drawPreview();setFont(L.font);requestAnimationFrame(autosize);renderAtt();hint('Write your letter, then seal it')}
-function closeWriter(){$('#write').classList.remove('on');setUi(PAL)}
+function openWriter(){closeReader();$('#write').classList.add('on');$('#letterPanel').hidden=false;setUi(LPAL);syncLetterSwatches();txt.value=L.text;$('#fromIn').value=L.from;$('#toIn').value=L.to;drawPreview();setFont(L.font);requestAnimationFrame(autosize);renderAtt();hint('Write your letter, then seal it')}
+function closeWriter(){$('#write').classList.remove('on');$('#letterPanel').hidden=true;setUi(PAL)}
 $('#writeBtn').onclick=openWriter;$('#takeAll').onclick=()=>{if(st==='peek')takeAll()};$('#putDown').onclick=()=>{if(st==='peek')closePeek()};
 let afterSeal=null,SHARED=null;
 async function downscale(url){const im=await loadImg(url);if(!im)throw new Error("That photo format can't be read here. Try a JPEG or PNG.");const k=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
