@@ -406,7 +406,7 @@ function nudge(){if(RM||nudging||drag||turning||faceUp==='front'||st==='dress')r
 
 
 /* ---------- the letter: content, sample media, composer, reader ---------- */
-const L={font:'hand',text:`Dear night owl,
+const L={font:'type',text:`Dear night owl,
 
 I wasn't sure what to write first, so here's the honest version. For about a year I've been building tiny mechanical keyboards from kits. The third one is finished and it sounds like rain on a tin roof. I've put in a photo and a short clip, because describing a sound is hopeless.
 

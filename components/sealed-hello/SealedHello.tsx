@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { CaretDown, CaretUp, Microphone, Stop, X } from "@phosphor-icons/react"
+import { CaretDown, CaretLeft, CaretRight, CaretUp, Microphone, Stop, X } from "@phosphor-icons/react"
 import { createRoot, type Root } from "react-dom/client"
 import AudioPlayer, { fmt } from "@/components/audio/AudioPlayer"
 import { Button } from "@/components/ui/button"
@@ -315,6 +315,43 @@ function Recorder({ disabled, onDone, onError }: { disabled: boolean; onDone: (f
   )
 }
 
+/** A sideways-scrolling row with fades and arrows showing when there is more to either side. */
+function PhotoStrip({ children }: { children: React.ReactNode }) {
+  const row = useRef<HTMLDivElement>(null)
+  const [more, setMore] = useState({ left: false, right: false })
+  const measure = useCallback(() => {
+    const el = row.current
+    if (!el) return
+    setMore({ left: el.scrollLeft > 8, right: el.scrollLeft + el.clientWidth < el.scrollWidth - 8 })
+  }, [])
+  useEffect(() => {
+    measure()
+    const el = row.current
+    if (!el) return
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [measure, children])
+  const step = (dir: number) => row.current?.scrollBy({ left: dir * 170, behavior: "smooth" })
+  return (
+    <div className={cn("sh-strip", more.left && "more-left", more.right && "more-right")}>
+      <div ref={row} className="sh-polaroids" onScroll={measure}>
+        {children}
+      </div>
+      {more.left && (
+        <Button variant="outline" size="icon-sm" className="sh-strip-btn left" aria-label="Show earlier photos" onClick={() => step(-1)}>
+          <CaretLeft weight="bold" />
+        </Button>
+      )}
+      {more.right && (
+        <Button variant="outline" size="icon-sm" className="sh-strip-btn right" aria-label="Show more photos" onClick={() => step(1)}>
+          <CaretRight weight="bold" />
+        </Button>
+      )}
+    </div>
+  )
+}
+
 function LiningTile({ engine, kind, palette }: { engine: Engine; kind: string; palette: string }) {
   const cv = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
@@ -551,9 +588,9 @@ export default function SealedHello({ letterId, standalone = false }: { letterId
                   <p className="note">Up to 3 photos and one voice note (record up to 3 minutes, or add a file up to 3 MB), pinned to the letter. Anyone with the link can see them.</p>
                   <div className="att" id="att">
                     {snap.photos.length > 0 && (
-                      <div className="sh-polaroids">
+                      <PhotoStrip>
                         {snap.photos.map((ph, i) => (
-                          <div className="relative" key={ph.url} style={{ rotate: `${[-2, 1.6, -1][i % 3]}deg` }}>
+                          <div className="relative" key={ph.url}>
                             <button type="button" className="block" aria-label={`View photo ${i + 1}`} onClick={() => setPhotoIdx(i)}>
                               <Polaroid src={ph.url} alt={ph.caption || `Photo ${i + 1}`} width={132} height={156} unoptimized />
                             </button>
@@ -563,7 +600,7 @@ export default function SealedHello({ letterId, standalone = false }: { letterId
                             </Button>
                           </div>
                         ))}
-                      </div>
+                      </PhotoStrip>
                     )}
                     {snap.voices.map((v) => (
                       <VoicePlayer key={v.url} voice={v} onRemove={() => engine.removeVoice()} />
