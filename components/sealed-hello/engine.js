@@ -12,7 +12,7 @@ let R;
 try{R=new THREE.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:new URLSearchParams(location.search).has('at')})}catch(e){$('#load').textContent='This needs WebGL. Open it in a current Chrome, Safari, Edge or Firefox.';throw e}
 R.setPixelRatio(Math.min(devicePixelRatio||1,2));
 R.outputEncoding=THREE.sRGBEncoding;R.toneMapping=THREE.LinearToneMapping;R.toneMappingExposure=.7;
-R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
+R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFShadowMap;
 const scene=new THREE.Scene();scene.background=new THREE.Color('#F4F2EB');
 const cam=new THREE.PerspectiveCamera(30,1,.4,45);
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -193,13 +193,13 @@ function uvRect(geo,w,h,yMin){/* pocket */const p=geo.attributes.position,uv=new
 function build(){
  sealCol=ptex(512,512,x=>drawSeal(x,'color'));sealOrm=ptex(512,512,x=>drawSeal(x,'orm'),false);sealMask=tex(512,512,x=>drawSeal(x,'mask'),false);
  scene.environment=makeEnv();
- scene.add(new THREE.HemisphereLight('#FFFFFF','#D9D6CC',.62));
- const key=new THREE.DirectionalLight('#FFF6EC',.8);key.position.set(6,14,34);key.castShadow=true;key.shadow.mapSize.set(2048,2048);
- Object.assign(key.shadow.camera,{left:-5,right:5,top:5,bottom:-5,near:20,far:60});key.shadow.radius=4;key.shadow.bias=-.0004;scene.add(key);
+ scene.add(new THREE.HemisphereLight('#FFFFFF','#E4E1D8',.95));
+ const key=new THREE.DirectionalLight('#FFF6EC',.45);key.position.set(6,14,34);key.castShadow=true;key.shadow.mapSize.set(1024,1024);
+ Object.assign(key.shadow.camera,{left:-5,right:5,top:5,bottom:-5,near:20,far:60});key.shadow.radius=14;key.shadow.blurSamples=16;key.shadow.bias=-.0004;scene.add(key);
  glint=new THREE.PointLight('#ffffff',0,8);glint.position.set(0,0,3);scene.add(glint);
  scene.background.set(PAL.desk);const tt=ptex(256,256,(x,w,h)=>{x.fillStyle=PAL.desk;x.fillRect(0,0,w,h);grain(x,w,h,5);x.strokeStyle=PAL.grid;x.lineWidth=3;x.beginPath();x.moveTo(0,1.5);x.lineTo(w,1.5);x.moveTo(1.5,0);x.lineTo(1.5,h);x.stroke()});tt.wrapS=tt.wrapT=THREE.RepeatWrapping;tt.repeat.set(110,110);
  table=new THREE.Mesh(new THREE.PlaneGeometry(40,40),new THREE.MeshBasicMaterial({map:tt,toneMapped:false}));table.position.z=-.031;scene.add(table);
- const shade=new THREE.Mesh(new THREE.PlaneGeometry(40,40),new THREE.ShadowMaterial({color:'#2A2850',opacity:.16}));shade.position.z=-.029;shade.receiveShadow=true;scene.add(shade);
+ const shade=new THREE.Mesh(new THREE.PlaneGeometry(40,40),new THREE.ShadowMaterial({color:'#2A2850',opacity:.11}));shade.position.z=-.029;shade.receiveShadow=true;scene.add(shade);
 
  envGroup=new THREE.Group();scene.add(envGroup);
  const paperM=(map,extra={})=>new THREE.MeshStandardMaterial({map,roughness:.9,metalness:0,envMapIntensity:.35,...extra});
