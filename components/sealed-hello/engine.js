@@ -194,8 +194,8 @@ function build(){
  sealCol=ptex(512,512,x=>drawSeal(x,'color'));sealOrm=ptex(512,512,x=>drawSeal(x,'orm'),false);sealMask=tex(512,512,x=>drawSeal(x,'mask'),false);
  scene.environment=makeEnv();
  scene.add(new THREE.HemisphereLight('#FFFFFF','#D9D6CC',.62));
- const key=new THREE.DirectionalLight('#FFF6EC',.8);key.position.set(.35,-1.4,7.5);key.castShadow=true;key.shadow.mapSize.set(2048,2048);
- Object.assign(key.shadow.camera,{left:-4,right:4,top:4,bottom:-4,near:1,far:20});key.shadow.radius=4;key.shadow.bias=-.0004;scene.add(key);
+ const key=new THREE.DirectionalLight('#FFF6EC',.8);key.position.set(6,14,34);key.castShadow=true;key.shadow.mapSize.set(2048,2048);
+ Object.assign(key.shadow.camera,{left:-5,right:5,top:5,bottom:-5,near:20,far:60});key.shadow.radius=4;key.shadow.bias=-.0004;scene.add(key);
  glint=new THREE.PointLight('#ffffff',0,8);glint.position.set(0,0,3);scene.add(glint);
  scene.background.set(PAL.desk);const tt=ptex(256,256,(x,w,h)=>{x.fillStyle=PAL.desk;x.fillRect(0,0,w,h);grain(x,w,h,5);x.strokeStyle=PAL.grid;x.lineWidth=3;x.beginPath();x.moveTo(0,1.5);x.lineTo(w,1.5);x.moveTo(1.5,0);x.lineTo(1.5,h);x.stroke()});tt.wrapS=tt.wrapT=THREE.RepeatWrapping;tt.repeat.set(110,110);
  table=new THREE.Mesh(new THREE.PlaneGeometry(40,40),new THREE.MeshBasicMaterial({map:tt,toneMapped:false}));table.position.z=-.031;scene.add(table);
@@ -333,7 +333,7 @@ function inspect(obj){if(insp||turning||!obj)return;audio();SFX.flap();killNudge
  I.dist=I.base;scene.attach(obj);I.q0=obj.quaternion.clone();I.p0=obj.position.clone();I.s0=obj.scale.clone();
  // keep how it looks now, then ease it square-on to the viewer
  I.rot=cam.quaternion.clone().invert().multiply(obj.quaternion);I.rotGoal=new THREE.Quaternion();
- insp=I;st='inspect';$('#hint').hidden=true;tween(RM?.05:.85,k=>{I.anim=k},eio);emit()}
+ insp=I;st='inspect';if(obj===sealGroup){const m=sealGroup.userData.hit.material;I.gloss=[m.envMapIntensity,m.clearcoat];m.envMapIntensity=2.4;m.clearcoat=1}$('#hint').hidden=true;tween(RM?.05:.85,k=>{I.anim=k},eio);emit()}
 function inspTarget(){const I=insp,f=new THREE.Vector3(0,0,-1).applyQuaternion(cam.quaternion),maxD=f.z<-.05?(cam.position.z-.35)/-f.z*.8:I.dist,d=Math.min(I.dist,Math.max(.5,maxD)),k=d/I.dist,rt=new THREE.Vector3(1,0,0).applyQuaternion(cam.quaternion),up=new THREE.Vector3(0,1,0).applyQuaternion(cam.quaternion);
  return {p:cam.position.clone().addScaledVector(f,d).addScaledVector(rt,I.pan.x*k).addScaledVector(up,I.pan.y*k),q:cam.quaternion.clone().multiply(I.rot),s:I.scale.clone().multiplyScalar(k)}}
 function stepInspect(){const I=insp;if(!I||I.leaving)return;I.rot.slerp(I.rotGoal,I.anim<1?.06:0);
@@ -341,7 +341,7 @@ function stepInspect(){const I=insp;if(!I||I.leaving)return;I.rot.slerp(I.rotGoa
 function resetInspect(){if(!insp)return;insp.rotGoal=new THREE.Quaternion();const r0=insp.rot.clone(),d0=insp.dist,p0=insp.pan.clone();tween(.5,k=>{insp&&(insp.rot.copy(r0).slerp(insp.rotGoal,k),insp.dist=d0+(insp.base-d0)*k,insp.pan.set(p0.x*(1-k),p0.y*(1-k)))},eio)}
 function putBack(){const I=insp;if(!I||I.leaving)return;I.leaving=true;ptrs.clear();drag=null;SFX.land();
  I.parent.updateMatrixWorld(true);const wp=I.parent.localToWorld(I.pos.clone()),wq=I.parent.getWorldQuaternion(new THREE.Quaternion()).multiply(I.quat),p0=I.obj.position.clone(),q0=I.obj.quaternion.clone(),s0=I.obj.scale.clone();
- tween(RM?.05:.7,k=>{I.obj.position.lerpVectors(p0,wp,k);I.obj.quaternion.copy(q0).slerp(wq,k);I.obj.scale.lerpVectors(s0,I.scale,k)},eio,()=>{I.parent.attach(I.obj);I.obj.position.copy(I.pos);I.obj.quaternion.copy(I.quat);I.obj.scale.copy(I.scale);insp=null;st=I.prevSt;camFrame=I.prevFrame;if(st!=='dress')$('#hint').hidden=false;lastAct=performance.now();emit()})}
+ tween(RM?.05:.7,k=>{I.obj.position.lerpVectors(p0,wp,k);I.obj.quaternion.copy(q0).slerp(wq,k);I.obj.scale.lerpVectors(s0,I.scale,k)},eio,()=>{I.parent.attach(I.obj);I.obj.position.copy(I.pos);I.obj.quaternion.copy(I.quat);I.obj.scale.copy(I.scale);if(I.gloss){const m=sealGroup.userData.hit.material;m.envMapIntensity=I.gloss[0];m.clearcoat=I.gloss[1]}insp=null;st=I.prevSt;camFrame=I.prevFrame;if(st!=='dress')$('#hint').hidden=false;lastAct=performance.now();emit()})}
 function killNudge(){nudging=false}
 function inspPointer(e,down){const p={x:e.clientX,y:e.clientY};
  if(down){ptrs.set(e.pointerId,p);canvas.setPointerCapture(e.pointerId);canvas.style.cursor='grabbing';
