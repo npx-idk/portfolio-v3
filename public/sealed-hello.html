@@ -113,7 +113,7 @@ body{background:var(--desk);color:#0A0A0A;font:15px/1.4 "Geist",system-ui,sans-s
 
 <canvas id="c" tabindex="0" aria-label="A sealed envelope. Peel the seal, lift the flap and pull out the card. Press Enter to do the next step."></canvas>
 <div class="brand">Sealed Hello</div>
-<div class="ctrl"><button id="snd" aria-pressed="true">Sound on</button><button id="again">Open again</button><button id="writeBtn" class="pri">Write</button><button id="ownBtn" class="pri" hidden>Write your own</button></div>
+<div class="ctrl"><button id="snd" aria-pressed="true">Sound on</button><button id="turnBtn" hidden>Turn over</button><button id="again">Open again</button><button id="writeBtn" class="pri">Write</button><button id="ownBtn" class="pri" hidden>Write your own</button></div>
 <section class="ov" id="write" aria-label="Write a letter"><div class="sheet">
  <div class="row"><div><h2>Write a letter</h2><p class="sub">Seal it to get a link. Whoever opens it gets the envelope, the seal and your letter inside.</p></div>
  <div class="seg" id="fontSeg" role="group" aria-label="Letter style"><button data-f="hand" aria-pressed="true">Handwritten</button><button data-f="book" aria-pressed="false">Book</button><button data-f="type" aria-pressed="false">Typewriter</button></div></div>
@@ -260,10 +260,10 @@ function drawFront(x,w,h){const FW=1024,FH=683;x.save();x.setTransform(w/FW,0,0,
  const on=PAL.onEnv;x.strokeStyle=on;x.globalAlpha=.22;x.lineWidth=2;x.strokeRect(26,26,FW-52,FH-52);x.globalAlpha=1;
  x.textBaseline='alphabetic';x.textAlign='left';x.fillStyle=on;
  x.globalAlpha=.7;x.font='500 20px "JetBrains Mono"';spaced(x,'FROM',70,96,3,'left');x.globalAlpha=1;
- const fromT=fitName(x,(L.from||'').trim()||'someone',560,58,30,'"Caveat"');x.fillText(fromT,68,158);
+ const fromT=fitName(x,(L.from||'').trim()||'someone',430,58,28,'"Caveat"');x.fillText(fromT,68,158);
  stampAt(x,'color',818,56,140,172,PAL.env);
  // postmark over the stamp's corner
- const [dm,yr]=sealDate(),pc=[790,214];x.save();x.globalAlpha=.72;x.strokeStyle=on;x.fillStyle=on;x.lineWidth=3;x.beginPath();x.arc(pc[0],pc[1],74,0,7);x.stroke();x.lineWidth=2;x.beginPath();x.arc(pc[0],pc[1],52,0,7);x.stroke();
+ const [dm,yr]=sealDate(),pc=[744,214];x.save();x.globalAlpha=.72;x.strokeStyle=on;x.fillStyle=on;x.lineWidth=3;x.beginPath();x.arc(pc[0],pc[1],74,0,7);x.stroke();x.lineWidth=2;x.beginPath();x.arc(pc[0],pc[1],52,0,7);x.stroke();
  x.textAlign='center';x.font='700 19px "JetBrains Mono"';x.fillText(dm,pc[0],pc[1]+2);x.font='700 15px "JetBrains Mono"';x.fillText(yr,pc[0],pc[1]+24);
  x.font='700 13px "JetBrains Mono"';const ring='SEALED HELLO · BY HAND · ';[...ring].forEach((ch,i)=>{x.save();x.translate(pc[0],pc[1]);x.rotate(-Math.PI*.95+i*(Math.PI*1.9/ring.length));x.translate(0,-60);x.fillText(ch,0,5);x.restore()});
  x.lineWidth=3;for(let k=0;k<4;k++){const y=pc[1]-34+k*23;x.beginPath();x.moveTo(pc[0]-250,y);for(let t=0;t<=160;t+=4)x.lineTo(pc[0]-250+t,y+Math.sin(t/13)*6);x.stroke()}x.restore();
@@ -316,6 +316,8 @@ function build(){
  const base=new THREE.Mesh(new THREE.PlaneGeometry(EW,EH),paperM(ptex(512,342,ditherTex())));base.receiveShadow=true;envGroup.add(base);
  // back panel edge so the envelope has thickness
  const slab=new THREE.Mesh(new THREE.BoxGeometry(EW,EH,.02),(slabMat=paperM(null,{color:PAL.envDeep})));slab.position.z=-.012;slab.castShadow=true;envGroup.add(slab);
+ // front (address side) faces down until the envelope is turned over
+ frontT=ptex(1024,683,drawFront);const front=new THREE.Mesh(new THREE.PlaneGeometry(EW,EH),paperM(frontT));front.rotation.x=Math.PI;front.position.z=-.0225;front.receiveShadow=true;envGroup.add(front);
  // folded letter inside
  card=makeLetter();
  cardPivot=new THREE.Group();cardPivot.add(card);envGroup.add(cardPivot);
@@ -395,11 +397,21 @@ function setFlap(a,wob=0){
  flapGeo.attributes.position.needsUpdate=true;flapGeo.computeVertexNormals();flapGeo.computeBoundingSphere();
  const k=Math.max(0,Math.min(1,(a-.45)/.4));flapPivot.position.z=.032-.04*k*k*(3-2*k)}
 function placeCard(){cardPivot.position.set(0,CARD0.y+pull*1.78,CARD0.z);const k=Math.max(0,Math.min(1,(pull-.68)/.32));cardPivot.rotation.x=k*k*.55}
+let faceUp='back',turning=false;
+function syncTurnBtn(){const b=$('#turnBtn');if(!b)return;b.hidden=!(st==='sealed'||st==='desk');b.textContent=faceUp==='front'?'Back to the seal':'Turn over';b.disabled=turning}
+function turnOver(){if(turning||drag||!(st==='sealed'||st==='desk'))return Promise.resolve(false);turning=true;audio();SFX.flap();syncTurnBtn();
+ const r0=envGroup.rotation.x,r1=faceUp==='back'?Math.PI:0,z0=envGroup.position.z,sealed=st==='sealed';
+ return new Promise(res=>tween(RM?.05:.9,k=>{envGroup.rotation.x=r0+(r1-r0)*k;envGroup.position.z=z0+Math.sin(k*Math.PI)*.6},eio,()=>{
+  envGroup.rotation.x=r1;envGroup.position.z=z0;faceUp=r1?'front':'back';turning=false;SFX.land();lastAct=performance.now();
+  if(sealed){camFrame=faceUp==='front'?'open':'sealed';hint(faceUp==='front'?'Turn it back over to peel the seal':'Peel the seal: grab its edge and pull')}
+  syncTurnBtn();res(true)}))}
+setInterval(syncTurnBtn,250);
+window.turnOver=turnOver;Object.defineProperty(window,'faceUp',{get:()=>faceUp});
 function hint(t){const h=$('#hint');h.classList.add('fade');setTimeout(()=>{h.textContent=t;h.classList.remove('fade')},250)}
 function reset(){
  killTweens();st='sealed';flapA=0;pull=0;cardFlip=cardFlipT=0;present=null;
  if(card.parent!==cardPivot){cardPivot.add(card)}card.position.set(0,1.39/2,0);card.rotation.set(0,0,0);card.scale.setScalar(1);card.userData.top.rotation.x=Math.PI;card.userData.bot.rotation.x=-Math.PI;closeReader();
- envGroup.position.set(0,0,0);envGroup.rotation.set(0,0,0);envGroup.visible=true;
+ envGroup.position.set(0,0,0);envGroup.rotation.set(0,0,0);envGroup.visible=true;faceUp='back';turning=false;
  sealGroup.visible=true;sealGroup.position.set(0,EH/2-FD,.039);sealGroup.rotation.set(0,0,-.08);sealGroup.scale.setScalar(1);
  if(sealGroup.parent!==envGroup)envGroup.add(sealGroup);items.forEach(it=>{it.root.visible=false;it.inSleeve=false;scene.add(it.root);it.root.scale.setScalar(1);slimItem(it,false)});if(sleeve)sleeve.root.visible=false;if(L.pack==='sleeve')stowSleeve();$('#peekbar').hidden=true;desk=[];hovered=focused=null;revealPending=false;if(letterCv)drawLetter();
  setGrab(.7,-.7);setPeel(0);setFlap(0);placeCard();glint.intensity=0;
@@ -421,6 +433,7 @@ function setRay(e){const r=canvas.getBoundingClientRect();ndc.set((e.clientX-r.l
 function onPlane(z){const p=new THREE.Plane(new THREE.Vector3(0,0,1),-z);return ray.ray.intersectPlane(p,new THREE.Vector3())}
 function hitEnv(){return ray.intersectObject(envGroup,true).length>0}
 canvas.addEventListener('pointerdown',e=>{audio();if(AC&&AC.state==='suspended')AC.resume();setRay(e);lastAct=performance.now();
+ if(st==='sealed'&&faceUp==='front'){if(hitEnv())turnOver();return}
  if(st==='sealed'){const h=ray.intersectObject(sealGroup.userData.hit,false)[0];if(!h)return;const l=sealGroup.worldToLocal(h.point.clone());setGrab(l.x,l.y);drag={kind:'peel',z:sealGroup.position.z};}
  else if(st==='open'&&hitEnv()){drag={kind:'flap',y0:onPlane(.03).y,a0:flapA,moved:0}}
  else if(st==='pull'&&hitEnv()){drag={kind:'pull',y0:onPlane(.03).y,p0:pull,moved:0}}
@@ -430,7 +443,7 @@ canvas.addEventListener('pointerdown',e=>{audio();if(AC&&AC.state==='suspended')
  else if(st==='desk'){const t=pickDesk();if(t){const p=onPlane(.02);drag={kind:'desk',t,ox:t.root.position.x-p.x,oy:t.root.position.y-p.y,x0:e.clientX,y0:e.clientY,moved:0}}}
  if(drag){canvas.setPointerCapture(e.pointerId);canvas.style.cursor='grabbing';lastT=performance.now()}});
 canvas.addEventListener('pointermove',e=>{const r=canvas.getBoundingClientRect();ptr.x=(e.clientX-r.left)/r.width*2-1;ptr.y=-(e.clientY-r.top)/r.height*2+1;ptr.in=true;setRay(e);
- if(!drag){let over=false;if(st==='sealed')over=ray.intersectObject(sealGroup.userData.hit,false).length>0;else if(st==='open'||st==='pull')over=hitEnv();else if(st==='card')over=true;else if(st==='desk'){hovered=pickDesk();over=!!hovered}else if(st==='spull')over=hitEnv();else if(st==='peek'){const kids=items.filter(i=>i.inSleeve).map(i=>i.root);over=ray.intersectObjects(kids,true).length>0}canvas.style.cursor=over?(st==='card'||st==='desk'?'pointer':'grab'):'default';return}
+ if(!drag){let over=false;if(st==='sealed'&&faceUp==='front'){canvas.style.cursor=hitEnv()?'pointer':'default';return}if(st==='sealed')over=ray.intersectObject(sealGroup.userData.hit,false).length>0;else if(st==='open'||st==='pull')over=hitEnv();else if(st==='card')over=true;else if(st==='desk'){hovered=pickDesk();over=!!hovered}else if(st==='spull')over=hitEnv();else if(st==='peek'){const kids=items.filter(i=>i.inSleeve).map(i=>i.root);over=ray.intersectObjects(kids,true).length>0}canvas.style.cursor=over?(st==='card'||st==='desk'?'pointer':'grab'):'default';return}
  lastAct=performance.now();const now=performance.now(),dt=Math.max(1,now-lastT)/1000;lastT=now;
  if(drag.kind==='spull'){const y=onPlane(.03).y;drag.moved=Math.max(drag.moved,Math.abs(y-drag.y0));const p=Math.max(0,Math.min(1,drag.p0+(y-drag.y0)/1.7)),sp=Math.abs(p-spull)/dt;spull=p;placeSleeve();setLoop(slideG,Math.min(.45,sp*.5));return}
  if(drag.kind==='desk'){drag.moved=Math.max(drag.moved,Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0));if(drag.moved>6){const p=onPlane(.02);if(p){drag.t.drag=true;drag.t.root.position.x=p.x+drag.ox;drag.t.root.position.y=p.y+drag.oy}}return}
@@ -465,14 +478,15 @@ function presentCard(){
  tween(1.4,k=>glint.intensity=k*.25,eio);
 }
 function flipCard(){if(st==='desk')openReader()}
-function nextStep(){audio();if(st==='spull'){sleeveOut();return}if(st==='peek'){takeAll();return}if(st==='sealed'){setGrab(.7,-.7);finishPeel()}else if(st==='open')openFlap();else if(st==='pull')pullOut();else if(st==='card'||st==='desk')flipCard()}
+function nextStep(){audio();if(turning)return;if(st==='sealed'&&faceUp==='front'){turnOver();return}if(st==='spull'){sleeveOut();return}if(st==='peek'){takeAll();return}if(st==='sealed'){setGrab(.7,-.7);finishPeel()}else if(st==='open')openFlap();else if(st==='pull')pullOut();else if(st==='card'||st==='desk')flipCard()}
 canvas.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();nextStep()}});
+$('#turnBtn').onclick=()=>turnOver();
 $('#again').onclick=()=>{closeWriter();reset();canvas.focus()};
 $('#snd').onclick=e=>{muted=!muted;e.currentTarget.textContent=muted?'Sound off':'Sound on';e.currentTarget.setAttribute('aria-pressed',String(!muted));if(master)master.gain.value=muted?0:.9};
 
 /* ---------- idle nudges: show what can be touched ---------- */
 let nudging=false;
-function nudge(){if(RM||nudging||drag)return;nudging=true;SFX.nudge();
+function nudge(){if(RM||nudging||drag||turning||faceUp==='front')return;nudging=true;SFX.nudge();
  if(st==='sealed'){setGrab(.7,-.7);tween(.9,k=>setPeel(Math.sin(k*Math.PI)*.07),k=>k,()=>nudging=false)}
  else if(st==='open'){tween(.9,k=>setFlap(Math.sin(k*Math.PI)*.07),k=>k,()=>{setFlap(0);nudging=false})}
  else if(st==='pull'){tween(.9,k=>{pull=Math.sin(k*Math.PI)*.06;placeCard()},k=>k,()=>{pull=0;placeCard();nudging=false})}
@@ -763,7 +777,7 @@ function takeAll(){const kids=items.filter(i=>i.inSleeve);kids.forEach((it,j)=>w
 /* sealing: the letter rises, folds and slides in; the flap closes; the seal presses down */
 async function packUp(){closeWriter();closeReader();await buildItems();await drawLetter();audio();
  killTweens();st='busy';desk=[];hovered=focused=null;revealPending=false;glint.intensity=0;
- envGroup.position.set(0,0,0);envGroup.rotation.set(0,0,0);envGroup.visible=true;flapA=1;setFlap(1);
+ envGroup.position.set(0,0,0);envGroup.rotation.set(0,0,0);faceUp='back';turning=false;envGroup.visible=true;flapA=1;setFlap(1);
  if(sealGroup.parent!==envGroup)envGroup.add(sealGroup);sealGroup.visible=false;setGrab(.7,-.7);setPeel(0);sealGroup.position.set(0,EH/2-FD,.039);sealGroup.rotation.set(0,0,-.08);sealGroup.scale.setScalar(1);
  const [cw,ch]=card.userData.size;scene.attach(card);card.userData.top.rotation.x=0;card.userData.bot.rotation.x=0;card.scale.setScalar(1);
  camFrame='pack';const ct=camTarget(),t=Math.tan(THREE.MathUtils.degToRad(cam.fov/2));
@@ -785,7 +799,7 @@ async function packUp(){closeWriter();closeReader();await buildItems();await dra
     wait(.3,()=>{SFX.flap();tween(1.1,k=>{flapA=1-k;setFlap(flapA)},eio,()=>{camFrame='sealed';
      const z0=sealGroup.position.z;sealGroup.position.z=z0+1.1;sealGroup.scale.setScalar(1.45);sealGroup.rotation.z=-.98;
      wait(.45,()=>{sealGroup.visible=true;tween(.5,k=>{sealGroup.position.z=z0+(1-k)*1.1;sealGroup.scale.setScalar(1.45-.45*k);sealGroup.rotation.z=-.08-(1-k)*.9},k=>k*k,()=>{SFX.press();
-      tween(.25,k=>{const q=Math.sin(k*Math.PI)*.07;sealGroup.scale.set(1+q,1+q,1)},k=>k,()=>{sealGroup.scale.setScalar(1);st='sealed';hint('Sealed');if(afterSeal){const f=afterSeal;afterSeal=null;f()}lastAct=performance.now()})})})})})})}))}
+      tween(.25,k=>{const q=Math.sin(k*Math.PI)*.07;sealGroup.scale.set(1+q,1+q,1)},k=>k,()=>{sealGroup.scale.setScalar(1);st='sealed';hint('Sealed');lastAct=performance.now();wait(.5,()=>turnOver().then(()=>{if(afterSeal){const f=afterSeal;afterSeal=null;f()}}))})})})})})})}))}
 }
 /* ---------- loop ---------- */
 let prev=performance.now(),tilt={x:0,y:0};
