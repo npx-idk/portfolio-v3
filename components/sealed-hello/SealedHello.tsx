@@ -594,6 +594,7 @@ export default function SealedHello({ letterId, standalone = false }: { letterId
             </div>
             <CollapsibleContent className="sh-controls">
               <p className="sub">Your letter is inside. Tap the flap to open or close it, tap the envelope to turn it over.</p>
+              <div className="grid gap-4">
               <ColourPicker id="swatches" label="Envelope colour" value={snap.accent} onChange={(c) => engine.setAccent(c)} />
               <div>
                 <Label id="lining-label" className="sh-label">Lining</Label>
@@ -613,6 +614,8 @@ export default function SealedHello({ letterId, standalone = false }: { letterId
                   ))}
                 </ToggleGroup>
               </div>
+              </div>
+              <div className="grid gap-4">
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="grid gap-1.5">
                   <Label htmlFor="fromIn" className="sh-label">From</Label>
@@ -630,6 +633,7 @@ export default function SealedHello({ letterId, standalone = false }: { letterId
                 <Button variant="outline" size="lg" id="envFlap" disabled={snap.turning || !dressing} onClick={() => engine.toggleFlap()}>
                   {snap.flapOpen ? "Close flap" : "Open flap"}
                 </Button>
+              </div>
               </div>
             </CollapsibleContent>
             {envErr && <p className="note sh-err" id="envErr" role="alert">{envErr}</p>}

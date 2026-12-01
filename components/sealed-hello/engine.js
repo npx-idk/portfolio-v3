@@ -326,8 +326,8 @@ function reset(){
 }
 
 /* ---------- camera fit ---------- */
-const FR={dress:[3.7,.25,.26,2.6,.95],sealed:[2.55,.05,.26],open:[3.5,.4,.32],pull:[4.4,.55,.24],card:[6.4,.4,0],pack:[5.2,.35,.16,6.6],desk:[6.6,-.15,.2,10.4],focus:[6.6,-.15,.2,10.4],spull:[3.9,-.85,.26,3.3,-2.85],peek:[6.6,-.15,.2,10.4]};let camK={d:0,y:0,t:0,x:0},camFrame='sealed';
-const FRP={dress:[2.75,-1.05,.2,2.75],sealed:[1.55,-.17,.22,1.15],desk:[8.3,-.45,.2,3.9],focus:[8.3,-.45,.2,3.9],peek:[8.3,-.45,.2,3.9],pack:[5.6,.35,.16,3.1]};
+const FR={dress:[5.4,-.75,.2,3.3],sealed:[2.55,.05,.26],open:[3.5,.4,.32],pull:[4.4,.55,.24],card:[6.4,.4,0],pack:[5.2,.35,.16,6.6],desk:[6.6,-.15,.2,10.4],focus:[6.6,-.15,.2,10.4],spull:[3.9,-.85,.26,3.3,-2.85],peek:[6.6,-.15,.2,10.4]};let camK={d:0,y:0,t:0,x:0},camFrame='sealed';
+const FRP={dress:[6.6,-1.35,.2,2.7],sealed:[1.55,-.17,.22,1.15],desk:[8.3,-.45,.2,3.9],focus:[8.3,-.45,.2,3.9],peek:[8.3,-.45,.2,3.9],pack:[5.6,.35,.16,3.1]};
 function camTarget(){const f=(cam.aspect<.85&&FRP[camFrame])||FR[camFrame]||FR.pull,t=Math.tan(THREE.MathUtils.degToRad(cam.fov/2)),need=Math.max(f[0],(f[3]||(f[0]===FR.sealed[0]?2.9:3.1))/cam.aspect);return{d:need/(2*t),y:f[1],t:f[2],x:f[4]||0}}
 function fit(){const w=canvas.clientWidth||innerWidth,h=canvas.clientHeight||innerHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();const pt=cam.aspect<.85;if(lastPortrait!==null&&pt!==lastPortrait&&typeof relayoutDesk==='function')relayoutDesk();lastPortrait=pt;const c=camTarget();if(!camK.d){camK.d=c.d;camK.y=c.y;camK.t=c.t;camK.x=c.x}placeCam()}
 function placeCam(){cam.position.set(camK.x,camK.y-Math.sin(camK.t)*camK.d,Math.cos(camK.t)*camK.d);cam.lookAt(camK.x,camK.y,0)}
