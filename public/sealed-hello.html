@@ -259,23 +259,27 @@ function cardBack(x,mode){
 function fitName(x,t,maxW,size,min,face){let px=size;x.font=`${px}px ${face}`;while(x.measureText(t).width>maxW&&px>min){px-=2;x.font=`${px}px ${face}`}
  if(x.measureText(t).width>maxW){let a=[...t];while(a.length>1&&x.measureText(a.join('')+'…').width>maxW)a.pop();t=a.join('')+'…'}return t}
 function sealDate(){const d=SHARED&&SHARED.createdAt?new Date(SHARED.createdAt):new Date();return [d.getDate()+' '+d.toLocaleString('en',{month:'short'}).toUpperCase(),String(d.getFullYear())]}
-function drawFront(x,w,h){const FW=1024,FH=683;x.save();x.setTransform(w/FW,0,0,h/FH,0,0);
+function drawPostmark(x){const on=PAL.onEnv;
+ const [dm,yr]=sealDate(),pc=[744,214];x.save();x.globalAlpha=.72;x.strokeStyle=on;x.fillStyle=on;x.lineWidth=3;x.beginPath();x.arc(pc[0],pc[1],74,0,7);x.stroke();x.lineWidth=2;x.beginPath();x.arc(pc[0],pc[1],52,0,7);x.stroke();
+ x.textAlign='center';x.font='700 19px "JetBrains Mono"';x.fillText(dm,pc[0],pc[1]+2);x.font='700 15px "JetBrains Mono"';x.fillText(yr,pc[0],pc[1]+24);
+ x.font='700 13px "JetBrains Mono"';const ring='SEALED HELLO · BY HAND · ';[...ring].forEach((ch,i)=>{x.save();x.translate(pc[0],pc[1]);x.rotate(-Math.PI*.95+i*(Math.PI*1.9/ring.length));x.translate(0,-60);x.fillText(ch,0,5);x.restore()});
+ x.lineWidth=3;for(let k=0;k<4;k++){const y=pc[1]-34+k*23;x.beginPath();x.moveTo(pc[0]-250,y);for(let t=0;t<=160;t+=4)x.lineTo(pc[0]-250+t,y+Math.sin(t/13)*6);x.stroke()}x.restore();}
+const STAMP=[818,56,140,172];
+function drawFront(x,w,h,o={}){const FW=1024,FH=683;x.save();x.setTransform(w/FW,0,0,h/FH,0,0);
  x.fillStyle=PAL.env;x.fillRect(0,0,FW,FH);x.restore();if(w>300){grain(x,w,h,18);paperNoise(x,w,h)}x.save();x.setTransform(w/FW,0,0,h/FH,0,0);
  const on=PAL.onEnv;x.strokeStyle=on;x.globalAlpha=.22;x.lineWidth=2;x.strokeRect(26,26,FW-52,FH-52);x.globalAlpha=1;
  x.textBaseline='alphabetic';x.textAlign='left';x.fillStyle=on;
  x.globalAlpha=.7;x.font='500 20px "JetBrains Mono"';spaced(x,'FROM',70,96,3,'left');x.globalAlpha=1;
  const fromT=fitName(x,(L.from||'').trim()||'someone',430,58,28,'"Caveat"');x.fillText(fromT,68,158);
- stampAt(x,'color',818,56,140,172,PAL.env);
- // postmark over the stamp's corner
- const [dm,yr]=sealDate(),pc=[744,214];x.save();x.globalAlpha=.72;x.strokeStyle=on;x.fillStyle=on;x.lineWidth=3;x.beginPath();x.arc(pc[0],pc[1],74,0,7);x.stroke();x.lineWidth=2;x.beginPath();x.arc(pc[0],pc[1],52,0,7);x.stroke();
- x.textAlign='center';x.font='700 19px "JetBrains Mono"';x.fillText(dm,pc[0],pc[1]+2);x.font='700 15px "JetBrains Mono"';x.fillText(yr,pc[0],pc[1]+24);
- x.font='700 13px "JetBrains Mono"';const ring='SEALED HELLO · BY HAND · ';[...ring].forEach((ch,i)=>{x.save();x.translate(pc[0],pc[1]);x.rotate(-Math.PI*.95+i*(Math.PI*1.9/ring.length));x.translate(0,-60);x.fillText(ch,0,5);x.restore()});
- x.lineWidth=3;for(let k=0;k<4;k++){const y=pc[1]-34+k*23;x.beginPath();x.moveTo(pc[0]-250,y);for(let t=0;t<=160;t+=4)x.lineTo(pc[0]-250+t,y+Math.sin(t/13)*6);x.stroke()}x.restore();
+ if(o.stamp===false){x.save();x.globalAlpha=.1;x.fillStyle=on;x.fillRect(...STAMP);x.restore()}else stampAt(x,'color',...STAMP,PAL.env);
+ drawPostmark(x);
  x.textAlign='left';x.globalAlpha=.7;x.font='500 20px "JetBrains Mono"';spaced(x,'FOR',300,392,3,'left');x.globalAlpha=1;
  const toT=fitName(x,(L.to||'').trim()||'you',600,92,40,'"Caveat"');x.fillText(toT,296,474);
  x.globalAlpha=.45;x.lineWidth=2;x.strokeStyle=on;x.beginPath();x.moveTo(300,500);x.lineTo(920,500);x.stroke();x.globalAlpha=.6;
  x.font='500 18px "JetBrains Mono"';x.textAlign='right';spaced(x,'sealed-hello.post',FW-210,FH-58,1,'left');x.restore()}
-let frontT=null;function refreshFront(){if(!frontT)return;const c=frontT.image;drawFront(c.getContext('2d'),c.width,c.height);frontT.needsUpdate=true}
+let frontT=null,stampT=null;function refreshFront(){[[frontT,(x,w,h)=>drawFront(x,w,h,{stamp:false})],[stampT,drawStampTex]].forEach(([t,d])=>{if(!t)return;const c=t.image,x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);d(x,c.width,c.height);t.needsUpdate=true})}
+function drawStampTex(x,w,h){x.save();x.scale(w/STAMP[2],h/STAMP[3]);stampAt(x,'color',0,0,STAMP[2],STAMP[3],PAL.env);x.beginPath();x.rect(0,0,STAMP[2],STAMP[3]);x.clip();x.translate(-STAMP[0],-STAMP[1]);drawPostmark(x);x.restore()}
+function stampMaskTex(x,w,h){x.fillStyle='#000';x.fillRect(0,0,w,h);x.save();x.scale(w/120,h/148);x.fillStyle='#fff';x.fillRect(0,0,120,148);x.fillStyle='#000';for(let px=5;px<120;px+=10){x.beginPath();x.arc(px,0,3.6,0,7);x.fill();x.beginPath();x.arc(px,148,3.6,0,7);x.fill()}for(let py=4;py<148;py+=10){x.beginPath();x.arc(0,py,3.6,0,7);x.fill();x.beginPath();x.arc(120,py,3.6,0,7);x.fill()}x.restore()}
 
 /* ---------- envelope paper ---------- */
 const EW=2.4,EH=1.6,VD=.92,FD=.98;
@@ -315,6 +319,7 @@ function makeEnv(){
 }
 
 /* ---------- build ---------- */
+let stampGroup,stampMesh,stampGeo,stampBase,STW=0,STH=0,stE=0,sF=0,stampOn=true,stampBusy=false;const sS=new THREE.Vector2(),sD=new THREE.Vector2();
 let flapGeo,flapBase,sealGeo,sealBase,sealGroup,flapPivot,cardPivot,card,envGroup,glint,table;
 const SR=.3,SEG=72,RC=.045;
 function uvRect(geo,w,h,yMin){/* pocket */const p=geo.attributes.position,uv=new Float32Array(p.count*2);for(let i=0;i<p.count;i++){uv[i*2]=p.getX(i)/w+.5;uv[i*2+1]=(p.getY(i)-yMin)/h}geo.setAttribute('uv',new THREE.BufferAttribute(uv,2))}
@@ -335,7 +340,13 @@ function build(){
  // back panel edge so the envelope has thickness
  const slab=new THREE.Mesh(new THREE.BoxGeometry(EW,EH,.02),(slabMat=paperM(null,{color:PAL.envDeep})));slab.position.z=-.012;slab.castShadow=true;envGroup.add(slab);
  // front (address side) faces down until the envelope is turned over
- frontT=ptex(1024,683,drawFront);const front=new THREE.Mesh(new THREE.PlaneGeometry(EW,EH),paperM(frontT));front.rotation.x=Math.PI;front.position.z=-.0225;front.receiveShadow=true;envGroup.add(front);
+ frontT=ptex(1024,683,(x,w,h)=>drawFront(x,w,h,{stamp:false}));const front=new THREE.Mesh(new THREE.PlaneGeometry(EW,EH),paperM(frontT));front.rotation.x=Math.PI;front.position.z=-.0225;front.receiveShadow=true;envGroup.add(front);
+ // the stamp is its own sticker, so it can be peeled like the seal
+ STW=EW*STAMP[2]/1024;STH=EH*STAMP[3]/683;stampGeo=new THREE.PlaneGeometry(STW,STH,30,36);stampBase=stampGeo.attributes.position.array.slice();
+ stampT=ptex(280,344,drawStampTex);const smask=tex(280,344,stampMaskTex,false);
+ const stf=new THREE.MeshStandardMaterial({map:stampT,alphaMap:smask,alphaTest:.5,roughness:.75,envMapIntensity:.4,side:THREE.FrontSide}),stb=new THREE.MeshStandardMaterial({color:'#F4F1E8',roughness:.9,alphaMap:smask,alphaTest:.5,side:THREE.BackSide});
+ stampMesh=new THREE.Mesh(stampGeo,stf);const stBack=new THREE.Mesh(stampGeo,stb);stampMesh.castShadow=stBack.castShadow=true;stampMesh.customDepthMaterial=stBack.customDepthMaterial=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,alphaMap:smask,alphaTest:.5});
+ stampGroup=new THREE.Group();stampGroup.add(stampMesh,stBack);envGroup.add(stampGroup);resetStamp();
  // folded letter inside
  card=makeLetter();
  cardPivot=new THREE.Group();cardPivot.add(card);envGroup.add(cardPivot);
@@ -364,11 +375,20 @@ function build(){
 /* ---------- peel deformation ---------- */
 const pS=new THREE.Vector2(),pDir=new THREE.Vector2();let pF=0;
 function setGrab(lx,ly){let v=new THREE.Vector2(lx,ly);if(v.length()<.06)v.set(.7,-.7);v.normalize();pS.copy(v).multiplyScalar(SR);pDir.copy(v).negate()}
-function setPeel(f){pF=f;const a=sealGeo.attributes.position.array;
- for(let i=0;i<a.length;i+=3){const x=sealBase[i],y=sealBase[i+1],s=(x-pS.x)*pDir.x+(y-pS.y)*pDir.y;let nx=x,ny=y,nz=0;
-  if(s<f){const t=f-s,th=t/RC;let al,z;if(th<=Math.PI){al=f-RC*Math.sin(th);z=RC*(1-Math.cos(th))}else{al=f+(t-Math.PI*RC);z=2*RC+(t-Math.PI*RC)*.32}const dd=al-s;nx=x+pDir.x*dd;ny=y+pDir.y*dd;nz=z}
+function peelDeform(geo,base,S,D,f){const a=geo.attributes.position.array;
+ for(let i=0;i<a.length;i+=3){const x=base[i],y=base[i+1],s=(x-S.x)*D.x+(y-S.y)*D.y;let nx=x,ny=y,nz=0;
+  if(s<f){const t=f-s,th=t/RC;let al,z;if(th<=Math.PI){al=f-RC*Math.sin(th);z=RC*(1-Math.cos(th))}else{al=f+(t-Math.PI*RC);z=2*RC+(t-Math.PI*RC)*.32}const dd=al-s;nx=x+D.x*dd;ny=y+D.y*dd;nz=z}
   a[i]=nx;a[i+1]=ny;a[i+2]=nz}
- sealGeo.attributes.position.needsUpdate=true;sealGeo.computeVertexNormals();}
+ geo.attributes.position.needsUpdate=true;geo.computeVertexNormals();}
+function setPeel(f){pF=f;peelDeform(sealGeo,sealBase,pS,pDir,f)}
+function setStampPeel(f){sF=f;peelDeform(stampGeo,stampBase,sS,sD,f)}
+function stampGrab(lx,ly){const v=new THREE.Vector2(lx,ly);if(v.length()<.03)v.set(.6,.8);v.normalize();stE=Math.abs(v.x)*STW/2+Math.abs(v.y)*STH/2;sS.copy(v).multiplyScalar(stE);sD.copy(v).negate()}
+function resetStamp(){if(!stampGroup)return;if(stampGroup.parent!==envGroup)envGroup.add(stampGroup);const cx=(STAMP[0]+STAMP[2]/2)/1024*EW-EW/2,cy=EH/2-(STAMP[1]+STAMP[3]/2)/683*EH;
+ stampGroup.position.set(cx,-cy,-.024);stampGroup.rotation.set(Math.PI,0,0);stampGroup.scale.setScalar(1);stampGrab(.6,.8);setStampPeel(0);stampOn=true;stampBusy=false}
+function stampSpot(){const [sx,sy]=spots().seal;return [sx+.72,sy-.42,.18]}
+function finishStamp(){stampBusy=true;const f0=sF,f1=stE*2+Math.PI*RC+.15;
+ tween(.3,k=>setStampPeel(f0+(f1-f0)*k),eo,()=>{SFX.sealOff();stampOn=false;scene.attach(stampGroup);const p0=stampGroup.position.clone(),q0=stampGroup.quaternion.clone(),[tx,ty,tr]=stampSpot(),q1=new THREE.Quaternion().setFromEuler(new THREE.Euler(0,0,tr));
+  tween(1.1,k=>{stampGroup.position.set(p0.x+(tx-p0.x)*k,p0.y+(ty-p0.y)*k,p0.z+(.014-p0.z)*k+Math.sin(k*Math.PI)*.9);stampGroup.quaternion.copy(q0).slerp(q1,k);setStampPeel(f1*(1-k))},eio,()=>{setStampPeel(0);SFX.land();stampBusy=false;lastAct=performance.now();if(st==='sealed'&&faceUp==='front')hint('Turn it back over to peel the seal')})})}
 
 /* ---------- sound (generated, no files) ---------- */
 let AC=null,master,wet,nb,peelG,slideG,muted=false;
@@ -417,19 +437,19 @@ function setFlap(a,wob=0){
 function placeCard(){cardPivot.position.set(0,CARD0.y+pull*1.78,CARD0.z);const k=Math.max(0,Math.min(1,(pull-.68)/.32));cardPivot.rotation.x=k*k*.55}
 let faceUp='back',turning=false;
 function syncTurnBtn(){const b=$('#turnBtn');if(!b)return;b.hidden=!(st==='sealed'||st==='desk');const t=faceUp==='front'?(st==='sealed'?'Back to the seal':'Turn back'):'Turn over';if(b.textContent!==t)b.textContent=t;b.disabled=turning}
-function turnOver(o={}){if(turning||drag||!(st==='sealed'||st==='desk'))return Promise.resolve(false);turning=true;audio();SFX.flap();syncTurnBtn();
+function turnOver(o={}){if(turning||drag||stampBusy||!(st==='sealed'||st==='desk'))return Promise.resolve(false);turning=true;audio();SFX.flap();syncTurnBtn();
  const r0=envGroup.rotation.x,r1=faceUp==='back'?Math.PI:0,z0=envGroup.position.z,sealed=st==='sealed';
  return new Promise(res=>tween(RM?.05:.9,k=>{envGroup.rotation.x=r0+(r1-r0)*k;envGroup.position.z=z0+Math.sin(k*Math.PI)*(EH/2+.25)},eio,()=>{
   envGroup.rotation.x=r1;envGroup.position.z=z0;faceUp=r1?'front':'back';turning=false;SFX.land();lastAct=performance.now();
-  if(sealed&&!o.quiet){hint(faceUp==='front'?'Turn it back over to peel the seal':'Peel the seal: grab its edge and pull')}
+  if(sealed&&!o.quiet){hint(faceUp==='front'?(stampOn?'Peel the stamp, or turn it back over for the seal':'Turn it back over to peel the seal'):'Peel the seal: grab its edge and pull')}
   syncTurnBtn();res(true)}))}
 setInterval(syncTurnBtn,250);
-window.turnOver=turnOver;Object.defineProperty(window,'faceUp',{get:()=>faceUp});
+window.turnOver=turnOver;window.__stamp=()=>({on:stampOn,busy:stampBusy,parentIsEnv:stampGroup&&stampGroup.parent===envGroup});window.__peelStamp=()=>{stampGrab(.6,.8);finishStamp()};window.__stampCorner=()=>{const v=stampGroup.localToWorld(new THREE.Vector3(STW*.42,STH*.42,0)).project(cam),r=canvas.getBoundingClientRect();return {x:r.left+(v.x+1)/2*r.width,y:r.top+(1-v.y)/2*r.height}};Object.defineProperty(window,'faceUp',{get:()=>faceUp});
 function hint(t){const h=$('#hint');h.classList.add('fade');setTimeout(()=>{h.textContent=t;h.classList.remove('fade')},250)}
 function reset(){
  killTweens();st='sealed';flapA=0;pull=0;cardFlip=cardFlipT=0;present=null;
  if(card.parent!==cardPivot){cardPivot.add(card)}card.position.set(0,1.39/2,0);card.rotation.set(0,0,0);card.scale.setScalar(1);card.userData.top.rotation.x=Math.PI;card.userData.bot.rotation.x=-Math.PI;closeReader();
- envGroup.position.set(0,0,0);envGroup.rotation.set(0,0,0);envGroup.visible=true;faceUp='back';turning=false;
+ envGroup.position.set(0,0,0);envGroup.rotation.set(0,0,0);envGroup.visible=true;faceUp='back';turning=false;resetStamp();
  sealGroup.visible=true;sealGroup.position.set(0,EH/2-FD,.039);sealGroup.rotation.set(0,0,-.08);sealGroup.scale.setScalar(1);
  if(sealGroup.parent!==envGroup)envGroup.add(sealGroup);items.forEach(it=>{it.root.visible=false;it.inSleeve=false;scene.add(it.root);it.root.scale.setScalar(1);slimItem(it,false)});if(sleeve)sleeve.root.visible=false;if(L.pack==='sleeve')stowSleeve();$('#peekbar').hidden=true;desk=[];hovered=focused=null;revealPending=false;if(letterCv)drawLetter();
  setGrab(.7,-.7);setPeel(0);setFlap(0);placeCard();glint.intensity=0;
@@ -451,6 +471,7 @@ function setRay(e){const r=canvas.getBoundingClientRect();ndc.set((e.clientX-r.l
 function onPlane(z){const p=new THREE.Plane(new THREE.Vector3(0,0,1),-z);return ray.ray.intersectPlane(p,new THREE.Vector3())}
 function hitEnv(){return ray.intersectObject(envGroup,true).length>0}
 canvas.addEventListener('pointerdown',e=>{audio();if(AC&&AC.state==='suspended')AC.resume();setRay(e);lastAct=performance.now();if(turning)return;
+ if(faceUp==='front'&&(st==='sealed'||st==='desk')&&stampOn&&!stampBusy){const h=ray.intersectObject(stampMesh,false)[0];if(h){const l=stampGroup.worldToLocal(h.point.clone());stampGrab(l.x,l.y);drag={kind:'stamp',z:h.point.z};canvas.setPointerCapture(e.pointerId);canvas.style.cursor='grabbing';lastT=performance.now();return}}
  if(st==='sealed'&&faceUp==='front'){if(hitEnv())turnOver();return}
  if(st==='sealed'){const h=ray.intersectObject(sealGroup.userData.hit,false)[0];if(!h)return;const l=sealGroup.worldToLocal(h.point.clone());setGrab(l.x,l.y);drag={kind:'peel',z:sealGroup.position.z};}
  else if(st==='open'&&hitEnv()){drag={kind:'flap',y0:onPlane(.03).y,a0:flapA,moved:0}}
@@ -461,8 +482,9 @@ canvas.addEventListener('pointerdown',e=>{audio();if(AC&&AC.state==='suspended')
  else if(st==='desk'){const t=pickDesk();if(t){const p=onPlane(.02);drag={kind:'desk',t,ox:t.root.position.x-p.x,oy:t.root.position.y-p.y,x0:e.clientX,y0:e.clientY,moved:0}}}
  if(drag){canvas.setPointerCapture(e.pointerId);canvas.style.cursor='grabbing';lastT=performance.now()}});
 canvas.addEventListener('pointermove',e=>{const r=canvas.getBoundingClientRect();ptr.x=(e.clientX-r.left)/r.width*2-1;ptr.y=-(e.clientY-r.top)/r.height*2+1;ptr.in=true;setRay(e);
- if(!drag){let over=false;if(st==='sealed'&&faceUp==='front'){canvas.style.cursor=hitEnv()?'pointer':'default';return}if(st==='sealed')over=ray.intersectObject(sealGroup.userData.hit,false).length>0;else if(st==='open'||st==='pull')over=hitEnv();else if(st==='card')over=true;else if(st==='desk'){hovered=pickDesk();over=!!hovered}else if(st==='spull')over=hitEnv();else if(st==='peek'){const kids=items.filter(i=>i.inSleeve).map(i=>i.root);over=ray.intersectObjects(kids,true).length>0}canvas.style.cursor=over?(st==='card'||st==='desk'?'pointer':'grab'):'default';return}
+ if(!drag){let over=false;if(faceUp==='front'&&stampOn&&!stampBusy&&(st==='sealed'||st==='desk')&&ray.intersectObject(stampMesh,false).length){canvas.style.cursor='grab';return}if(st==='sealed'&&faceUp==='front'){canvas.style.cursor=hitEnv()?'pointer':'default';return}if(st==='sealed')over=ray.intersectObject(sealGroup.userData.hit,false).length>0;else if(st==='open'||st==='pull')over=hitEnv();else if(st==='card')over=true;else if(st==='desk'){hovered=pickDesk();over=!!hovered}else if(st==='spull')over=hitEnv();else if(st==='peek'){const kids=items.filter(i=>i.inSleeve).map(i=>i.root);over=ray.intersectObjects(kids,true).length>0}canvas.style.cursor=over?(st==='card'||st==='desk'?'pointer':'grab'):'default';return}
  lastAct=performance.now();const now=performance.now(),dt=Math.max(1,now-lastT)/1000;lastT=now;
+ if(drag.kind==='stamp'){const p=onPlane(drag.z);if(!p)return;const l=stampGroup.worldToLocal(p),pd=(l.x-sS.x)*sD.x+(l.y-sS.y)*sD.y,f=Math.max(0,Math.min(stE*2+.2,pd*.5+.02)),sp=Math.abs(f-sF)/dt;setStampPeel(f);setLoop(peelG,Math.min(.5,sp*.9));if(Math.random()<Math.min(.9,sp*1.6))SFX.crackle();return}
  if(drag.kind==='spull'){const y=onPlane(.03).y;drag.moved=Math.max(drag.moved,Math.abs(y-drag.y0));const p=Math.max(0,Math.min(1,drag.p0+(y-drag.y0)/1.7)),sp=Math.abs(p-spull)/dt;spull=p;placeSleeve();setLoop(slideG,Math.min(.45,sp*.5));return}
  if(drag.kind==='desk'){drag.moved=Math.max(drag.moved,Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0));if(drag.moved>6){const p=onPlane(.02);if(p){drag.t.drag=true;drag.t.root.position.x=p.x+drag.ox;drag.t.root.position.y=p.y+drag.oy}}return}
  if(drag.kind==='peel'){const p=onPlane(drag.z);if(!p)return;const l=sealGroup.worldToLocal(p);const pullD=(l.x-pS.x)*pDir.x+(l.y-pS.y)*pDir.y;const f=Math.max(0,Math.min(2*SR+.25,pullD*.5+.02));
@@ -470,7 +492,8 @@ canvas.addEventListener('pointermove',e=>{const r=canvas.getBoundingClientRect()
  else if(drag.kind==='flap'){const y=onPlane(.03).y;drag.moved=Math.max(drag.moved,Math.abs(y-drag.y0));const a=Math.max(0,Math.min(1,drag.a0+(y-drag.y0)/1.15));flapA=a;setFlap(a)}
  else if(drag.kind==='pull'){const y=onPlane(.03).y;drag.moved=Math.max(drag.moved,Math.abs(y-drag.y0));const p=Math.max(0,Math.min(1,drag.p0+(y-drag.y0)/1.75));const sp=Math.abs(p-pull)/dt;pull=p;placeCard();setLoop(slideG,Math.min(.45,sp*.5))}});
 function release(){if(!drag)return;const d=drag;drag=null;canvas.style.cursor='default';setLoop(peelG,0);setLoop(slideG,0);
- if(d.kind==='peel'){if(pF>SR*1.1)finishPeel();else{const f0=pF;tween(.38,k=>setPeel(f0*(1-k)),back)}}
+ if(d.kind==='stamp'){if(sF>stE*1.1)finishStamp();else{const f0=sF;tween(.38,k=>setStampPeel(f0*(1-k)),back)}}
+ else if(d.kind==='peel'){if(pF>SR*1.1)finishPeel();else{const f0=pF;tween(.38,k=>setPeel(f0*(1-k)),back)}}
  else if(d.kind==='flap'){if(flapA>.38||d.moved<.03)openFlap();else{const a0=flapA;tween(.4,k=>{flapA=a0*(1-k);setFlap(flapA)},eo)}}
  else if(d.kind==='pull'){if(pull>.48||d.moved<.03)pullOut();else{const p0=pull;tween(.45,k=>{pull=p0*(1-k);placeCard()},eo)}}
  else if(d.kind==='tap'){flipCard()}
@@ -799,7 +822,7 @@ function takeAll(){const kids=items.filter(i=>i.inSleeve);kids.forEach((it,j)=>w
 /* sealing: the letter rises, folds and slides in; the flap closes; the seal presses down */
 async function packUp(){closeWriter();closeReader();refreshFront();await buildItems();await drawLetter();audio();
  killTweens();st='busy';desk=[];hovered=focused=null;revealPending=false;glint.intensity=0;
- envGroup.position.set(0,0,0);envGroup.rotation.set(0,0,0);faceUp='back';turning=false;envGroup.visible=true;flapA=1;setFlap(1);
+ envGroup.position.set(0,0,0);envGroup.rotation.set(0,0,0);faceUp='back';turning=false;resetStamp();envGroup.visible=true;flapA=1;setFlap(1);
  if(sealGroup.parent!==envGroup)envGroup.add(sealGroup);sealGroup.visible=false;setGrab(.7,-.7);setPeel(0);sealGroup.position.set(0,EH/2-FD,.039);sealGroup.rotation.set(0,0,-.08);sealGroup.scale.setScalar(1);
  const [cw,ch]=card.userData.size;scene.attach(card);card.userData.top.rotation.x=0;card.userData.bot.rotation.x=0;card.scale.setScalar(1);
  camFrame='pack';const ct=camTarget(),t=Math.tan(THREE.MathUtils.degToRad(cam.fov/2));
