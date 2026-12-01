@@ -12,6 +12,7 @@ import RickRollWindow from "@/components/RickRollWindow";
 import NoteWindow from "@/components/NoteWindow";
 import TodoWindow from "@/components/TodoWindow";
 import MarkdownWindow from "@/components/MarkdownWindow";
+import SealedHelloWindow from "@/components/SealedHelloWindow";
 // TerminalWindow is rendered dynamically in page.tsx (needs onOpen prop)
 
 export interface WindowConfig {
@@ -153,6 +154,17 @@ export const DESKTOP: RootItem[] = [
       color: "oklch(0.68 0.18 50)",
       content: <MusicPlayerWindow />,
       window: { rowStart: 6, rowEnd: 18, columnStart: 60, columnEnd: 82, headerRows: 2 },
+    },
+  },
+  {
+    rowStart: 50,
+    columnStart: 2,
+    item: {
+      type: "icon",
+      id: "sealed-hello",
+      title: "sealed hello",
+      content: <SealedHelloWindow />,
+      window: { rowStart: 3, rowEnd: 36, columnStart: 14, columnEnd: 68, headerRows: 2 },
     },
   },
   {
