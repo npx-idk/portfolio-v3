@@ -667,6 +667,8 @@ function sealBeside(){const e=envGroup.getWorldPosition(new THREE.Vector3());ret
 /* when the desk is laid out, the peeled seal and stamp glide to their desk places */
 function settleOnDesk(){const go=(g,[x,y,r],z)=>{if(!g||g.parent!==scene)return;const p0=g.position.clone(),r0=g.rotation.z;if(Math.hypot(p0.x-x,p0.y-y)<.05)return;tween(.9,k=>{g.position.set(p0.x+(x-p0.x)*k,p0.y+(y-p0.y)*k,z+Math.sin(k*Math.PI)*.25);g.rotation.z=r0+(r-r0)*k},eio)};
  if(sealGroup.visible&&!insp)go(sealGroup,spots().seal,.012);if(!stampOn&&!stampBusy&&!insp)go(stampGroup,stampSpot(),.014)}
+/* a recipient first sees the address side: who it's from, who it's for, the stamp */
+function showFrontFirst(){envGroup.rotation.y=Math.PI;faceUp='front';camFrame='open';const f=camTarget();camK={...f};placeCam();$('#hint').textContent=stampOn?'Tap the envelope to turn it over, or peel the stamp':'Tap the envelope to turn it over';emit()}
 function landSeal(){const [sx,sy,sr]=st==='desk'?spots().seal:sealBeside(),p0=sealGroup.position.clone(),r0=sealGroup.rotation.clone(),s0=sealGroup.scale.x,f0=pF;
  tween(1,k=>{sealGroup.position.set(p0.x+(sx-p0.x)*k,p0.y+(sy-p0.y)*k,p0.z+(.012-p0.z)*k);sealGroup.rotation.set(r0.x*(1-k),r0.y*(1-k),r0.z+(sr-r0.z)*k);sealGroup.scale.setScalar(s0+(.9-s0)*k);setPeel(f0*(1-k))},eio,()=>SFX.land())}
 function pinnedAt(){const h=ray.intersectObject(card,true).find(x=>x.object.material&&x.object.material.map===letterTex);if(!h||!h.uv)return null;
@@ -752,7 +754,7 @@ Promise.race([Promise.all(fonts.map(f=>document.fonts.load(f))),new Promise(r=>s
  const LID=opts.letterId||null,QA=new URLSearchParams(location.search).get('accent');if(QA)applyAccent('#'+QA,{items:false});
  if(LID){$('#load').textContent='Opening your letter';
   const gone=(offline)=>{$('#load').classList.add('done');canvas.style.visibility='hidden';$('#hint').hidden=true;hooks.onGone&&hooks.onGone(!!offline)};
-  loadShared(LID).then(async ok=>{if(ok!==true)return gone(ok==='offline');await buildItems();await drawLetter();reset();$('#load').classList.add('done');canvas.focus({preventScroll:true})}).catch(()=>gone(true))}
+  loadShared(LID).then(async ok=>{if(ok!==true)return gone(ok==='offline');await buildItems();await drawLetter();reset();showFrontFirst();$('#load').classList.add('done');canvas.focus({preventScroll:true})}).catch(()=>gone(true))}
  else drawLetter().then(()=>{$('#load').classList.add('done');if(!SNAP)openWriter()});
  const live=()=>emit();
  if(!LID)Promise.all([0,1,2].map(samplePhoto)).then(u=>{L.photos=u.map((url,i)=>({url,caption:['Keyboard no. 3. Every switch lubed by hand.','The terrace, 1 am. That line is the satellite.','Fuel.'][i]})).concat(L.photos);live()});
