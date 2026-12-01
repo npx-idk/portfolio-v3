@@ -178,7 +178,7 @@ function makeEnv(){
 }
 
 /* ---------- build ---------- */
-let stampGroup,stampMesh,stampGeo,stampBase,STW=0,STH=0,stE=0,sF=0,stampOn=true,stampBusy=false;const sS=new THREE.Vector2(),sD=new THREE.Vector2();
+let topWall=null,stampGroup,stampMesh,stampGeo,stampBase,STW=0,STH=0,stE=0,sF=0,stampOn=true,stampBusy=false;const sS=new THREE.Vector2(),sD=new THREE.Vector2();
 let flapGeo,flapBase,sealGeo,sealBase,sealGroup,flapPivot,cardPivot,card,envGroup,glint,table;
 const SR=.3,SEG=72,RC=.045;
 function uvRect(geo,w,h,yMin){/* pocket */const p=geo.attributes.position,uv=new Float32Array(p.count*2);for(let i=0;i<p.count;i++){uv[i*2]=p.getX(i)/w+.5;uv[i*2+1]=(p.getY(i)-yMin)/h}geo.setAttribute('uv',new THREE.BufferAttribute(uv,2))}
@@ -220,6 +220,7 @@ function build(){
  const fmask=tex(1024,420,(x,w,h)=>{x.fillStyle='#000';x.fillRect(0,0,w,h);x.fillStyle='#fff';x.beginPath();x.moveTo(0,0);x.lineTo(w,0);x.lineTo(w/2+.13/EW*w,h-.07/FD*h);x.quadraticCurveTo(w/2,h+2,w/2-.13/EW*w,h-.07/FD*h);x.closePath();x.fill()},false);
  flapGeo=new THREE.PlaneGeometry(EW,FD,48,64);flapGeo.translate(0,-FD/2,0);flapBase=flapGeo.attributes.position.array.slice();
  flapPivot=new THREE.Group();flapPivot.position.set(0,EH/2,.032);envGroup.add(flapPivot);
+ topWall=new THREE.Mesh(new THREE.BoxGeometry(EW,.006,.056),slabMat);topWall.position.set(0,EH/2-.003,.005);topWall.castShadow=true;envGroup.add(topWall);
  const fdm=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,alphaMap:fmask,alphaTest:.5,side:THREE.DoubleSide});
  const fo=new THREE.Mesh(flapGeo,paperM(ptex(1024,420,flapTex),{side:THREE.FrontSide,alphaMap:fmask,alphaTest:.5}));fo.castShadow=true;fo.receiveShadow=true;fo.customDepthMaterial=fdm;
  const fi=new THREE.Mesh(flapGeo,paperM(ptex(512,210,liningTex()),{side:THREE.BackSide,alphaMap:fmask,alphaTest:.5}));fi.receiveShadow=true;fi.castShadow=true;fi.customDepthMaterial=fdm;
@@ -244,7 +245,7 @@ function peelDeform(geo,base,S,D,f){const a=geo.attributes.position.array;
 function setPeel(f){pF=f;peelDeform(sealGeo,sealBase,pS,pDir,f)}
 function setStampPeel(f){sF=f;peelDeform(stampGeo,stampBase,sS,sD,f)}
 function stampGrab(lx,ly){const v=new THREE.Vector2(lx,ly);if(v.length()<.03)v.set(.6,.8);v.normalize();stE=Math.abs(v.x)*STW/2+Math.abs(v.y)*STH/2;sS.copy(v).multiplyScalar(stE);sD.copy(v).negate()}
-function resetStamp(){if(!stampGroup)return;if(stampGroup.parent!==envGroup)envGroup.add(stampGroup);const cx=(STAMP[0]+STAMP[2]/2)/1024*EW-EW/2,cy=EH/2-(STAMP[1]+STAMP[3]/2)/683*EH;
+function resetStamp(){deskReady.peeling=false;if(!stampGroup)return;if(stampGroup.parent!==envGroup)envGroup.add(stampGroup);const cx=(STAMP[0]+STAMP[2]/2)/1024*EW-EW/2,cy=EH/2-(STAMP[1]+STAMP[3]/2)/683*EH;
  stampGroup.position.set(-cx,cy,-.024);stampGroup.rotation.set(0,Math.PI,0);stampGroup.scale.setScalar(1);stampGrab(.6,.8);setStampPeel(0);stampOn=true;stampBusy=false}
 function stampSpot(){const e=envGroup.getWorldPosition(new THREE.Vector3());return [e.x+EW/2+.45,e.y-EH/2+.45,.16]}
 function finishStamp(){stampBusy=true;const f0=sF,f1=stE*2+Math.PI*RC+.15;
@@ -287,7 +288,7 @@ function killTweens(){tweens.length=0}
 let st='sealed',flapA=0,pull=0,lastAct=performance.now(),cardFlip=0,cardFlipT=0,present=null;
 const CARD0={y:-.72,z:.017};
 const FN=64,fy=new Float32Array(FN+1),fz=new Float32Array(FN+1);
-function setFlap(a,wob=0){
+function setFlap(a,wob=0){if(topWall)topWall.visible=a<.04;
  // angle along the sheet: the hinge leads, the tip trails behind in a curl, then everything lands flat
  const base=a*Math.PI,bend=-1.25*Math.sin(Math.PI*Math.min(1,a))+wob,ds=FD/FN;let y=0,z=0;fy[0]=0;fz[0]=0;
  for(let i=1;i<=FN;i++){const t=(i-.5)/FN,phi=base+bend*t*t*(1.6-.6*t);y-=Math.cos(phi)*ds;z+=Math.sin(phi)*ds;fy[i]=y;fz[i]=z}
@@ -371,6 +372,7 @@ function onPlane(z){const p=new THREE.Plane(new THREE.Vector3(0,0,1),-z);return 
 function hitEnv(){return ray.intersectObject(envGroup,true).length>0}
 canvas.addEventListener('pointerdown',e=>{audio();if(AC&&AC.state==='suspended')AC.resume();setRay(e);lastAct=performance.now();if(turning)return;if(st==='inspect'){if(insp&&!insp.leaving)inspPointer(e,true);return}
  if(!stampOn&&!stampBusy&&stampGroup&&stampGroup.parent===scene&&ray.intersectObject(stampMesh,false).length){inspect(stampGroup);return}
+ if(st!=='busy'&&st!=='sealed'&&sealGroup.parent===scene&&sealGroup.visible&&ray.intersectObject(sealGroup.userData.hit,false).length){inspect(sealGroup);return}
  if(faceUp==='front'&&(st==='sealed'||st==='desk')&&stampOn&&!stampBusy){const h=ray.intersectObject(stampMesh,false)[0];if(h){const l=stampGroup.worldToLocal(h.point.clone());stampGrab(l.x,l.y);drag={kind:'stamp',z:h.point.z,x0:e.clientX,y0:e.clientY,moved:0};canvas.setPointerCapture(e.pointerId);canvas.style.cursor='grabbing';lastT=performance.now();return}}
  if(st==='dress'&&faceUp==='back'){flapGeo.computeBoundingSphere();const fh=ray.intersectObject(flapPivot,true).find(h=>h.uv&&Math.abs(h.uv.x-.5)<.5*h.uv.y+.02);if(fh){drag={kind:'flap',dress:true,y0:onPlane(.03).y,a0:flapA,moved:0};canvas.setPointerCapture(e.pointerId);canvas.style.cursor='grabbing';lastT=performance.now();return}}
  if((st==='sealed'&&faceUp==='front')||st==='dress'){if(hitEnv()){drag={kind:'flip',x0:e.clientX,y0:e.clientY,moved:0};canvas.setPointerCapture(e.pointerId)}return}
@@ -384,7 +386,7 @@ canvas.addEventListener('pointerdown',e=>{audio();if(AC&&AC.state==='suspended')
  if(drag){canvas.setPointerCapture(e.pointerId);canvas.style.cursor='grabbing';lastT=performance.now()}});
 canvas.addEventListener('pointermove',e=>{const r=canvas.getBoundingClientRect();ptr.x=(e.clientX-r.left)/r.width*2-1;ptr.y=-(e.clientY-r.top)/r.height*2+1;ptr.in=true;setRay(e);
  if(st==='inspect'){if(drag&&drag.kind==='insp')inspPointer(e,false);else canvas.style.cursor=insp&&ray.intersectObject(insp.obj,true).length?'grab':'zoom-out';return}
- if(!drag&&!stampOn&&!stampBusy&&stampGroup&&stampGroup.parent===scene&&ray.intersectObject(stampMesh,false).length){canvas.style.cursor='zoom-in';return}
+ if(!drag&&((!stampOn&&!stampBusy&&stampGroup&&stampGroup.parent===scene&&ray.intersectObject(stampMesh,false).length)||(st!=='busy'&&st!=='sealed'&&sealGroup.parent===scene&&sealGroup.visible&&ray.intersectObject(sealGroup.userData.hit,false).length))){canvas.style.cursor='zoom-in';return}
  if(!drag){let over=false;if(faceUp==='front'&&stampOn&&!stampBusy&&(st==='sealed'||st==='desk')&&ray.intersectObject(stampMesh,false).length){canvas.style.cursor='grab';return}if(st==='sealed'&&faceUp==='front'){canvas.style.cursor=hitEnv()?'pointer':'default';return}if(st==='sealed')over=ray.intersectObject(sealGroup.userData.hit,false).length>0;else if(st==='open'||st==='pull')over=hitEnv();else if(st==='card')over=true;else if(st==='desk'){hovered=pickDesk();over=!!hovered}else if(st==='spull')over=hitEnv();else if(st==='peek'){const kids=items.filter(i=>i.inSleeve).map(i=>i.root);over=ray.intersectObjects(kids,true).length>0}canvas.style.cursor=over?(st==='card'||st==='desk'?'pointer':'grab'):((st==='sealed'||st==='dress')&&hitEnv()?'pointer':'default');return}
  lastAct=performance.now();const now=performance.now(),dt=Math.max(1,now-lastT)/1000;lastT=now;
  if(drag.kind==='flip'){drag.moved=Math.max(drag.moved,Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0));return}
@@ -658,9 +660,14 @@ function sleeveOut(){st='busy';const p0=spull;setLoop(slideG,.22);tween(.6*(1-p0
  tween(1.3,k=>{sleeve.root.position.set(P0.x+(sp[0]-P0.x)*k,P0.y+(sp[1]-P0.y)*k,P0.z+(sleeve.base-P0.z)*k+Math.sin(k*Math.PI)*.45);sleeve.root.quaternion.copy(Q0).slerp(Q1,k)},eio,()=>{SFX.land();camFrame='desk';deskReady();hint('Tap the sleeve to look inside')})})}
 
 function revealMore(){if(!revealPending)return;revealPending=false;closeReader();st='busy';hint('The rest of what was inside');spillFromEnvelope(deskReady)}
-function deskReady(){desk=[{root:card,kind:'letter',base:.02,lift:0},{root:envGroup,kind:'env',base:0,lift:0},...(sealGroup.parent===scene?[{root:sealGroup,kind:'seal',base:.012,lift:0}]:[]),...(sleeve&&sleeve.root.visible&&sleeve.root.parent===scene?[sleeve]:[]),...items.filter(i=>i.root.visible&&i.root.parent===scene)];
+function deskReady(){settleOnDesk();if(stampOn&&!stampBusy&&stampGroup&&!deskReady.peeling){deskReady.peeling=true;wait(1.4,()=>{deskReady.peeling=false;if(st==='desk'&&stampOn&&!stampBusy&&!insp){stampGrab(.6,.8);finishStamp()}})}
+desk=[{root:card,kind:'letter',base:.02,lift:0},{root:envGroup,kind:'env',base:0,lift:0},...(sealGroup.parent===scene?[{root:sealGroup,kind:'seal',base:.012,lift:0}]:[]),...(sleeve&&sleeve.root.visible&&sleeve.root.parent===scene?[sleeve]:[]),...items.filter(i=>i.root.visible&&i.root.parent===scene)];
  st='desk';hint(revealPending?'Read the letter first. There\'s more in the envelope':items.length?'Tap a photo or note on the letter to open it, or the letter to read it':'Tap the letter to read it. Drag things around');lastAct=performance.now()}
-function landSeal(){const [sx,sy,sr]=spots().seal,p0=sealGroup.position.clone(),r0=sealGroup.rotation.clone(),s0=sealGroup.scale.x,f0=pF;
+function sealBeside(){const e=envGroup.getWorldPosition(new THREE.Vector3());return portrait()?[e.x-.55,e.y-EH/2-.42,.35]:[e.x-EW/2-.5,e.y+.05,.35]}
+/* when the desk is laid out, the peeled seal and stamp glide to their desk places */
+function settleOnDesk(){const go=(g,[x,y,r],z)=>{if(!g||g.parent!==scene)return;const p0=g.position.clone(),r0=g.rotation.z;if(Math.hypot(p0.x-x,p0.y-y)<.05)return;tween(.9,k=>{g.position.set(p0.x+(x-p0.x)*k,p0.y+(y-p0.y)*k,z+Math.sin(k*Math.PI)*.25);g.rotation.z=r0+(r-r0)*k},eio)};
+ if(sealGroup.visible&&!insp)go(sealGroup,spots().seal,.012);if(!stampOn&&!stampBusy&&!insp)go(stampGroup,stampSpot(),.014)}
+function landSeal(){const [sx,sy,sr]=st==='desk'?spots().seal:sealBeside(),p0=sealGroup.position.clone(),r0=sealGroup.rotation.clone(),s0=sealGroup.scale.x,f0=pF;
  tween(1,k=>{sealGroup.position.set(p0.x+(sx-p0.x)*k,p0.y+(sy-p0.y)*k,p0.z+(.012-p0.z)*k);sealGroup.rotation.set(r0.x*(1-k),r0.y*(1-k),r0.z+(sr-r0.z)*k);sealGroup.scale.setScalar(s0+(.9-s0)*k);setPeel(f0*(1-k))},eio,()=>SFX.land())}
 function pinnedAt(){const h=ray.intersectObject(card,true).find(x=>x.object.material&&x.object.material.map===letterTex);if(!h||!h.uv)return null;
  const cx=h.uv.x*LW,cy=(1-h.uv.y)*LPH*3;
