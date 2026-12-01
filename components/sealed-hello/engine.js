@@ -235,7 +235,7 @@ function build(){
  flapPivot.add(fo,fi);
  // seal straddling the flap tip
  sealGeo=new THREE.PlaneGeometry(2*SR,2*SR,SEG,SEG);sealBase=sealGeo.attributes.position.array.slice();
- const sf=new THREE.MeshPhysicalMaterial({map:sealCol,alphaMap:sealMask,alphaTest:.5,roughnessMap:sealOrm,metalnessMap:sealOrm,iridescenceMap:sealOrm,roughness:1,metalness:1,iridescence:1,iridescenceIOR:1.38,iridescenceThicknessRange:[120,950],clearcoat:.8,clearcoatRoughness:.12,envMapIntensity:1.5,side:THREE.FrontSide});
+ const sf=new THREE.MeshPhysicalMaterial({map:sealCol,alphaMap:sealMask,alphaTest:.5,roughnessMap:sealOrm,metalnessMap:sealOrm,iridescenceMap:sealOrm,roughness:1,metalness:.4,iridescence:.55,iridescenceIOR:1.38,iridescenceThicknessRange:[120,950],clearcoat:.35,clearcoatRoughness:.3,envMapIntensity:.8,side:THREE.FrontSide});
  const sb=new THREE.MeshStandardMaterial({color:'#EFEDE6',roughness:.92,alphaMap:sealMask,alphaTest:.5,side:THREE.BackSide});
  sealGroup=new THREE.Group();const s1=new THREE.Mesh(sealGeo,sf),s2=new THREE.Mesh(sealGeo,sb);s1.castShadow=s2.castShadow=true;s1.customDepthMaterial=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,alphaMap:sealMask,alphaTest:.5});s2.customDepthMaterial=s1.customDepthMaterial;
  sealGroup.add(s1,s2);sealGroup.userData.hit=s1;envGroup.add(sealGroup);
