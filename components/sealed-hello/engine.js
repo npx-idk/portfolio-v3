@@ -260,27 +260,32 @@ function finishStamp(){stampBusy=true;const f0=sF,f1=stE*2+Math.PI*RC+.15;
  tween(.3,k=>setStampPeel(f0+(f1-f0)*k),eo,()=>{SFX.sealOff();stampOn=false;scene.attach(stampGroup);const p0=stampGroup.position.clone(),q0=stampGroup.quaternion.clone(),[tx,ty,tr]=stampSpot(),q1=new THREE.Quaternion().setFromEuler(new THREE.Euler(0,0,tr));
   tween(1.1,k=>{stampGroup.position.set(p0.x+(tx-p0.x)*k,p0.y+(ty-p0.y)*k,p0.z+(.014-p0.z)*k+Math.sin(k*Math.PI)*.9);stampGroup.quaternion.copy(q0).slerp(q1,k);setStampPeel(f1*(1-k))},eio,()=>{setStampPeel(0);SFX.land();stampBusy=false;lastAct=performance.now();if(st==='sealed'&&faceUp==='front')hint('Tap the envelope to turn it back over')})})}
 
-/* ---------- sound (generated, no files) ---------- */
-let AC=null,master,wet,nb,peelG,slideG,muted=false;
+/* ---------- sound (generated, plus two paper recordings; ?sounds=generated turns the recordings off) ---------- */
+let AC=null,master,wet,nb,peelG,slideG,muted=false;const REC={};const USE_REC=new URLSearchParams(location.search).get('sounds')!=='generated';
+function loadRec(){if(!USE_REC)return;[['crinkle','/sounds/paper-crinkle.mp3'],['crackle','/sounds/paper-crackle.mp3']].forEach(([k,u])=>fetch(u).then(r=>r.arrayBuffer()).then(b=>AC.decodeAudioData(b)).then(buf=>{REC[k]=buf}).catch(()=>{}))}
+// play a slice of a recording with short fades so cuts never click
+function sample(buf,off,dur,gain,rate=1,delay=0){const t=AC.currentTime+delay,s=AC.createBufferSource();s.buffer=buf;s.playbackRate.value=rate;const g=AC.createGain(),f=Math.min(.012,dur/4);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(gain,t+f);g.gain.setValueAtTime(gain,t+dur/rate-f);g.gain.linearRampToValueAtTime(0,t+dur/rate);s.connect(g);g.connect(master);s.start(t,off,dur);s.stop(t+dur/rate+.02)}
+// the loud stretches of the crinkle recording, in seconds
+const CRINKLE_SPOTS=[[.15,.33],[.35,.5],[.68,.76],[1.18,1.3],[1.38,1.62]];
 function audio(){if(AC)return;try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){return}
  master=AC.createGain();master.gain.value=muted?0:.9;master.connect(AC.destination);
  nb=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate);const d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
  const ir=AC.createBuffer(2,AC.sampleRate*1.4,AC.sampleRate);for(let c=0;c<2;c++){const b=ir.getChannelData(c);for(let i=0;i<b.length;i++)b[i]=(Math.random()*2-1)*Math.pow(1-i/b.length,3)}
  const cv=AC.createConvolver();cv.buffer=ir;wet=AC.createGain();wet.gain.value=.28;wet.connect(cv);cv.connect(master);
  const loop=(type,f,q)=>{const s=AC.createBufferSource();s.buffer=nb;s.loop=true;const fl=AC.createBiquadFilter();fl.type=type;fl.frequency.value=f;fl.Q.value=q;const g=AC.createGain();g.gain.value=0;s.connect(fl);fl.connect(g);g.connect(master);s.start();return g};
- peelG=loop('bandpass',2800,.9);slideG=loop('lowpass',900,.7);
+ peelG=loop('bandpass',2800,.9);slideG=loop('lowpass',900,.7);loadRec();
 }
 function burst(type,f0,f1,dur,gain,delay=0,q=.7,toWet=false){if(!AC)return;const t=AC.currentTime+delay,s=AC.createBufferSource();s.buffer=nb;s.playbackRate.value=.8+Math.random()*.4;const fl=AC.createBiquadFilter();fl.type=type;fl.Q.value=q;fl.frequency.setValueAtTime(f0,t);fl.frequency.exponentialRampToValueAtTime(f1,t+dur);const g=AC.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(gain,t+Math.min(.02,dur/4));g.gain.exponentialRampToValueAtTime(.0001,t+dur);s.connect(fl);fl.connect(g);g.connect(master);if(toWet)g.connect(wet);s.start(t,Math.random());s.stop(t+dur+.05)}
 function tone(f,dur,gain,delay=0,type='sine'){if(!AC)return;const t=AC.currentTime+delay,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(gain,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(master);g.connect(wet);o.start(t);o.stop(t+dur+.05)}
 const SFX={
- crackle:()=>burst('highpass',3200,5200,.018+Math.random()*.02,.08+Math.random()*.16,0,1),
+ crackle:()=>{if(REC.crinkle){const[a,b]=CRINKLE_SPOTS[Math.random()*CRINKLE_SPOTS.length|0],d=.05+Math.random()*.05;return sample(REC.crinkle,a+Math.random()*Math.max(0,b-a-d),d,.5+Math.random()*.6,.9+Math.random()*.25)}burst('highpass',3200,5200,.018+Math.random()*.02,.08+Math.random()*.16,0,1)},
  sealOff:()=>{burst('bandpass',2400,5200,.22,.3,0,1.2);burst('highpass',4000,7000,.08,.12,.1)},
  flap:()=>{burst('lowpass',500,2600,.5,.32);tone(92,.18,.12,.02)},
  thwip:()=>{burst('highpass',1600,5200,.14,.28);tone(523,.5,.05,.04,'triangle')},
  chime:()=>[784,988,1175,1568,1976].forEach((f,i)=>tone(f,1.4,.045,.08+i*.075)),
  flip:()=>burst('lowpass',1800,600,.28,.22),
  nudge:()=>burst('bandpass',3000,3600,.06,.05,0,1.4),
- unfold:()=>{burst('lowpass',700,3200,.38,.26);burst('highpass',2500,4200,.12,.08,.22)},
+ unfold:()=>{if(REC.crackle)return sample(REC.crackle,.1,.62,1,.92+Math.random()*.14);burst('lowpass',700,3200,.38,.26);burst('highpass',2500,4200,.12,.08,.22)},
  slideIn:()=>burst('lowpass',1500,420,.32,.2),
  land:()=>{burst('lowpass',700,180,.14,.16);tone(150,.12,.05)},
  press:()=>{tone(70,.25,.22);burst('lowpass',900,160,.2,.3);for(let i=0;i<6;i++)burst('highpass',3200,5200,.02,.12,.05+i*.035,1)},
