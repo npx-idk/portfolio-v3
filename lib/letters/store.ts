@@ -9,13 +9,33 @@ import { LIMITS, newLetterId, type LetterMeta, type StoredLetter } from "./rules
  */
 
 const LOCAL_DIR = path.join(process.cwd(), ".letters")
-const remote = () => Boolean(process.env.KV_REST_API_URL && process.env.BLOB_READ_WRITE_TOKEN)
+/**
+ * Vercel names these differently depending on how a store was connected: Upstash's own names,
+ * or the KV names with whatever prefix was typed (e.g. STORAGE_KV_REST_API_URL). Take any of them.
+ */
+function envNamed(...names: string[]) {
+  for (const n of names) if (process.env[n]) return process.env[n]
+  const keys = Object.keys(process.env)
+  for (const n of names) {
+    const k = keys.find((k) => k.endsWith(`_${n}`) && process.env[k])
+    if (k) return process.env[k]
+  }
+  return undefined
+}
+const kvUrl = () => envNamed("KV_REST_API_URL", "UPSTASH_REDIS_REST_URL")
+const kvToken = () => envNamed("KV_REST_API_TOKEN", "UPSTASH_REDIS_REST_TOKEN")
+export const blobToken = () => envNamed("BLOB_READ_WRITE_TOKEN")
+const remote = () => Boolean(kvUrl() && kvToken() && blobToken())
+async function kvClient() {
+  const { createClient } = await import("@vercel/kv")
+  return createClient({ url: kvUrl()!, token: kvToken()! })
+}
 
 export class NotConfiguredError extends Error {}
 /** On Vercel without both stores, fail clearly instead of writing to a read-only disk. */
 function assertConfigured() {
   if (process.env.VERCEL && !remote()) {
-    const missing = [!process.env.KV_REST_API_URL && "KV_REST_API_URL", !process.env.BLOB_READ_WRITE_TOKEN && "BLOB_READ_WRITE_TOKEN"].filter(Boolean).join(", ")
+    const missing = [!kvUrl() && "KV_REST_API_URL", !kvToken() && "KV_REST_API_TOKEN", !blobToken() && "BLOB_READ_WRITE_TOKEN"].filter(Boolean).join(", ")
     console.error(`sealed hello letters: storage not configured (missing ${missing})`)
     throw new NotConfiguredError(missing)
   }
@@ -54,6 +74,7 @@ async function putFile(id: string, name: string, file: File, origin: string): Pr
       access: "public",
       contentType: file.type,
       addRandomSuffix: false,
+      token: blobToken(),
     })
     return res.url
   }
@@ -87,7 +108,7 @@ export async function saveLetter(
     voice: voiceUrl,
   }
   if (remote()) {
-    const { kv } = await import("@vercel/kv")
+    const kv = await kvClient()
     await kv.set(`letter:${id}`, letter, { ex: LIMITS.ttlSeconds })
   } else {
     await fs.mkdir(LOCAL_DIR, { recursive: true })
@@ -99,7 +120,7 @@ export async function saveLetter(
 export async function getLetter(id: string): Promise<StoredLetter | null> {
   let letter: StoredLetter | null = null
   if (remote()) {
-    const { kv } = await import("@vercel/kv")
+    const kv = await kvClient()
     letter = await kv.get<StoredLetter>(`letter:${id}`)
   } else {
     try {
@@ -121,7 +142,7 @@ export async function hitRateLimit(ip: string): Promise<boolean> {
   const hour = Math.floor(Date.now() / 3_600_000)
   const key = `letters:rate:${ip}:${hour}`
   if (remote()) {
-    const { kv } = await import("@vercel/kv")
+    const kv = await kvClient()
     const n = await kv.incr(key)
     if (n === 1) await kv.expire(key, 3600)
     return n > LIMITS.perHour

@@ -55,7 +55,7 @@ export async function POST(req: Request) {
     )
   } catch (e) {
     if (e instanceof NotConfiguredError)
-      return NextResponse.json({ error: "Letters aren't set up on this site yet." }, { status: 503 })
+      return NextResponse.json({ error: `Letters aren't set up on this site yet (missing ${e.message}).` }, { status: 503 })
     console.error("letter save failed", e)
     return NextResponse.json(
       { error: "Your letter couldn't be saved. Please try again." },

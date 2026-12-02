@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import { LIMITS } from "@/lib/letters/rules"
+import { blobToken } from "@/lib/letters/store"
 
 export const runtime = "nodejs"
 
@@ -12,17 +13,18 @@ export async function GET(req: Request) {
   if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 })
   }
-  if (!process.env.BLOB_READ_WRITE_TOKEN) return NextResponse.json({ deleted: 0 })
+  const token = blobToken()
+  if (!token) return NextResponse.json({ deleted: 0 })
 
   const { list, del } = await import("@vercel/blob")
   const cutoff = Date.now() - LIMITS.ttlSeconds * 1000
   let cursor: string | undefined
   let deleted = 0
   do {
-    const page = await list({ prefix: "letters/", cursor, limit: 1000 })
+    const page = await list({ prefix: "letters/", cursor, limit: 1000, token })
     const old = page.blobs.filter((b) => new Date(b.uploadedAt).getTime() < cutoff).map((b) => b.url)
     if (old.length) {
-      await del(old)
+      await del(old, { token })
       deleted += old.length
     }
     cursor = page.hasMore ? page.cursor : undefined
