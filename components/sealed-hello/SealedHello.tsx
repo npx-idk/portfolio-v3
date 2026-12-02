@@ -367,14 +367,6 @@ function firstEmoji(t: string) {
   const seg = typeof Intl !== "undefined" && "Segmenter" in Intl ? [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(t)].map((g) => g.segment) : [...t]
   return seg.find((g) => /\p{Extended_Pictographic}/u.test(g) && g.length <= 16) ?? ""
 }
-function HeronMark() {
-  return (
-    <svg viewBox="0 0 100 100" width="20" height="20" aria-hidden="true">
-      <path d="M30 52C38 40 62 38 72 50C80 60 70 72 54 72C42 72 32 64 30 52Z" fill="currentColor" />
-      <path d="M38 50C30 40 40 30 34 20C31 14 36 9 42 11M50 72L48 96M57 72L59 96" stroke="currentColor" strokeWidth="5" fill="none" strokeLinecap="round" />
-    </svg>
-  )
-}
 /** Preset emoji as toggles, plus a field for any emoji. */
 function EmojiChoice({ id, label, value, presets, extra, onChange }: { id: string; label: string; value: string; presets: [string, React.ReactNode, string][]; extra?: React.ReactNode; onChange: (v: string) => void }) {
   const [typed, setTyped] = useState("")
@@ -392,7 +384,7 @@ function EmojiChoice({ id, label, value, presets, extra, onChange }: { id: strin
         <Input
           aria-label={`Any emoji for the ${label.toLowerCase()}`}
           placeholder="Any emoji"
-          className={cn("sh-emoji-in", !known && value !== "heron" && "is-on")}
+          className={cn("sh-emoji-in", !known && "is-on")}
           value={typed}
           onChange={(e) => {
             setTyped(e.target.value)
@@ -722,7 +714,7 @@ export default function SealedHello({ letterId, standalone = false }: { letterId
                 id="sealPick"
                 label="Seal"
                 value={snap.seal}
-                presets={[["heron", <HeronMark key="h" />, "Heron"], ...SEAL_EMOJI.map((e): [string, React.ReactNode, string] => [e, e, e])]}
+                presets={[...SEAL_EMOJI.map((e): [string, React.ReactNode, string] => [e, e, e])]}
                 onChange={(v) => engine.setSeal(v)}
               />
               <EmojiChoice
@@ -730,8 +722,7 @@ export default function SealedHello({ letterId, standalone = false }: { letterId
                 label="Stamp"
                 value={snap.stamp}
                 presets={[
-                  ["heron", <HeronMark key="h" />, "Heron"],
-                  ...(snap.seal !== "heron" ? [["seal", snap.seal, "Same as the seal"] as [string, React.ReactNode, string]] : []),
+                  ["seal", snap.seal, "Same as the seal"],
                   ...snap.photos.map((ph, i): [string, React.ReactNode, string] => [
                     `photo:${i}`,
                     // eslint-disable-next-line @next/next/no-img-element

@@ -13,9 +13,9 @@ export interface LetterMeta {
   from: string
   to: string
   lining: LetterLining
-  /** "heron" or one emoji */
+  /** one emoji */
   seal: string
-  /** "heron" | "seal" | "emoji:<emoji>" | "photo:<0-2>" */
+  /** "seal" | "emoji:<emoji>" | "photo:<0-2>" */
   stamp: string
 }
 
@@ -99,11 +99,10 @@ export function validateMeta(
     return { ok: false, error: `Names can be up to ${LIMITS.names} characters.` }
   const lining = o.lining === undefined ? "dither" : (o.lining as LetterLining)
   if (!LININGS.includes(lining)) return { ok: false, error: "Pick a lining for your envelope." }
-  const seal = o.seal === undefined ? "heron" : o.seal
-  if (seal !== "heron" && !isEmoji(seal)) return { ok: false, error: "Pick a seal for your envelope." }
-  const stamp = o.stamp === undefined ? "heron" : o.stamp
+  const seal = o.seal === undefined ? "💌" : o.seal
+  if (!isEmoji(seal)) return { ok: false, error: "Pick a seal for your envelope." }
+  const stamp = o.stamp === undefined ? "seal" : o.stamp
   const stampOk =
-    stamp === "heron" ||
     stamp === "seal" ||
     (typeof stamp === "string" && /^photo:[0-2]$/.test(stamp)) ||
     (typeof stamp === "string" && stamp.startsWith("emoji:") && isEmoji(stamp.slice(6)))

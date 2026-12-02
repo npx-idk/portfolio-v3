@@ -18,7 +18,6 @@ const cam=new THREE.PerspectiveCamera(30,1,.4,45);
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /* ---------- motif paths (100x100 box) ---------- */
-const HERON={fill:['M30 52C38 40 62 38 72 50C80 60 70 72 54 72C42 72 32 64 30 52Z','M70 56L88 67L67 64Z'],line:[['M38 50C30 40 40 30 34 20C31 14 36 9 42 11',5],['M50 72L48 96',2],['M57 72L59 96',2],['M26 96H86',1.2]],solid:['M37 12a5 5 0 1 0 10 0a5 5 0 1 0-10 0','M46 9L65 13L46 15Z'],acc:'M62 30a13 13 0 1 0 26 0a13 13 0 1 0-26 0'};
 const INK='#000ECC';
 /* ---------- one accent colour → the whole palette (OKLCH) ---------- */
 const srgb2lin=c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4,lin2srgb=c=>c<=.0031308?12.92*c:1.055*c**(1/2.4)-.055;
@@ -53,13 +52,6 @@ async function applyLetterAccent(hex,o={}){if(!/^#[0-9a-fA-F]{6}$/.test(hex||'')
 function grain(x,w,h,amt=7){const d=x.getImageData(0,0,w,h),p=d.data;for(let i=0;i<p.length;i+=4){const n=(Math.random()-.5)*amt;p[i]+=n;p[i+1]+=n;p[i+2]+=n}x.putImageData(d,0,0)}
 function spaced(x,t,cx,y,sp,align='center'){const ta=x.textAlign;x.textAlign='left';const ws=[...t].map(c=>x.measureText(c).width),tot=ws.reduce((a,b)=>a+b,0)+sp*(t.length-1);let px=align==='center'?cx-tot/2:cx;[...t].forEach((c,i)=>{x.fillText(c,px,y);px+=ws[i]+sp});x.textAlign=ta}
 function tex(w,h,draw,srgb=true){const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');draw(x,w,h);const t=new THREE.CanvasTexture(c);if(srgb)t.encoding=THREE.sRGBEncoding;t.anisotropy=Math.min(8,R.capabilities.getMaxAnisotropy());return t}
-function heron(x,ink,fill,acc,tx,ty,s,hatch){
- x.save();x.translate(tx,ty);x.scale(s,s);
- if(acc){x.fillStyle=acc;x.fill(new Path2D(HERON.acc))}
- HERON.fill.forEach(d=>{const p=new Path2D(d);if(hatch){x.save();x.clip(p);x.strokeStyle=ink;x.lineWidth=1.1;for(let k=-120;k<120;k+=2.6){x.beginPath();x.moveTo(k,0);x.lineTo(k+100,100);x.stroke()}x.restore()}else{x.fillStyle=fill;x.fill(p)}x.strokeStyle=ink;x.lineWidth=.9;x.stroke(p)});
- HERON.line.forEach(([d,w])=>{x.strokeStyle=ink;x.lineWidth=w;x.lineCap='round';x.stroke(new Path2D(d))});
- x.fillStyle=ink;HERON.solid.forEach(d=>x.fill(new Path2D(d)));x.restore();
-}
 
 /* ---------- seal: round foil sticker ---------- */
 const EMOJI_FONT='"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
@@ -68,8 +60,10 @@ function emojiAt(x,e,cx,cy,size,flat){if(!flat){x.save();x.font=`${size}px ${EMO
  const c=document.createElement('canvas');c.width=c.height=Math.ceil(size*1.4);const y=c.getContext('2d');y.font=`${size}px ${EMOJI_FONT}`;y.textAlign='center';y.textBaseline='middle';y.fillText(e,c.width/2,c.height/2+size*.06);y.globalCompositeOperation='source-in';y.fillStyle=flat;y.fillRect(0,0,c.width,c.height);x.drawImage(c,cx-c.width/2,cy-c.height/2)}
 /* what the stamp shows */
 let stampImg=null,stampImgUrl='';
-function stampArt(){const v=L.stamp||'heron';if(v==='seal')return L.seal&&L.seal!=='heron'?{emoji:L.seal}:{heron:1};if(v.startsWith('emoji:'))return {emoji:v.slice(6)};
- if(v.startsWith('photo:')){const ph=L.photos[+v.slice(6)];if(!ph)return {heron:1};if(stampImgUrl!==ph.url){stampImgUrl=ph.url;stampImg=null;loadImg(ph.url).then(im=>{if(stampImgUrl===ph.url){stampImg=im;repaint();if(letterCv)drawLetter()}})}return stampImg?{img:stampImg}:{wait:1}}return {heron:1}}
+// letters sealed before the heron was removed still say 'heron'; they get the default seal instead
+const SEAL0='💌',sealOf=()=>L.seal&&L.seal!=='heron'?L.seal:SEAL0;
+function stampArt(){const v=L.stamp||'seal';if(v==='seal'||v==='heron')return {emoji:sealOf()};if(v.startsWith('emoji:'))return {emoji:v.slice(6)};
+ if(v.startsWith('photo:')){const ph=L.photos[+v.slice(6)];if(!ph)return {emoji:sealOf()};if(stampImgUrl!==ph.url){stampImgUrl=ph.url;stampImg=null;loadImg(ph.url).then(im=>{if(stampImgUrl===ph.url){stampImg=im;repaint();if(letterCv)drawLetter()}})}return stampImg?{img:stampImg}:{wait:1}}return {emoji:sealOf()}}
 function drawSeal(x,mode){
  const W=512,c=256,base=mode==='color'?PAL.seal:mode==='orm'?'rgb(255,45,240)':'#fff',ink=mode==='color'?PAL.sealInk:mode==='orm'?'rgb(0,200,0)':'#fff';
  x.fillStyle=mode==='mask'?'#000':'rgba(0,0,0,0)';x.fillRect(0,0,W,W);
@@ -80,7 +74,7 @@ function drawSeal(x,mode){
  x.fillStyle=ink;x.font='700 25px "Familjen Grotesk"';x.textAlign='center';x.textBaseline='middle';
  const txt='SEALED HELLO  ✦  DROP 03  ✦  BENGALURU  ✦  ';const step=Math.PI*2/txt.length;
  [...txt].forEach((ch,i)=>{x.save();x.translate(c,c);x.rotate(-Math.PI/2+i*step);x.translate(0,-174);x.fillText(ch,0,0);x.restore()});
- if(L.seal&&L.seal!=='heron'){if(mode==='orm')emojiAt(x,L.seal,c,c,190,'rgb(0,215,0)');else emojiAt(x,L.seal,c,c,190)}else heron(x,ink,ink,null,c-112,c-118,2.24,true);
+ if(mode==='orm')emojiAt(x,sealOf(),c,c,190,'rgb(0,215,0)');else emojiAt(x,sealOf(),c,c,190);
 }
 let sealCol,sealOrm,sealMask;
 
@@ -99,9 +93,9 @@ function cardFront(x,mode){
 }
 function stampAt(x,mode,X,Y,w,h,paper){
  const sc=w/120;x.save();x.translate(X,Y);x.scale(sc,sc);
- if(mode==='color'){x.fillStyle='#fff';x.fillRect(0,0,120,148);x.fillStyle=PAL.seal;x.fillRect(9,9,102,130);{const a=stampArt();if(a.emoji)emojiAt(x,a.emoji,60,74,62);else if(a.img){const im=a.img,k=Math.max(94/im.width,88/im.height);x.save();x.beginPath();x.rect(13,27,94,88);x.clip();x.drawImage(im,60-im.width*k/2,71-im.height*k/2,im.width*k,im.height*k);x.restore()}else if(!a.wait)heron(x,PAL.ink,PAL.env,PAL.envLight,16,28,.88,false)}
+ if(mode==='color'){x.fillStyle='#fff';x.fillRect(0,0,120,148);x.fillStyle=PAL.seal;x.fillRect(9,9,102,130);{const a=stampArt();if(a.emoji)emojiAt(x,a.emoji,60,74,62);else if(a.img){const im=a.img,k=Math.max(94/im.width,88/im.height);x.save();x.beginPath();x.rect(13,27,94,88);x.clip();x.drawImage(im,60-im.width*k/2,71-im.height*k/2,im.width*k,im.height*k);x.restore()}}
   x.strokeStyle=PAL.ink;x.lineWidth=1;x.strokeRect(9,9,102,130);x.fillStyle=PAL.ink;x.font='700 7.6px "Familjen Grotesk"';x.textAlign='center';spaced(x,'SEALED HELLO',60,20.5,1.4);
-  x.textAlign='left';x.font='700 23px "Familjen Grotesk"';x.fillText('5',22,134);x.font='700 10px "Familjen Grotesk"';x.fillText('₹',14,124);x.textAlign='right';x.font='700 6.4px "Familjen Grotesk"';x.fillText(stampArt().heron?'GREY HERON':'BY HAND',106,133)}
+  x.textAlign='left';x.font='700 23px "Familjen Grotesk"';x.fillText('5',22,134);x.font='700 10px "Familjen Grotesk"';x.fillText('₹',14,124);x.textAlign='right';x.font='700 6.4px "Familjen Grotesk"';x.fillText('BY HAND',106,133)}
  else{x.fillStyle='rgb(255,90,90)';x.fillRect(0,0,120,148)}
  x.fillStyle=paper;for(let px=5;px<120;px+=10){x.beginPath();x.arc(px,0,3.6,0,7);x.fill();x.beginPath();x.arc(px,148,3.6,0,7);x.fill()}for(let py=4;py<148;py+=10){x.beginPath();x.arc(0,py,3.6,0,7);x.fill();x.beginPath();x.arc(120,py,3.6,0,7);x.fill()}
  x.restore();
@@ -457,7 +451,7 @@ function nudge(){if(RM||nudging||drag||turning||faceUp==='front'||st==='dress'||
 
 
 /* ---------- the letter: content, sample media, composer, reader ---------- */
-const L={seal:'heron',stamp:'heron',font:'type',text:`Dear night owl,
+const L={seal:'💌',stamp:'seal',font:'type',text:`Dear night owl,
 
 I wasn't sure what to write first, so here's the honest version. For about a year I've been building tiny mechanical keyboards from kits. The third one is finished and it sounds like rain on a tin roof. I've put in a photo and a short clip, because describing a sound is hopeless.
 
@@ -535,7 +529,7 @@ async function uploadLetter(){const fd=new FormData();fd.append('meta',JSON.stri
  const j=await r.json().catch(()=>({}));if(r.status===413&&!j.error)throw new Error('Your letter and its files need to be under 4 MB in total. Try a shorter voice note or fewer photos.');if(!r.ok)throw new Error(j.error||'Your letter couldn\'t be saved. Please try again.');return j}
 function writeOwn(){if(hooks.onWriteOwn)hooks.onWriteOwn();else location.href='/sealed-hello'}
 /* a shared link opens as the recipient */
-async function loadShared(id){let r;try{r=await fetch('/api/letters/'+encodeURIComponent(id))}catch(e){return 'offline'}if(r.status===404)return false;if(!r.ok)return 'offline';let d;try{d=await r.json()}catch(e){return 'offline'}if(!d||typeof d.text!=='string')return 'offline';SHARED=d;L.from=typeof d.from==='string'?d.from:'';L.to=typeof d.to==='string'?d.to:'';L.lining=LINING[d.lining]?d.lining:'dither';L.seal=typeof d.seal==='string'?d.seal:'heron';L.stamp=typeof d.stamp==='string'?d.stamp:'heron';await applyAccent(d.accent||'#000ECC',{items:false});await applyLetterAccent(d.letterAccent||d.accent||'#000ECC',{items:false});
+async function loadShared(id){let r;try{r=await fetch('/api/letters/'+encodeURIComponent(id))}catch(e){return 'offline'}if(r.status===404)return false;if(!r.ok)return 'offline';let d;try{d=await r.json()}catch(e){return 'offline'}if(!d||typeof d.text!=='string')return 'offline';SHARED=d;L.from=typeof d.from==='string'?d.from:'';L.to=typeof d.to==='string'?d.to:'';L.lining=LINING[d.lining]?d.lining:'dither';L.seal=typeof d.seal==='string'?d.seal:'💌';L.stamp=typeof d.stamp==='string'?d.stamp:'heron';await applyAccent(d.accent||'#000ECC',{items:false});await applyLetterAccent(d.letterAccent||d.accent||'#000ECC',{items:false});
  L.text=d.text;L.font=d.font;L.photos=(d.photos||[]).map((url,i)=>({url,caption:(d.captions||[])[i]||''}));L.video=null;L.voices=[];
  if(d.voice){const pk=await peaks(d.voice);L.voices=[{url:d.voice,p:pk.p,dur:pk.dur}]}return true}
 
@@ -798,8 +792,8 @@ const API={
  async addVoice(f){if(L.voices.length>=1)return;if(f.size>3e6)throw new Error('The voice note needs to be under 3 MB. Try a shorter one.');const url=URL.createObjectURL(f),pk=await peaks(url);L.voices.push({url,p:pk.p,dur:pk.dur});emit()},
  voiceEl:(v,removable)=>voiceEl(v,removable),
  removeVoice(){L.voices=[];emit()},
- setSeal(v){L.seal=v||'heron';repaint();emit()},
- setStamp(v){L.stamp=v||'heron';repaint();if(letterCv)drawLetter();emit()},
+ setSeal(v){L.seal=v||'💌';repaint();emit()},
+ setStamp(v){L.stamp=v||'seal';repaint();if(letterCv)drawLetter();emit()},
  inspectEnvelope(){if(['sealed','desk','dress'].includes(st))inspect(envGroup)},
  putBack:()=>putBack(),
  resetView:()=>resetInspect(),
