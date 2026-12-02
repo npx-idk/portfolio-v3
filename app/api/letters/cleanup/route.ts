@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server"
 import { LIMITS } from "@/lib/letters/rules"
-import { blobToken } from "@/lib/letters/store"
+import { blobReady, blobToken } from "@/lib/letters/store"
 
 export const runtime = "nodejs"
 
@@ -14,7 +14,7 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 })
   }
   const token = blobToken()
-  if (!token) return NextResponse.json({ deleted: 0 })
+  if (!blobReady()) return NextResponse.json({ deleted: 0 })
 
   const { list, del } = await import("@vercel/blob")
   const cutoff = Date.now() - LIMITS.ttlSeconds * 1000

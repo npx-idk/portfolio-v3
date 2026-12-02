@@ -24,8 +24,10 @@ function envNamed(...names: string[]) {
 }
 const kvUrl = () => envNamed("KV_REST_API_URL", "UPSTASH_REDIS_REST_URL")
 const kvToken = () => envNamed("KV_REST_API_TOKEN", "UPSTASH_REDIS_REST_TOKEN")
+/** undefined for stores that sign in through Vercel (BLOB_STORE_ID); the Blob library handles those itself */
 export const blobToken = () => envNamed("BLOB_READ_WRITE_TOKEN")
-const remote = () => Boolean(kvUrl() && kvToken() && blobToken())
+export const blobReady = () => Boolean(blobToken() || envNamed("BLOB_STORE_ID"))
+const remote = () => Boolean(kvUrl() && kvToken() && blobReady())
 async function kvClient() {
   const { createClient } = await import("@vercel/kv")
   return createClient({ url: kvUrl()!, token: kvToken()! })
@@ -35,7 +37,7 @@ export class NotConfiguredError extends Error {}
 /** On Vercel without both stores, fail clearly instead of writing to a read-only disk. */
 function assertConfigured() {
   if (process.env.VERCEL && !remote()) {
-    const missing = [!kvUrl() && "KV_REST_API_URL", !kvToken() && "KV_REST_API_TOKEN", !blobToken() && "BLOB_READ_WRITE_TOKEN"].filter(Boolean).join(", ")
+    const missing = [!kvUrl() && "KV_REST_API_URL", !kvToken() && "KV_REST_API_TOKEN", !blobReady() && "BLOB_STORE_ID"].filter(Boolean).join(", ")
     console.error(`sealed hello letters: storage not configured (missing ${missing})`)
     throw new NotConfiguredError(missing)
   }
