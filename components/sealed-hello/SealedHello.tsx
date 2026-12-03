@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { SpeakerHigh, SpeakerSlash, ArrowCounterClockwise, CaretDown, CaretLeft, CaretRight, CaretUp, MagnifyingGlassPlus, Microphone, Stop, X } from "@phosphor-icons/react"
+import { SpeakerHigh, SpeakerSlash, ArrowCounterClockwise, CaretDown, CaretLeft, CaretRight, CaretUp, Microphone, Stop, X } from "@phosphor-icons/react"
 import { createRoot, type Root } from "react-dom/client"
 import AudioPlayer, { fmt } from "@/components/audio/AudioPlayer"
 import { Button } from "@/components/ui/button"
@@ -31,6 +31,7 @@ type Snapshot = {
   lining: string
   seal: string
   stamp: string
+  sealText: string
   font: "hand" | "book" | "type"
   from: string
   to: string
@@ -55,6 +56,7 @@ type Engine = {
   voiceEl(v: Voice, removable: boolean): HTMLElement
   removeVoice(): void
   setSeal(v: string): void
+  setSealText(v: string): void
   setStamp(v: string): void
   setEnvelopeControlsMinimised(m: boolean): void
   inspectEnvelope(): void
@@ -543,11 +545,6 @@ export default function SealedHello({ letterId, standalone = false }: { letterId
         >
           {snap?.muted ? <SpeakerSlash weight="bold" /> : <SpeakerHigh weight="bold" />}
         </Button>
-        {(snap?.st === "sealed" || snap?.st === "desk" || snap?.st === "dress") && (
-          <Button variant="outline" size="lg" id="lookBtn" disabled={snap.turning} onClick={() => engine?.inspectEnvelope()}>
-            <MagnifyingGlassPlus weight="bold" /> Look closer
-          </Button>
-        )}
         {!recipient && !writing && !dressing && snap?.st !== "busy" && !snap?.inspecting && (
           <>
             <Button variant="outline" size="lg" id="again" onClick={() => engine?.openAgain()}>Open again</Button>
@@ -717,6 +714,10 @@ export default function SealedHello({ letterId, standalone = false }: { letterId
                 presets={[...SEAL_EMOJI.map((e): [string, React.ReactNode, string] => [e, e, e])]}
                 onChange={(v) => engine.setSeal(v)}
               />
+              <div className="grid gap-1.5">
+                <Label htmlFor="sealTextIn" className="sh-label">Words round the seal</Label>
+                <Input id="sealTextIn" className="sh-name" maxLength={30} placeholder="Leave empty for a plain rim" autoComplete="off" value={snap.sealText} onChange={(e) => engine.setSealText(e.target.value)} />
+              </div>
               <EmojiChoice
                 id="stampPick"
                 label="Stamp"

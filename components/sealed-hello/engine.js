@@ -72,7 +72,8 @@ function drawSeal(x,mode){
  if(mode==='mask')return;
  x.strokeStyle=ink;x.lineWidth=5;x.beginPath();x.arc(c,c,202,0,Math.PI*2);x.stroke();x.lineWidth=2.5;x.beginPath();x.arc(c,c,146,0,Math.PI*2);x.stroke();
  x.fillStyle=ink;x.font='700 25px "Familjen Grotesk"';x.textAlign='center';x.textBaseline='middle';
- const txt='SEALED HELLO  ✦  DROP 03  ✦  BENGALURU  ✦  ';const step=Math.PI*2/txt.length;
+ // the writer's words go round the rim, repeated until they fill it
+ const words=(L.sealText||'').trim().toUpperCase(),unit=words+'  ✦  ';let txt=words?unit:'';while(txt&&txt.length+unit.length<=46)txt+=unit;const step=Math.PI*2/Math.max(1,txt.length);
  [...txt].forEach((ch,i)=>{x.save();x.translate(c,c);x.rotate(-Math.PI/2+i*step);x.translate(0,-174);x.fillText(ch,0,0);x.restore()});
  if(mode==='orm')emojiAt(x,sealOf(),c,c,190,'rgb(0,215,0)');else emojiAt(x,sealOf(),c,c,190);
 }
@@ -137,7 +138,11 @@ function drawFront(x,w,h,o={}){const FW=1024,FH=683;x.save();x.setTransform(w/FW
  x.textAlign='left';x.globalAlpha=.7;x.font='500 20px "JetBrains Mono"';spaced(x,'FOR',300,392,3,'left');x.globalAlpha=1;
  const toT=fitName(x,(L.to||'').trim()||'you',600,92,40,'"Caveat"');x.fillText(toT,296,474);
  x.globalAlpha=.45;x.lineWidth=2;x.strokeStyle=on;x.beginPath();x.moveTo(300,500);x.lineTo(920,500);x.stroke();x.globalAlpha=.6;
- x.font='500 18px "JetBrains Mono"';x.textAlign='right';spaced(x,'sealed-hello.post',FW-210,FH-58,1,'left');x.restore()}
+ x.globalAlpha=.85;x.font='500 20px "JetBrains Mono"';x.textAlign='right';const lw=x.measureText(LINK_TEXT).width,lx=FW-58,ly=FH-56;x.fillText(LINK_TEXT,lx,ly);x.globalAlpha=.5;x.fillRect(lx-lw,ly+7,lw,1.5);
+ LINK_BOX.splice(0,4,lx-lw-16,ly-28,lx+16,ly+18);x.restore()}
+// a link printed on the envelope front; overLink() hit-tests it through the texture's uv
+const LINK_URL='https://haridalavai.me',LINK_TEXT='haridalavai.me ↗',LINK_BOX=[0,0,0,0];let frontMesh=null;
+function overLink(){if(faceUp!=='front'||!frontMesh||!['sealed','desk','dress'].includes(st))return false;const h=ray.intersectObject(frontMesh,false)[0];if(!h||!h.uv)return false;const cx=h.uv.x*1024,cy=(1-h.uv.y)*683;return cx>=LINK_BOX[0]&&cx<=LINK_BOX[2]&&cy>=LINK_BOX[1]&&cy<=LINK_BOX[3]}
 let frontT=null,stampT=null;function refreshFront(){[[frontT,(x,w,h)=>drawFront(x,w,h,{stamp:false})],[stampT,drawStampTex]].forEach(([t,d])=>{if(!t)return;const c=t.image,x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);d(x,c.width,c.height);t.needsUpdate=true})}
 function drawStampTex(x,w,h){x.save();x.scale(w/STAMP[2],h/STAMP[3]);stampAt(x,'color',0,0,STAMP[2],STAMP[3],PAL.env);x.beginPath();x.rect(0,0,STAMP[2],STAMP[3]);x.clip();x.translate(-STAMP[0],-STAMP[1]);drawPostmark(x);x.restore()}
 function stampMaskTex(x,w,h){x.fillStyle='#000';x.fillRect(0,0,w,h);x.save();x.scale(w/120,h/148);x.fillStyle='#fff';x.fillRect(0,0,120,148);x.fillStyle='#000';for(let px=5;px<120;px+=10){x.beginPath();x.arc(px,0,3.6,0,7);x.fill();x.beginPath();x.arc(px,148,3.6,0,7);x.fill()}for(let py=4;py<148;py+=10){x.beginPath();x.arc(0,py,3.6,0,7);x.fill();x.beginPath();x.arc(120,py,3.6,0,7);x.fill()}x.restore()}
@@ -146,8 +151,7 @@ function stampMaskTex(x,w,h){x.fillStyle='#000';x.fillRect(0,0,w,h);x.save();x.s
 const EW=2.4,EH=1.6,VD=.92,FD=.98;
 function pocketTex(x,w,h){x.fillStyle=PAL.env;x.fillRect(0,0,w,h);grain(x,w,h,26);paperNoise(x,w,h);const vy=VD/EH*h;
  x.strokeStyle='rgba(0,0,40,.35)';x.lineWidth=3;x.beginPath();x.moveTo(0,0);x.lineTo(w/2,vy);x.lineTo(w,0);x.stroke();
- x.strokeStyle='rgba(0,0,40,.2)';x.lineWidth=2;x.beginPath();x.moveTo(0,h);x.lineTo(w*.43,vy+20);x.moveTo(w,h);x.lineTo(w*.57,vy+20);x.stroke();
- x.fillStyle=PAL.onEnv;x.globalAlpha=.78;x.font='500 19px "JetBrains Mono"';spaced(x,'sealed-hello.post',w-170,h-34,1);x.globalAlpha=1}
+ x.strokeStyle='rgba(0,0,40,.2)';x.lineWidth=2;x.beginPath();x.moveTo(0,h);x.lineTo(w*.43,vy+20);x.moveTo(w,h);x.lineTo(w*.57,vy+20);x.stroke();}
 function ditherTex(w0,h0){return (x,w,h)=>{x.fillStyle=PAL.lining;x.fillRect(0,0,w,h);const c=6;let s0=7;const r=()=>(s0=s0*16807%2147483647)/2147483647;
  for(let yy=0;yy<h;yy+=c)for(let xx=0;xx<w;xx+=c){const t=.5+.5*Math.sin(xx/w*6.2+yy/h*3.1)*Math.cos(yy/h*4.4);if(r()<t*.85){x.fillStyle=r()<.5?PAL.env:PAL.envLight;x.fillRect(xx,yy,c,c)}}}}
 const rng=seed=>{let s0=seed;return()=>(s0=s0*16807%2147483647)/2147483647};
@@ -203,7 +207,7 @@ function build(){
  // side and bottom walls join the back, lining and pocket, so the envelope reads as one closed piece of paper
  {const T=.006,Z0=-.022,Z1=.03,D=Z1-Z0,ZC=(Z0+Z1)/2;[[T,EH,-EW/2+T/2,0],[T,EH,EW/2-T/2,0],[EW,T,0,-EH/2+T/2]].forEach(([w,h,x,y])=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,D),slabMat);m.position.set(x,y,ZC);m.castShadow=true;m.receiveShadow=true;envGroup.add(m)})}
  // front (address side) faces down until the envelope is turned over
- frontT=ptex(1024,683,(x,w,h)=>drawFront(x,w,h,{stamp:false}));const front=new THREE.Mesh(new THREE.PlaneGeometry(EW,EH),paperM(frontT));front.rotation.y=Math.PI;front.position.z=-.0225;front.receiveShadow=true;envGroup.add(front);
+ frontT=ptex(1024,683,(x,w,h)=>drawFront(x,w,h,{stamp:false}));const front=frontMesh=new THREE.Mesh(new THREE.PlaneGeometry(EW,EH),paperM(frontT));front.rotation.y=Math.PI;front.position.z=-.0225;front.receiveShadow=true;envGroup.add(front);
  // the stamp is its own sticker, so it can be peeled like the seal
  STW=EW*STAMP[2]/1024;STH=EH*STAMP[3]/683;stampGeo=new THREE.PlaneGeometry(STW,STH,30,36);stampBase=stampGeo.attributes.position.array.slice();
  stampT=ptex(280,344,drawStampTex);const smask=tex(280,344,stampMaskTex,false);
@@ -378,6 +382,7 @@ function setRay(e){const r=canvas.getBoundingClientRect();ndc.set((e.clientX-r.l
 function onPlane(z){const p=new THREE.Plane(new THREE.Vector3(0,0,1),-z);return ray.ray.intersectPlane(p,new THREE.Vector3())}
 function hitEnv(){return ray.intersectObject(envGroup,true).length>0}
 canvas.addEventListener('pointerdown',e=>{audio();if(AC&&AC.state==='suspended')AC.resume();setRay(e);lastAct=performance.now();if(turning)return;if(st==='inspect'){if(insp&&!insp.leaving)inspPointer(e,true);return}
+ if(overLink()){drag={kind:'link',x0:e.clientX,y0:e.clientY,moved:0};canvas.setPointerCapture(e.pointerId);return}
  if(!stampOn&&!stampBusy&&stampGroup&&stampGroup.parent===scene&&ray.intersectObject(stampMesh,false).length){inspect(stampGroup);return}
  if(st!=='busy'&&st!=='sealed'&&sealGroup.parent===scene&&sealGroup.visible&&ray.intersectObject(sealGroup.userData.hit,false).length){inspect(sealGroup);return}
  if(faceUp==='front'&&(st==='sealed'||st==='desk')&&stampOn&&!stampBusy){const h=ray.intersectObject(stampMesh,false)[0];if(h){const l=stampGroup.worldToLocal(h.point.clone());stampGrab(l.x,l.y);drag={kind:'stamp',z:h.point.z,x0:e.clientX,y0:e.clientY,moved:0};canvas.setPointerCapture(e.pointerId);canvas.style.cursor='grabbing';lastT=performance.now();return}}
@@ -394,9 +399,10 @@ canvas.addEventListener('pointerdown',e=>{audio();if(AC&&AC.state==='suspended')
 canvas.addEventListener('pointermove',e=>{const r=canvas.getBoundingClientRect();ptr.x=(e.clientX-r.left)/r.width*2-1;ptr.y=-(e.clientY-r.top)/r.height*2+1;ptr.in=true;setRay(e);
  if(st==='inspect'){if(drag&&drag.kind==='insp')inspPointer(e,false);else canvas.style.cursor=insp&&ray.intersectObject(insp.obj,true).length?'grab':'zoom-out';return}
  if(!drag&&((!stampOn&&!stampBusy&&stampGroup&&stampGroup.parent===scene&&ray.intersectObject(stampMesh,false).length)||(st!=='busy'&&st!=='sealed'&&sealGroup.parent===scene&&sealGroup.visible&&ray.intersectObject(sealGroup.userData.hit,false).length))){canvas.style.cursor='zoom-in';return}
+ if(!drag&&overLink()){canvas.style.cursor='pointer';return}
  if(!drag){let over=false;if(faceUp==='front'&&stampOn&&!stampBusy&&(st==='sealed'||st==='desk')&&ray.intersectObject(stampMesh,false).length){canvas.style.cursor='grab';return}if(st==='sealed'&&faceUp==='front'){canvas.style.cursor=hitEnv()?'pointer':'default';return}if(st==='sealed')over=ray.intersectObject(sealGroup.userData.hit,false).length>0;else if(st==='open'||st==='pull')over=hitEnv();else if(st==='card')over=true;else if(st==='desk'){hovered=pickDesk();over=!!hovered}else if(st==='spull')over=hitEnv();else if(st==='peek'){const kids=items.filter(i=>i.inSleeve).map(i=>i.root);over=ray.intersectObjects(kids,true).length>0}canvas.style.cursor=over?(st==='card'||st==='desk'?'pointer':'grab'):((st==='sealed'||st==='dress')&&hitEnv()?'pointer':'default');return}
  lastAct=performance.now();const now=performance.now(),dt=Math.max(1,now-lastT)/1000;lastT=now;
- if(drag.kind==='flip'){drag.moved=Math.max(drag.moved,Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0));return}
+ if(drag.kind==='flip'||drag.kind==='link'){drag.moved=Math.max(drag.moved,Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0));return}
  if(drag.kind==='stamp'){drag.moved=Math.max(drag.moved,Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0));const p=onPlane(drag.z);if(!p)return;const l=stampGroup.worldToLocal(p),pd=(l.x-sS.x)*sD.x+(l.y-sS.y)*sD.y,f=Math.max(0,Math.min(stE*2+.2,pd*.5+.02)),sp=Math.abs(f-sF)/dt;setStampPeel(f);setLoop(peelG,Math.min(.5,sp*.9));if(Math.random()<Math.min(.9,sp*1.6))SFX.crackle();return}
  if(drag.kind==='spull'){const y=onPlane(.03).y;drag.moved=Math.max(drag.moved,Math.abs(y-drag.y0));const p=Math.max(0,Math.min(1,drag.p0+(y-drag.y0)/1.7)),sp=Math.abs(p-spull)/dt;spull=p;placeSleeve();setLoop(slideG,Math.min(.45,sp*.5));return}
  if(drag.kind==='desk'){drag.moved=Math.max(drag.moved,Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0));if(drag.moved>6){const p=onPlane(.02);if(p){drag.t.drag=true;drag.t.root.position.x=p.x+drag.ox;drag.t.root.position.y=p.y+drag.oy}}return}
@@ -405,7 +411,8 @@ canvas.addEventListener('pointermove',e=>{const r=canvas.getBoundingClientRect()
  else if(drag.kind==='flap'){const y=onPlane(.03).y;drag.moved=Math.max(drag.moved,Math.abs(y-drag.y0));const a=Math.max(0,Math.min(1,drag.a0+(y-drag.y0)/1.15));flapA=a;setFlap(a)}
  else if(drag.kind==='pull'){const y=onPlane(.03).y;drag.moved=Math.max(drag.moved,Math.abs(y-drag.y0));const p=Math.max(0,Math.min(1,drag.p0+(y-drag.y0)/1.75));const sp=Math.abs(p-pull)/dt;pull=p;placeCard();setLoop(slideG,Math.min(.45,sp*.5))}});
 function release(){if(!drag)return;const d=drag;drag=null;canvas.style.cursor='default';setLoop(peelG,0);setLoop(slideG,0);
- if(d.kind==='flip'){if(d.moved<10)turnOver()}
+ if(d.kind==='link'){if(d.moved<10)window.open(LINK_URL,'_blank','noopener')}
+ else if(d.kind==='flip'){if(d.moved<10)turnOver()}
  else if(d.kind==='stamp'){if(sF>stE*1.1)finishStamp();else{const f0=sF;tween(.38,k=>setStampPeel(f0*(1-k)),back);if(d.moved<10)turnOver()}}
  else if(d.kind==='peel'){if(pF>SR*1.1)finishPeel();else{const f0=pF;tween(.38,k=>setPeel(f0*(1-k)),back)}}
  else if(d.kind==='flap'&&d.dress){setFlapOpen(d.moved<.03?d.a0<.5:flapA>.5)}
@@ -517,11 +524,11 @@ $('#takeAll').onclick=()=>{if(st==='peek')takeAll()};$('#putDown').onclick=()=>{
 let afterSeal=null,SHARED=null;
 async function downscale(url){const im=await loadImg(url);if(!im)throw new Error("That photo format can't be read here. Try a JPEG or PNG.");const k=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
  return await new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error("That photo couldn't be prepared.")),'image/jpeg',.85))}
-L.accent='#000ECC';L.letterAccent='#000ECC';L.from='';L.to='';L.lining='dither';
+L.accent='#000ECC';L.letterAccent='#000ECC';L.from='';L.to='';L.lining='dither';L.sealText='SEALED HELLO';
 function drawInside(x,w,h){(LINING[L.lining]||LINING.dither)(x,w,h);x.save();x.fillStyle=PAL.env;x.beginPath();x.moveTo(0,h*.28);x.lineTo(w/2,h*.72);x.lineTo(w,h*.28);x.lineTo(w,h);x.lineTo(0,h);x.closePath();x.fill();
  x.strokeStyle='rgba(0,0,0,.18)';x.lineWidth=2;x.beginPath();x.moveTo(0,h*.28);x.lineTo(w/2,h*.72);x.lineTo(w,h*.28);x.stroke();x.restore()}
 function drawPreview(){emit()}
-async function uploadLetter(){const fd=new FormData();fd.append('meta',JSON.stringify({text:L.text,font:L.font,captions:L.photos.slice(0,3).map(p=>p.caption||''),accent:L.accent,letterAccent:L.letterAccent,from:L.from.trim(),to:L.to.trim(),lining:L.lining,seal:L.seal,stamp:L.stamp}));
+async function uploadLetter(){const fd=new FormData();fd.append('meta',JSON.stringify({text:L.text,font:L.font,captions:L.photos.slice(0,3).map(p=>p.caption||''),accent:L.accent,letterAccent:L.letterAccent,from:L.from.trim(),to:L.to.trim(),lining:L.lining,seal:L.seal,stamp:L.stamp,sealText:L.sealText}));
  const photos=L.photos.slice(0,3);for(let i=0;i<photos.length;i++)fd.append('photo'+i,await downscale(photos[i].url),'photo-'+i+'.jpg');
  if(L.voices[0]){const b=await (await fetch(L.voices[0].url)).blob();fd.append('voice',b,'voice')}
  let total=0;for(const [,v] of fd.entries())total+=typeof v==='string'?v.length:v.size;if(total>4.2e6)throw new Error('Your letter and its files need to be under 4 MB in total. Try a shorter voice note or fewer photos.');
@@ -529,7 +536,7 @@ async function uploadLetter(){const fd=new FormData();fd.append('meta',JSON.stri
  const j=await r.json().catch(()=>({}));if(r.status===413&&!j.error)throw new Error('Your letter and its files need to be under 4 MB in total. Try a shorter voice note or fewer photos.');if(!r.ok)throw new Error(j.error||'Your letter couldn\'t be saved. Please try again.');return j}
 function writeOwn(){if(hooks.onWriteOwn)hooks.onWriteOwn();else location.href='/sealed-hello'}
 /* a shared link opens as the recipient */
-async function loadShared(id){let r;try{r=await fetch('/api/letters/'+encodeURIComponent(id))}catch(e){return 'offline'}if(r.status===404)return false;if(!r.ok)return 'offline';let d;try{d=await r.json()}catch(e){return 'offline'}if(!d||typeof d.text!=='string')return 'offline';SHARED=d;L.from=typeof d.from==='string'?d.from:'';L.to=typeof d.to==='string'?d.to:'';L.lining=LINING[d.lining]?d.lining:'dither';L.seal=typeof d.seal==='string'?d.seal:'💌';L.stamp=typeof d.stamp==='string'?d.stamp:'heron';await applyAccent(d.accent||'#000ECC',{items:false});await applyLetterAccent(d.letterAccent||d.accent||'#000ECC',{items:false});
+async function loadShared(id){let r;try{r=await fetch('/api/letters/'+encodeURIComponent(id))}catch(e){return 'offline'}if(r.status===404)return false;if(!r.ok)return 'offline';let d;try{d=await r.json()}catch(e){return 'offline'}if(!d||typeof d.text!=='string')return 'offline';SHARED=d;L.from=typeof d.from==='string'?d.from:'';L.to=typeof d.to==='string'?d.to:'';L.lining=LINING[d.lining]?d.lining:'dither';L.seal=typeof d.seal==='string'?d.seal:'💌';L.sealText=typeof d.sealText==='string'?d.sealText:'SEALED HELLO';L.stamp=typeof d.stamp==='string'?d.stamp:'heron';await applyAccent(d.accent||'#000ECC',{items:false});await applyLetterAccent(d.letterAccent||d.accent||'#000ECC',{items:false});
  L.text=d.text;L.font=d.font;L.photos=(d.photos||[]).map((url,i)=>({url,caption:(d.captions||[])[i]||''}));L.video=null;L.voices=[];
  if(d.voice){const pk=await peaks(d.voice);L.voices=[{url:d.voice,p:pk.p,dur:pk.dur}]}return true}
 
@@ -777,7 +784,7 @@ Promise.race([Promise.all(fonts.map(f=>document.fonts.load(f))),new Promise(r=>s
 const API={
  get L(){return L},
  snapshot(){return {inspecting:!!insp,st,faceUp,flapOpen:flapA>.5,turning,stampOn,writing:writingFlag,shared:!!SHARED,muted,
-  accent:L.accent,letterAccent:L.letterAccent,lining:L.lining,seal:L.seal,stamp:L.stamp,font:L.font,from:L.from,to:L.to,text:L.text,
+  accent:L.accent,letterAccent:L.letterAccent,lining:L.lining,seal:L.seal,sealText:L.sealText,stamp:L.stamp,font:L.font,from:L.from,to:L.to,text:L.text,
   photos:L.photos.map(p=>({url:p.url,caption:p.caption||''})),voices:L.voices.slice()}},
  linings:LININGS,
  setText(t){L.text=t},
@@ -793,6 +800,7 @@ const API={
  voiceEl:(v,removable)=>voiceEl(v,removable),
  removeVoice(){L.voices=[];emit()},
  setSeal(v){L.seal=v||'💌';repaint();emit()},
+ setSealText(v){L.sealText=String(v).slice(0,30);repaint();emit()},
  setStamp(v){L.stamp=v||'seal';repaint();if(letterCv)drawLetter();emit()},
  inspectEnvelope(){if(['sealed','desk','dress'].includes(st))inspect(envGroup)},
  putBack:()=>putBack(),

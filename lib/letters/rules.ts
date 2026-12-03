@@ -17,6 +17,8 @@ export interface LetterMeta {
   seal: string
   /** "seal" | "emoji:<emoji>" | "photo:<0-2>" */
   stamp: string
+  /** words printed round the seal's rim; may be empty */
+  sealText: string
 }
 
 export interface StoredLetter extends LetterMeta {
@@ -36,6 +38,7 @@ export const LIMITS = {
   text: 5000,
   caption: 120,
   names: 40,
+  sealText: 30,
   ttlSeconds: 2_592_000, // 30 days
   perHour: 10,
 } as const
@@ -107,7 +110,10 @@ export function validateMeta(
     (typeof stamp === "string" && /^photo:[0-2]$/.test(stamp)) ||
     (typeof stamp === "string" && stamp.startsWith("emoji:") && isEmoji(stamp.slice(6)))
   if (!stampOk) return { ok: false, error: "Pick a stamp for your envelope." }
-  return { ok: true, meta: { text, font, captions, accent, letterAccent, from, to, lining, seal: seal as string, stamp: stamp as string } }
+  const sealText = o.sealText === undefined ? "SEALED HELLO" : o.sealText
+  if (typeof sealText !== "string" || sealText.trim().length > LIMITS.sealText)
+    return { ok: false, error: `The seal text can be up to ${LIMITS.sealText} characters.` }
+  return { ok: true, meta: { text, font, captions, accent, letterAccent, from, to, lining, seal: seal as string, stamp: stamp as string, sealText: sealText.trim() } }
 }
 
 type FileInfo = { type: string; size: number }
