@@ -69,16 +69,20 @@ const TYPE_BY_EXT: Record<string, string> = {
 }
 const extFor = (type: string) => EXT[type.split(";")[0]] ?? (type.startsWith("audio/") ? "audio" : "bin")
 
+/**
+ * Files are kept private in Blob and served by /api/letters/[id]/media/[name], the same address
+ * local development uses. Only someone with the letter's link can find them.
+ */
 async function putFile(id: string, name: string, file: File, origin: string): Promise<string> {
   if (remote()) {
     const { put } = await import("@vercel/blob")
-    const res = await put(`letters/${id}/${name}`, file, {
-      access: "public",
+    await put(`letters/${id}/${name}`, file, {
+      access: "private",
       contentType: file.type,
       addRandomSuffix: false,
       token: blobToken(),
     })
-    return res.url
+    return `${origin}/api/letters/${id}/media/${name}`
   }
   const dir = path.join(LOCAL_DIR, "media", id)
   await fs.mkdir(dir, { recursive: true })
@@ -154,12 +158,18 @@ export async function hitRateLimit(ip: string): Promise<boolean> {
   return n > LIMITS.perHour
 }
 
-/** Development only: read a stored file back. */
-export async function readLocalMedia(
+/** Read a stored photo or voice note back, from Blob in production or `.letters/media` locally. */
+export async function readMedia(
   id: string,
   name: string
 ): Promise<{ body: Buffer; type: string } | null> {
-  if (remote() || !/^[\w.-]+$/.test(name)) return null
+  if (!/^[\w.-]+$/.test(name)) return null
+  if (remote()) {
+    const { get } = await import("@vercel/blob")
+    const res = await get(`letters/${id}/${name}`, { access: "private", token: blobToken() })
+    if (!res || res.statusCode !== 200) return null
+    return { body: Buffer.from(await new Response(res.stream).arrayBuffer()), type: res.blob.contentType }
+  }
   try {
     const body = await fs.readFile(path.join(LOCAL_DIR, "media", id, name))
     const type = TYPE_BY_EXT[name.split(".").pop() ?? ""] ?? "application/octet-stream"
