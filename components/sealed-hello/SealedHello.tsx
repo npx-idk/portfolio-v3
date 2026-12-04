@@ -603,8 +603,8 @@ export default function SealedHello({ letterId, standalone = false }: { letterId
                 <div>
                   <Label className="sh-label">Attachments</Label>
                   <div className="flex flex-wrap gap-2">
-                    <Button variant="outline" size="lg" id="addPh" disabled={snap.photos.length >= 3} onClick={() => photoIn.current?.click()}>
-                      {snap.photos.length >= 3 ? "3 photos max" : "+ Photos"}
+                    <Button variant="outline" size="lg" id="addPh" disabled={snap.photos.length >= 4} onClick={() => photoIn.current?.click()}>
+                      {snap.photos.length >= 4 ? "4 photos max" : "+ Photos"}
                     </Button>
                     <Button variant="outline" size="lg" id="addVo" disabled={snap.voices.length >= 1} onClick={() => voiceIn.current?.click()}>
                       {snap.voices.length >= 1 ? "1 voice note max" : "+ Audio file"}
@@ -639,7 +639,7 @@ export default function SealedHello({ letterId, standalone = false }: { letterId
                       }}
                     />
                   </div>
-                  <p className="note">Up to 3 photos and one voice note (record up to 3 minutes, or add a file up to 3 MB), pinned to the letter. Anyone with the link can see them.</p>
+                  <p className="note">Up to 4 photos and one voice note (record up to 3 minutes, or add a file up to 3 MB), pinned to the letter. Anyone with the link can see them.</p>
                   <div className="att" id="att">
                     {snap.photos.length > 0 && (
                       <PhotoStrip>

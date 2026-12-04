@@ -522,15 +522,20 @@ function closeWriter(){writingFlag=false;setUi(PAL);emit()}
 function syncLetterSwatches(){}function syncSwatches(){}
 $('#takeAll').onclick=()=>{if(st==='peek')takeAll()};$('#putDown').onclick=()=>{if(st==='peek')closePeek()};
 let afterSeal=null,SHARED=null;
-async function downscale(url){const im=await loadImg(url);if(!im)throw new Error("That photo format can't be read here. Try a JPEG or PNG.");const k=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
- return await new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error("That photo couldn't be prepared.")),'image/jpeg',.85))}
+const MAX_PHOTOS=4;
+async function downscale(url,side=1600,q=.85){const im=await loadImg(url);if(!im)throw new Error("That photo format can't be read here. Try a JPEG or PNG.");const k=Math.min(1,side/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+ return await new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error("That photo couldn't be prepared.")),'image/jpeg',q))}
 L.accent='#000ECC';L.letterAccent='#000ECC';L.from='';L.to='';L.lining='dither';L.sealText='SEALED HELLO';
 function drawInside(x,w,h){(LINING[L.lining]||LINING.dither)(x,w,h);x.save();x.fillStyle=PAL.env;x.beginPath();x.moveTo(0,h*.28);x.lineTo(w/2,h*.72);x.lineTo(w,h*.28);x.lineTo(w,h);x.lineTo(0,h);x.closePath();x.fill();
  x.strokeStyle='rgba(0,0,0,.18)';x.lineWidth=2;x.beginPath();x.moveTo(0,h*.28);x.lineTo(w/2,h*.72);x.lineTo(w,h*.28);x.stroke();x.restore()}
 function drawPreview(){emit()}
-async function uploadLetter(){const fd=new FormData();fd.append('meta',JSON.stringify({text:L.text,font:L.font,captions:L.photos.slice(0,3).map(p=>p.caption||''),accent:L.accent,letterAccent:L.letterAccent,from:L.from.trim(),to:L.to.trim(),lining:L.lining,seal:L.seal,stamp:L.stamp,sealText:L.sealText}));
- const photos=L.photos.slice(0,3);for(let i=0;i<photos.length;i++)fd.append('photo'+i,await downscale(photos[i].url),'photo-'+i+'.jpg');
- if(L.voices[0]){const b=await (await fetch(L.voices[0].url)).blob();fd.append('voice',b,'voice')}
+async function uploadLetter(){const fd=new FormData();fd.append('meta',JSON.stringify({text:L.text,font:L.font,captions:L.photos.slice(0,MAX_PHOTOS).map(p=>p.caption||''),accent:L.accent,letterAccent:L.letterAccent,from:L.from.trim(),to:L.to.trim(),lining:L.lining,seal:L.seal,stamp:L.stamp,sealText:L.sealText}));
+ const photos=L.photos.slice(0,MAX_PHOTOS),voice=L.voices[0]?await (await fetch(L.voices[0].url)).blob():null;
+ // four photos and a long voice note can pass the upload limit, so shrink the photos further when they would
+ let blobs=[];for(const p of photos)blobs.push(await downscale(p.url));
+ const size=()=>fd.get('meta').length+(voice?voice.size:0)+blobs.reduce((a,b)=>a+b.size,0);
+ if(size()>4.2e6){blobs=[];for(const p of photos)blobs.push(await downscale(p.url,1100,.78))}
+ blobs.forEach((b,i)=>fd.append('photo'+i,b,'photo-'+i+'.jpg'));if(voice)fd.append('voice',voice,'voice');
  let total=0;for(const [,v] of fd.entries())total+=typeof v==='string'?v.length:v.size;if(total>4.2e6)throw new Error('Your letter and its files need to be under 4 MB in total. Try a shorter voice note or fewer photos.');
  let r;try{r=await fetch('/api/letters',{method:'POST',body:fd})}catch(e){throw new Error("Couldn't reach the site. Check your connection and try again.")}
  const j=await r.json().catch(()=>({}));if(r.status===413&&!j.error)throw new Error('Your letter and its files need to be under 4 MB in total. Try a shorter voice note or fewer photos.');if(!r.ok)throw new Error(j.error||'Your letter couldn\'t be saved. Please try again.');return j}
@@ -568,8 +573,8 @@ async function drawLetter(opts={}){const media=opts.media??(L.pack==='pinned'&&i
  for(;i<lines.length;i++){if(y>H-60)break;x.fillText(lines[i],70,y);y+=lines[i]===''?F.lh*.6:F.lh}
  if(i<lines.length){x.font='600 22px "Instrument Sans"';x.fillText('continued on the next page…',70,H-28)}
  PINS=[];
- if(media){const plan=[],P=[[812,205,290,.05],[808,862,280,-.05],[818,1532,290,.04]];let pi=0;
-  items.forEach((it,idx)=>{if(it.kind==='photo'&&pi<3)plan.push([idx,P[pi++]])});
+ if(media){const plan=[],P=[[812,205,290,.05],[808,862,280,-.05],[800,1190,280,.03],[818,1532,290,.04]];let pi=0;
+  items.forEach((it,idx)=>{if(it.kind==='photo'&&pi<P.length)plan.push([idx,P[pi++]])});
   const vi=items.findIndex(t=>t.kind==='voice');if(vi>=0)plan.push([vi,[800,528,330,-.03]]);
   const di=items.findIndex(t=>t.kind==='video');if(di>=0)plan.push([di,[796,1168,330,.03]]);
   plan.forEach(([idx,[cx,cy,w,r]])=>{const it=items[idx],src=it.cv,h=w*src.height/src.width;x.save();x.translate(cx,cy);x.rotate(r);x.fillStyle='rgba(20,20,30,.16)';x.fillRect(-w/2+7,-h/2+9,w,h);x.drawImage(src,-w/2,-h/2,w,h);
@@ -793,7 +798,7 @@ const API={
  setAccent:hex=>applyAccent(hex),
  setLining(k){if(LINING[k]){L.lining=k;repaint();emit()}},
  setName(k,v){if(k!=='from'&&k!=='to')return;L[k]=String(v).slice(0,40);refreshFront();emit()},
- addPhotos(files){for(const f of files){if(L.photos.length>=3)break;L.photos.push({url:URL.createObjectURL(f),caption:''})}emit()},
+ addPhotos(files){for(const f of files){if(L.photos.length>=MAX_PHOTOS)break;L.photos.push({url:URL.createObjectURL(f),caption:''})}emit()},
  removePhoto(i){L.photos.splice(i,1);emit()},
  setCaption(i,c){if(L.photos[i])L.photos[i].caption=c},
  async addVoice(f){if(L.voices.length>=1)return;if(f.size>3e6)throw new Error('The voice note needs to be under 3 MB. Try a shorter one.');const url=URL.createObjectURL(f),pk=await peaks(url);L.voices.push({url,p:pk.p,dur:pk.dur});emit()},

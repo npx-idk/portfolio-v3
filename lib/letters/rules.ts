@@ -15,7 +15,7 @@ export interface LetterMeta {
   lining: LetterLining
   /** one emoji */
   seal: string
-  /** "seal" | "emoji:<emoji>" | "photo:<0-2>" */
+  /** "seal" | "emoji:<emoji>" | "photo:<0-3>" */
   stamp: string
   /** words printed round the seal's rim; may be empty */
   sealText: string
@@ -31,7 +31,7 @@ export interface StoredLetter extends LetterMeta {
 }
 
 export const LIMITS = {
-  photos: 3,
+  photos: 4,
   voices: 1,
   fileBytes: 5_000_000,
   voiceBytes: 3_000_000,
@@ -107,7 +107,7 @@ export function validateMeta(
   const stamp = o.stamp === undefined ? "seal" : o.stamp
   const stampOk =
     stamp === "seal" ||
-    (typeof stamp === "string" && /^photo:[0-2]$/.test(stamp)) ||
+    (typeof stamp === "string" && /^photo:[0-3]$/.test(stamp)) ||
     (typeof stamp === "string" && stamp.startsWith("emoji:") && isEmoji(stamp.slice(6)))
   if (!stampOk) return { ok: false, error: "Pick a stamp for your envelope." }
   const sealText = o.sealText === undefined ? "SEALED HELLO" : o.sealText
