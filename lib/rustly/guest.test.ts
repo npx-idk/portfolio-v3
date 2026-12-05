@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { lookupForGuest, normalizeErrorCode } from "./guest"
+import { loadBackbone } from "./backbone"
+import { bookUrl, lookupForGuest, moduleReadings, normalizeErrorCode } from "./guest"
 
 describe("normalizeErrorCode", () => {
   it.each([
@@ -28,5 +29,39 @@ describe("lookupForGuest", () => {
   it("returns null with no input", () => {
     expect(lookupForGuest(undefined)).toBeNull()
     expect(lookupForGuest("")).toBeNull()
+  })
+})
+
+describe("bookUrl", () => {
+  it("drops a -part-N suffix from the anchor", () => {
+    expect(bookUrl("ch04-02-references-and-borrowing#mutable-references-part-2")).toBe(
+      "https://doc.rust-lang.org/book/ch04-02-references-and-borrowing.html#mutable-references",
+    )
+  })
+  it("links the chapter when there is no anchor", () => {
+    expect(bookUrl("ch01-01-installation")).toBe("https://doc.rust-lang.org/book/ch01-01-installation.html")
+  })
+})
+
+describe("moduleReadings", () => {
+  const modules = loadBackbone().modules
+  const ownership = modules.find((m) => m.id === "ownership-borrowing")!
+
+  it("keeps link text but drops book-relative link targets, comments and mdBook tags", () => {
+    for (const m of modules)
+      for (const r of moduleReadings(m)) expect(r.excerpt).not.toMatch(/\]\(|\]\[|^\[[^\]]+\]:|<!--|<\/?Listing|<span|<a id|\{\{#/m)
+  })
+
+  it("returns up to five unique book readings for the module", () => {
+    const readings = moduleReadings(ownership)
+    expect(readings.length).toBeGreaterThanOrEqual(1)
+    expect(readings.length).toBeLessThanOrEqual(5)
+    expect(readings.some((r) => r.url.includes("ch04"))).toBe(true)
+    expect(new Set(readings.map((r) => r.url)).size).toBe(readings.length)
+    for (const r of readings) {
+      expect(r.excerpt.length).toBeLessThanOrEqual(401)
+      expect((r.excerpt.match(/```/g)?.length ?? 0) % 2).toBe(0)
+      expect(r.url).toMatch(/^https:\/\/doc\.rust-lang\.org\/book\//)
+    }
   })
 })

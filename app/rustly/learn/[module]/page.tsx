@@ -1,14 +1,16 @@
-import { notFound } from "next/navigation"
+import { notFound, redirect } from "next/navigation"
 import { and, eq, max } from "drizzle-orm"
 import Chat from "@/components/rustly/Chat"
-import { requireUser } from "@/lib/rustly/auth"
-import { loadBackbone } from "@/lib/rustly/backbone"
+import GuestModule from "@/components/rustly/guest/GuestModule"
+import type { RustlyUser } from "@/lib/rustly/auth"
+import { loadBackbone, type Backbone, type Module } from "@/lib/rustly/backbone"
 import { getDb } from "@/lib/rustly/db/client"
 import { chatMessage } from "@/lib/rustly/db/schema"
 import { currentPosition, getCurrentPlan } from "@/lib/rustly/plan"
 import { overCap } from "@/lib/rustly/spend"
 import { getOrCreateThread, listNotes, loadMessages } from "@/lib/rustly/store"
 import type { TutorUIMessage } from "@/lib/rustly/tutor/agent"
+import { getViewer } from "@/lib/rustly/viewer"
 import { deleteNoteAction } from "./actions"
 
 const AWAY_MS = 2 * 24 * 60 * 60 * 1000
@@ -19,12 +21,19 @@ function awayLong(last: Date | string | null | undefined): boolean {
 }
 
 export default async function LearnPage({ params }: { params: Promise<{ module: string }> }) {
-  const user = await requireUser()
+  // The module id is checked before the session or the database is touched.
   const { module: moduleId } = await params
   const backbone = loadBackbone()
   const mod = backbone.modules.find((m) => m.id === moduleId)
   if (!mod) notFound()
 
+  const viewer = await getViewer()
+  if (!viewer) redirect("/rustly/signin")
+  if (viewer.kind === "guest") return <GuestModule mod={mod} />
+  return <LearnChat user={viewer.user} mod={mod} backbone={backbone} />
+}
+
+async function LearnChat({ user, mod, backbone }: { user: RustlyUser; mod: Module; backbone: Backbone }) {
   const db = await getDb()
   const thread = await getOrCreateThread(db, user.id, mod.id)
   const [messages, plan, position, budget, notes, [latest]] = await Promise.all([
