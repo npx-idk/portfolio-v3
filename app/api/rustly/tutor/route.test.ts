@@ -32,10 +32,11 @@ vi.mock("@/lib/rustly/tutor/agent", async (importOriginal) => {
 
 const { POST } = await import("./route")
 
-function streamingModel() {
+function streamingModel(chunkDelayInMs?: number) {
   return new MockLanguageModelV4({
     doStream: async () => ({
       stream: simulateReadableStream({
+        chunkDelayInMs,
         chunks: [
           { type: "text-start", id: "t1" },
           { type: "text-delta", id: "t1", delta: "A trait is like an interface." },
@@ -126,6 +127,27 @@ describe("POST /api/rustly/tutor", () => {
     await vi.waitFor(async () => {
       expect(await spentToday(state.db, "u1")).toBeCloseTo(0.0123, 6)
     })
+  })
+
+  it("finishes the run on the server when the client disconnects mid-reply", async () => {
+    state.model = streamingModel(30)
+    const res = await post({ moduleId: "getting-started", messages: [userMessage("what is a trait?")] })
+    const reader = res.body!.getReader()
+    await reader.read()
+    await reader.cancel()
+
+    const thread = await getOrCreateThread(state.db, "u1", "getting-started")
+    await vi.waitFor(
+      async () => {
+        const saved = await loadMessages(state.db, "u1", thread.id)
+        expect(saved.map((m) => m.role)).toEqual(["user", "assistant"])
+        expect(saved[1].parts).toContainEqual(
+          expect.objectContaining({ type: "text", text: "A trait is like an interface." }),
+        )
+        expect(await spentToday(state.db, "u1")).toBeCloseTo(0.0123, 6)
+      },
+      { timeout: 3000, interval: 50 },
+    )
   })
 
   it("caps the latest user message at 40,000 characters", async () => {

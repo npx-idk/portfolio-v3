@@ -1,4 +1,5 @@
 import {
+  consumeStream,
   createAgentUIStreamResponse,
   createUIMessageStream,
   createUIMessageStreamResponse,
@@ -143,7 +144,11 @@ export async function POST(req: Request): Promise<Response> {
     uiMessages: messages,
     originalMessages: messages,
     generateMessageId: generateId,
-    abortSignal: req.signal,
+    // No abortSignal, and a second reader on the stream: if the client leaves
+    // mid-reply the run still finishes on the server (within maxDuration), so
+    // every step reaches onStepEnd and onEnd saves the reply and the spend.
+    // Otherwise a disconnect would drop the reply and dodge the spend cap.
+    consumeSseStream: consumeStream,
     onStepEnd: (step) => {
       steps.push({ usage: step.usage, providerMetadata: step.providerMetadata })
     },
