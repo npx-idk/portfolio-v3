@@ -154,16 +154,22 @@ export const chatThread = pgTable(
   (t) => [unique("chat_thread_user_module").on(t.userId, t.moduleId)],
 )
 
-export const chatMessage = pgTable("chat_message", {
-  id: text("id").primaryKey(),
-  userId: userId(),
-  threadId: text("thread_id")
-    .notNull()
-    .references(() => chatThread.id, { onDelete: "cascade" }),
-  message: jsonb("message").notNull(), // UIMessage
-  position: integer("position").notNull(),
-  createdAt: createdAt(),
-})
+export const chatMessage = pgTable(
+  "chat_message",
+  {
+    id: text("id").primaryKey(),
+    userId: userId(),
+    threadId: text("thread_id")
+      .notNull()
+      .references(() => chatThread.id, { onDelete: "cascade" }),
+    // The UIMessage's own id; unique within a thread so saves can upsert.
+    messageId: text("message_id").notNull(),
+    message: jsonb("message").notNull(), // UIMessage
+    position: integer("position").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [unique("chat_message_thread_message").on(t.threadId, t.messageId)],
+)
 
 export const spendEvent = pgTable("spend_event", {
   id: text("id").primaryKey(),

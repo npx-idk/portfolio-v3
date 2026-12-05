@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto"
-import { and, desc, eq } from "drizzle-orm"
+import { and, asc, desc, eq, sql } from "drizzle-orm"
+import type { UIMessage } from "ai"
 import type { CargoResult } from "./cargo-output"
 import type { Db } from "./db/client"
-import { attempt, learnerNote, lessonProgress } from "./db/schema"
+import { attempt, chatMessage, chatThread, learnerNote, lessonProgress } from "./db/schema"
 import { currentPosition, getCurrentPlan } from "./plan"
 
 const RAW_CAP = 40_000
@@ -99,4 +100,84 @@ export async function getProgress(db: Db, userId: string) {
     lessonsTotal: lessons.length,
     recent,
   }
+}
+
+// --- Chat threads: one saved thread per (user, module) ---
+
+/** Safe to call concurrently: insert ... on conflict do nothing, then select. */
+export async function getOrCreateThread(
+  db: Db,
+  userId: string,
+  moduleId: string,
+): Promise<{ id: string }> {
+  await db
+    .insert(chatThread)
+    .values({ id: randomUUID(), userId, moduleId })
+    .onConflictDoNothing({ target: [chatThread.userId, chatThread.moduleId] })
+  const [row] = await db
+    .select({ id: chatThread.id })
+    .from(chatThread)
+    .where(and(eq(chatThread.userId, userId), eq(chatThread.moduleId, moduleId)))
+  return { id: row.id }
+}
+
+async function ownsThread(db: Db, userId: string, threadId: string): Promise<boolean> {
+  const rows = await db
+    .select({ id: chatThread.id })
+    .from(chatThread)
+    .where(and(eq(chatThread.id, threadId), eq(chatThread.userId, userId)))
+  return rows.length > 0
+}
+
+/** Messages in position order; [] if the thread is not this user's. */
+export async function loadMessages(
+  db: Db,
+  userId: string,
+  threadId: string,
+): Promise<UIMessage[]> {
+  const rows = await db
+    .select({ message: chatMessage.message })
+    .from(chatMessage)
+    .where(and(eq(chatMessage.threadId, threadId), eq(chatMessage.userId, userId)))
+    .orderBy(asc(chatMessage.position))
+  return rows.map((r) => r.message as UIMessage)
+}
+
+/**
+ * Upserts by the UIMessage's own id (stored in message_id, unique per thread;
+ * the row id is a fresh uuid). position = index in `messages`. Append/update
+ * only: messages missing from a later save are NOT deleted. Throws if the
+ * thread is not this user's. If an id repeats in one call, the last wins.
+ */
+export async function saveMessages(
+  db: Db,
+  userId: string,
+  threadId: string,
+  messages: UIMessage[],
+): Promise<void> {
+  if (!(await ownsThread(db, userId, threadId))) {
+    throw new Error("Thread not found")
+  }
+  const byId = new Map<string, { message: UIMessage; position: number }>()
+  messages.forEach((message, position) => byId.set(message.id, { message, position }))
+  if (byId.size === 0) return
+  await db
+    .insert(chatMessage)
+    .values(
+      [...byId.values()].map(({ message, position }) => ({
+        id: randomUUID(),
+        userId,
+        threadId,
+        messageId: message.id,
+        message,
+        position,
+      })),
+    )
+    .onConflictDoUpdate({
+      target: [chatMessage.threadId, chatMessage.messageId],
+      set: {
+        message: sql`excluded.message`,
+        position: sql`excluded.position`,
+      },
+    })
 }
