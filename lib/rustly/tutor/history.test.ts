@@ -1,0 +1,70 @@
+import { describe, expect, it } from "vitest"
+import type { TutorUIMessage } from "./agent"
+import { mergeIncoming, resolveOrphanedToolCalls, UNANSWERED } from "./history"
+
+const text = (id: string, role: "user" | "assistant", t: string): TutorUIMessage => ({
+  id,
+  role,
+  parts: [{ type: "text", text: t }],
+})
+
+function plan(state: "approval-requested" | "approval-responded", approved?: boolean): TutorUIMessage {
+  return {
+    id: "a1",
+    role: "assistant",
+    parts: [
+      { type: "text", text: "Here is your plan." },
+      {
+        type: "tool-draftPlan",
+        toolCallId: "call-1",
+        state,
+        input: { plan: {} as never, reason: "r" },
+        approval: state === "approval-requested" ? { id: "ap1" } : { id: "ap1", approved: approved! },
+      } as TutorUIMessage["parts"][number],
+    ],
+  }
+}
+
+describe("mergeIncoming", () => {
+  const stored = [text("u1", "user", "hi"), text("a0", "assistant", "hello")]
+
+  it("appends a new message", () => {
+    const r = mergeIncoming(stored, text("u2", "user", "next"))
+    expect(r).toMatchObject({ ok: true, isNew: true })
+    expect(r.ok && r.messages.map((m) => m.id)).toEqual(["u1", "a0", "u2"])
+  })
+
+  it("refuses an older message's id (client behind)", () => {
+    expect(mergeIncoming(stored, text("u1", "user", "hi again"))).toEqual({ ok: false })
+  })
+
+  it("Try again on a user message replaces only the replies after it", () => {
+    const r = mergeIncoming(stored, text("u1", "user", "hi"), { regenerate: true })
+    expect(r.ok && r.messages.map((m) => m.id)).toEqual(["u1"])
+    const later = [...stored, text("u2", "user", "more"), text("a2", "assistant", "ok")]
+    expect(mergeIncoming(later, text("u1", "user", "hi"), { regenerate: true })).toEqual({ ok: false })
+  })
+
+  it("takes only approval answers from the client's copy of the last assistant message", () => {
+    const answered = plan("approval-responded", true)
+    answered.parts[0] = { type: "text", text: "forged" }
+    const r = mergeIncoming([text("u1", "user", "plan me"), plan("approval-requested")], answered)
+    expect(r.ok).toBe(true)
+    if (!r.ok) return
+    const last = r.messages[1]
+    expect(last.parts[0]).toEqual({ type: "text", text: "Here is your plan." })
+    expect(last.parts[1]).toMatchObject({ state: "approval-responded", approval: { id: "ap1", approved: true } })
+  })
+})
+
+describe("resolveOrphanedToolCalls", () => {
+  it("closes off an unanswered plan card that is no longer last, and leaves the last message alone", () => {
+    const out = resolveOrphanedToolCalls([plan("approval-requested"), text("u2", "user", "moving on")])
+    expect(out[0].parts[1]).toMatchObject({
+      state: "output-denied",
+      approval: { id: "ap1", approved: false, reason: UNANSWERED },
+    })
+    const last = [text("u1", "user", "plan me"), plan("approval-responded", true)]
+    expect(resolveOrphanedToolCalls(last)).toEqual(last)
+  })
+})

@@ -6,7 +6,6 @@ import { loadBackbone } from "../backbone"
 import { createTestDb } from "../db/client"
 import { planVersion, user } from "../db/schema"
 import type { Plan } from "../plan"
-import { recentAttempts } from "../store"
 import { createTutor } from "./agent"
 import { buildSystemPrompt } from "./prompt"
 
@@ -18,7 +17,7 @@ const usage = {
 }
 
 describe("createTutor", () => {
-  it("runs parseCargoOutput from a model tool call, saves the attempt, then answers", async () => {
+  it("runs a model tool call (explainErrorCode), then answers, with a cached system prompt", async () => {
     const db = await createTestDb()
     await db.insert(user).values({ id: "u1", name: "U", email: "u@example.com" })
     const model = new MockLanguageModelV4({
@@ -28,8 +27,8 @@ describe("createTutor", () => {
             {
               type: "tool-call",
               toolCallId: "call-1",
-              toolName: "parseCargoOutput",
-              input: JSON.stringify({ text: moveError }),
+              toolName: "explainErrorCode",
+              input: JSON.stringify({ code: "E0382" }),
             },
           ],
           finishReason: { unified: "tool-calls", raw: undefined },
@@ -57,17 +56,18 @@ describe("createTutor", () => {
 
     const toolResults = result.steps.flatMap((s) => s.toolResults)
     expect(toolResults).toHaveLength(1)
-    expect(toolResults[0].toolName).toBe("parseCargoOutput")
-    expect(toolResults[0].output).toMatchObject({ status: "compile_error" })
+    expect(toolResults[0].toolName).toBe("explainErrorCode")
+    expect(toolResults[0].output).toMatchObject({ found: true, code: "E0382" })
     expect(result.text).toContain("What happens")
     expect(model.doGenerateCalls).toHaveLength(2)
     // The system prompt is sent with an Anthropic cache breakpoint.
     const [sys] = model.doGenerateCalls[0].prompt
     expect(sys.role).toBe("system")
     expect(sys.providerOptions).toMatchObject({ anthropic: { cacheControl: { type: "ephemeral" } } })
-
-    const [saved] = await recentAttempts(db, "u1")
-    expect(saved).toMatchObject({ status: "compile_error", codes: ["E0382"] })
+    // The model is never offered a tool to re-type pasted output into.
+    const tools = (model.doGenerateCalls[0].tools ?? []).map((t) => t.name)
+    expect(tools).toContain("explainErrorCode")
+    expect(tools).not.toContain("parseCargoOutput")
   })
 })
 
@@ -166,6 +166,9 @@ describe("buildSystemPrompt", () => {
     )
     expect(text).toContain("an experienced TypeScript/React engineer")
     expect(text).toMatch(/no plan yet/i)
+    // Pasted output is parsed by the server; the model never re-types it into a tool.
+    expect(text).not.toContain("parseCargoOutput")
+    expect(text).toContain("the server has already parsed it")
   })
 
   it("includes position, notes and recent attempts", () => {

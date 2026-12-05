@@ -1,0 +1,115 @@
+import type { TutorUIMessage } from "./agent"
+
+type Part = TutorUIMessage["parts"][number]
+type ToolPart = Extract<Part, { type: `tool-${string}` } | { type: "dynamic-tool" }>
+
+function isToolPart(part: Part): part is ToolPart {
+  return part.type === "dynamic-tool" || part.type.startsWith("tool-")
+}
+
+export type Merge =
+  | { ok: true; messages: TutorUIMessage[]; isNew: boolean }
+  | { ok: false }
+
+/**
+ * Applies the learner's approval answers from `incoming` onto the stored copy
+ * of the same assistant message. The client may only answer approvals; every
+ * other part comes from the server's copy (it may be more complete than the
+ * client's, e.g. after a dropped stream).
+ */
+function applyApprovals(stored: TutorUIMessage, incoming: TutorUIMessage): TutorUIMessage {
+  const answers = new Map<string, { approved: boolean; reason?: string }>()
+  for (const p of incoming.parts) {
+    if (isToolPart(p) && p.state === "approval-responded") {
+      answers.set(p.approval.id, { approved: p.approval.approved, reason: p.approval.reason })
+    }
+  }
+  const parts = stored.parts.map((p): Part => {
+    if (!isToolPart(p) || p.state !== "approval-requested") return p
+    const answer = answers.get(p.approval.id)
+    if (!answer) return p
+    return { ...p, state: "approval-responded", approval: { ...p.approval, ...answer } } as Part
+  })
+  return { ...stored, parts }
+}
+
+/**
+ * The server owns the thread. The client sends only its newest message:
+ * - a new id is appended;
+ * - the id of the stored thread's last message replaces it (a retried user
+ *   message, or the assistant message carrying plan-card answers);
+ * - "Try again" (`regenerate`) on a user message replaces the assistant
+ *   replies after it, and only those;
+ * - any other id of an older message means the client is behind (another tab
+ *   or device has added messages since): `ok: false`, nothing changes.
+ * No other stored message is ever dropped.
+ */
+export function mergeIncoming(
+  stored: TutorUIMessage[],
+  incoming: TutorUIMessage,
+  opts: { regenerate?: boolean } = {},
+): Merge {
+  const at = stored.findIndex((m) => m.id === incoming.id)
+  if (at === -1) return { ok: true, messages: [...stored, incoming], isNew: true }
+  if (at !== stored.length - 1) {
+    const repliesOnly = stored.slice(at + 1).every((m) => m.role === "assistant")
+    if (opts.regenerate && incoming.role === "user" && stored[at].role === "user" && repliesOnly) {
+      return { ok: true, messages: [...stored.slice(0, at), incoming], isNew: false }
+    }
+    return { ok: false }
+  }
+  const prev = stored[at]
+  if (prev.role !== incoming.role) return { ok: false }
+  const next = incoming.role === "assistant" ? applyApprovals(prev, incoming) : incoming
+  return { ok: true, messages: [...stored.slice(0, at), next], isNew: false }
+}
+
+export const UNANSWERED =
+  "The learner moved on without answering, so the plan was not saved. Offer it again if it still fits."
+export const NOT_RUN = "This step was interrupted before it ran, so nothing was saved. Run it again if it is still needed."
+
+/**
+ * Tool calls that never got a result, in any message but the last, become a
+ * finished denied or failed call; half-streamed calls are dropped. The AI SDK
+ * only runs approved tools found in the last message, and refuses a history
+ * where a tool call has no result before a later message
+ * (MissingToolResultsError), so without this one unanswered plan card would
+ * break the thread for good.
+ */
+export function resolveOrphanedToolCalls(messages: TutorUIMessage[]): TutorUIMessage[] {
+  return messages.map((message, i) => {
+    if (i === messages.length - 1 || message.role !== "assistant") return message
+    let changed = false
+    const parts: Part[] = []
+    for (const p of message.parts) {
+      if (!isToolPart(p)) {
+        parts.push(p)
+        continue
+      }
+      switch (p.state) {
+        case "input-streaming":
+          changed = true
+          break
+        case "input-available":
+          changed = true
+          parts.push({ ...p, state: "output-error", errorText: NOT_RUN } as Part)
+          break
+        case "approval-requested":
+        case "approval-responded": {
+          // An approved call that never ran saved nothing either: say so.
+          const reason = p.state === "approval-responded" && !p.approval.approved ? p.approval.reason : undefined
+          changed = true
+          parts.push({
+            ...p,
+            state: "output-denied",
+            approval: { id: p.approval.id, approved: false, reason: reason ?? (p.state === "approval-requested" ? UNANSWERED : NOT_RUN) },
+          } as Part)
+          break
+        }
+        default:
+          parts.push(p)
+      }
+    }
+    return changed ? { ...message, parts } : message
+  })
+}

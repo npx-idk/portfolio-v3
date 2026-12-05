@@ -1,7 +1,6 @@
 import { tool, type ToolApprovalStatus } from "ai"
 import { z } from "zod"
 import { loadBackbone, type Backbone } from "../backbone"
-import { parseCargoOutput, type CargoResult } from "../cargo-output"
 import { lookupErrorCode, searchCorpus } from "../corpus"
 import type { Db } from "../db/client"
 import {
@@ -13,11 +12,10 @@ import {
   validatePlan,
   type Plan,
 } from "../plan"
-import { addNote, getProgress, listNotes, saveAttempt } from "../store"
+import { addNote, getProgress, listNotes } from "../store"
 
 export type TutorContext = { db: Db; userId: string; moduleId: string }
 
-const MAX_DIAGNOSTICS = 5
 const MAX_LESSON_HITS = 5
 
 const draftPlanInput = z.object({
@@ -107,18 +105,6 @@ export function tutorTools(ctx: TutorContext, backbone: Backbone = loadBackbone(
       execute: async ({ code }) => {
         const hit = lookupErrorCode(code)
         return hit ? { found: true as const, ...hit } : { found: false as const }
-      },
-    }),
-
-    parseCargoOutput: tool({
-      description:
-        "Parse pasted cargo/rustc output (build, test or run) into status, per-test results and diagnostics. Saves the attempt against the current lesson.",
-      inputSchema: z.object({ text: z.string().describe("The pasted output, verbatim") }),
-      execute: async ({ text }): Promise<CargoResult> => {
-        const result = parseCargoOutput(text)
-        const position = await currentPosition(db, userId)
-        await saveAttempt(db, userId, { lessonId: position?.lesson.id ?? null, result, raw: text })
-        return { ...result, diagnostics: result.diagnostics.slice(0, MAX_DIAGNOSTICS) }
       },
     }),
 

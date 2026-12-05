@@ -21,6 +21,15 @@ const MAX_CHARS = 40_000
 const HEAD_CHARS = 30_000
 const TAIL_CHARS = 10_000
 
+/**
+ * Keeps the first `head` and last `tail` characters of a long text, joined by
+ * a newline, so both the first errors and the closing summary survive.
+ */
+export function capHeadTail(text: string, head = HEAD_CHARS, tail = TAIL_CHARS): string {
+  if (text.length <= head + tail) return text
+  return text.slice(0, head) + "\n" + text.slice(text.length - tail)
+}
+
 const ANSI = /\x1b\[[0-9;?]*[ -/]*[@-~]/g
 
 const HEADER = /^(error|warning)(?:\[(E\d{4})\])?: (.+)$/
@@ -49,7 +58,7 @@ export function parseCargoOutput(input: string): CargoResult {
   let truncated = false
   if (text.length > MAX_CHARS) {
     truncated = true
-    text = text.slice(0, HEAD_CHARS) + "\n" + text.slice(text.length - TAIL_CHARS)
+    text = capHeadTail(text)
   }
   const allLines = text.split("\n")
   // Anything after the program starts running (or tests start) is the program's

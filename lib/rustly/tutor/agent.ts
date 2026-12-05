@@ -1,6 +1,8 @@
-import { isStepCount, ToolLoopAgent, type InferAgentUIMessage, type LanguageModel } from "ai"
+import { isStepCount, ToolLoopAgent, type InferUITools, type LanguageModel, type UIMessage } from "ai"
+import type { CargoResult } from "../cargo-output"
 import { loadBackbone } from "../backbone"
-import { draftPlanApproval, tutorTools, type TutorContext } from "./tools"
+import { looksLikeOutput } from "./paste"
+import { draftPlanApproval, tutorTools, type TutorContext, type TutorTools } from "./tools"
 
 export type { TutorContext } from "./tools"
 
@@ -8,19 +10,9 @@ export const TEACH_MODEL = "anthropic/claude-sonnet-5-5"
 export const ERROR_MODEL = "anthropic/claude-haiku-5-5"
 export type TutorModelId = typeof TEACH_MODEL | typeof ERROR_MODEL
 
-/** Signs that a message is pasted compiler, test or program output. */
-const OUTPUT_PATTERNS = [
-  /^\s*(error|warning)(\[E\d{4}\])?: /m,
-  /^\s*--> .+:\d+:\d+/m,
-  /^\s*(Compiling|Finished|Running) /m,
-  /^test result: /m,
-  /^running \d+ tests?/m,
-  /thread '[^']*' panicked at/,
-  /(cargo|rustc|rustup): command not found|command not found: (cargo|rustc|rustup)/,
-]
-
+/** Haiku when the latest user message is pasted compiler, test or program output. */
 export function pickModel(lastUserText: string): TutorModelId {
-  return OUTPUT_PATTERNS.some((re) => re.test(lastUserText)) ? ERROR_MODEL : TEACH_MODEL
+  return looksLikeOutput(lastUserText) ? ERROR_MODEL : TEACH_MODEL
 }
 
 export const MAX_STEPS = 8
@@ -47,4 +39,7 @@ export function createTutor(
 }
 
 export type Tutor = ReturnType<typeof createTutor>
-export type TutorUIMessage = InferAgentUIMessage<Tutor>
+
+/** Data parts the route adds to a reply. `cargo`: the server's parse of a pasted output (compacted). */
+export type TutorDataParts = { cargo: CargoResult }
+export type TutorUIMessage = UIMessage<unknown, TutorDataParts, InferUITools<TutorTools>>

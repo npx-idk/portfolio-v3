@@ -4,7 +4,7 @@ import remarkGfm from "remark-gfm"
 import Mascot from "@/components/mascot/Mascot"
 import type { TutorUIMessage } from "@/lib/rustly/tutor/agent"
 import PlanCard, { type ModuleInfo } from "./PlanCard"
-import ToolCard, { type TutorToolPart } from "./ToolCard"
+import ToolCard, { CargoCard, type TutorToolPart } from "./ToolCard"
 
 const markdownComponents: Components = {
   a: ({ href, title, children }) => (
@@ -63,6 +63,7 @@ export default function MessageView({
           if (part.type === "text") {
             return part.text ? <Markdown key={i} text={part.text} /> : null
           }
+          if (part.type === "data-cargo") return <CargoCard key={part.id ?? i} result={part.data} />
           if (!isToolPart(part)) return null
           if (part.type === "tool-draftPlan" && part.state === "approval-requested") {
             const approvalId = part.approval.id

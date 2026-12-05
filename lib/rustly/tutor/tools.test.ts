@@ -5,7 +5,6 @@ import { loadBackbone } from "../backbone"
 import { createTestDb } from "../db/client"
 import { planVersion, user } from "../db/schema"
 import { savePlanVersion, type Plan } from "../plan"
-import { recentAttempts } from "../store"
 import { pickModel } from "./agent"
 import { draftPlanApproval, tutorTools } from "./tools"
 
@@ -57,26 +56,9 @@ function planMissingModule(): Plan {
 }
 
 describe("tutor tools", () => {
-  it("parseCargoOutput saves an attempt against the current lesson and returns the result", async () => {
-    const { db, ctx } = await setup()
-    await savePlanVersion(db, "u1", makePlan(), "first plan", backbone)
-    const result = await run(tutorTools(ctx).parseCargoOutput, { text: moveError })
-    expect(result.status).toBe("compile_error")
-    expect(result.diagnostics.length).toBeLessThanOrEqual(5)
-    const [saved] = await recentAttempts(db, "u1")
-    expect(saved.status).toBe("compile_error")
-    expect(saved.lessonId).toBe("getting-started-1")
-    expect(saved.codes).toEqual(["E0382"])
-  })
-
-  it("parseCargoOutput caps diagnostics at 5", async () => {
+  it("has no tool that takes pasted output: the route parses pastes itself", async () => {
     const { ctx } = await setup()
-    const many = Array.from(
-      { length: 8 },
-      (_, i) => `warning: unused variable: \`x${i}\`\n --> src/main.rs:${i + 1}:9\n`,
-    ).join("\n")
-    const result = await run(tutorTools(ctx).parseCargoOutput, { text: many })
-    expect(result.diagnostics).toHaveLength(5)
+    expect(Object.keys(tutorTools(ctx))).not.toContain("parseCargoOutput")
   })
 
   it("explainErrorCode finds E0382 and reports unknown codes", async () => {

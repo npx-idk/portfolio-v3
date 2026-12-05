@@ -25,19 +25,29 @@ function latestReaction(messages: TutorUIMessage[]): Reaction | null {
     if (part.type === "tool-completeLesson" && part.state === "output-available" && part.output.ok) {
       return { key: part.toolCallId, kind: "lesson" }
     }
-    if (part.type === "tool-parseCargoOutput" && part.state === "output-available") {
-      const { status } = part.output
-      if (status === "pass") return { key: part.toolCallId, kind: "pass" }
-      if (status === "compile_error" || status === "fail") return { key: part.toolCallId, kind: "trouble" }
+    // The route's parse of a pasted output, at the top of the reply.
+    if (part.type === "data-cargo") {
+      const { status } = part.data
+      const key = part.id ?? `cargo-${last.id}`
+      if (status === "pass") return { key, kind: "pass" }
+      if (status === "compile_error" || status === "fail") return { key, kind: "trouble" }
       return null
     }
   }
   return null
 }
 
-function hasPendingApproval(messages: TutorUIMessage[]): boolean {
+/**
+ * The plan card is waiting for an answer. An answered card whose plan hasn't
+ * been saved yet ('approval-responded') only locks the composer while that
+ * answer is being sent; after an error the composer stays usable, and the
+ * server closes off the unsaved call if the learner moves on.
+ */
+function hasPendingApproval(messages: TutorUIMessage[], sending: boolean): boolean {
   const last = messages.at(-1)
-  return !!last?.parts.some((p) => "state" in p && p.state === "approval-requested")
+  return !!last?.parts.some(
+    (p) => "state" in p && (p.state === "approval-requested" || (sending && p.state === "approval-responded")),
+  )
 }
 
 /** Route errors arrive as `{"error": "..."}` bodies; stream errors as plain text. */
@@ -83,7 +93,15 @@ export default function Chat({
 }) {
   const router = useRouter()
   const [transport] = useState(
-    () => new DefaultChatTransport<TutorUIMessage>({ api: "/api/rustly/tutor", body: { moduleId } }),
+    () =>
+      new DefaultChatTransport<TutorUIMessage>({
+        api: "/api/rustly/tutor",
+        // The server owns the thread: send only the newest message (a new user
+        // message, or the assistant message carrying plan-card answers).
+        prepareSendMessagesRequest: ({ messages, trigger }) => ({
+          body: { moduleId, message: messages.at(-1), trigger },
+        }),
+      }),
   )
   const { messages, sendMessage, addToolApprovalResponse, status, error, regenerate, clearError } =
     useChat<TutorUIMessage>({
@@ -114,7 +132,7 @@ export default function Chat({
     const t = setTimeout(() => setCelebrated(reactionKey), HAPPY_MS)
     return () => clearTimeout(t)
   }, [celebrating, reactionKey, busy])
-  const pending = hasPendingApproval(messages)
+  const pending = hasPendingApproval(messages, busy)
 
   let mascot: MascotState = "idle"
   if (status === "submitted") mascot = "thinking"

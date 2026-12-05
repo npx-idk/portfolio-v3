@@ -1,12 +1,11 @@
 import { randomUUID } from "node:crypto"
 import { and, asc, desc, eq, notInArray, sql } from "drizzle-orm"
 import type { UIMessage } from "ai"
-import type { CargoResult } from "./cargo-output"
+import { capHeadTail, type CargoResult } from "./cargo-output"
 import type { Db } from "./db/client"
 import { attempt, chatMessage, chatThread, learnerNote, lessonProgress } from "./db/schema"
 import { currentPosition, getCurrentPlan } from "./plan"
 
-const RAW_CAP = 40_000
 const NOTE_MAX = 280
 
 export type RecentAttempt = {
@@ -35,7 +34,8 @@ export async function saveAttempt(
     source: "paste",
     status,
     summary: input.result,
-    raw: input.raw.slice(0, RAW_CAP),
+    // First 30k + last 10k characters: keeps the closing summary of a long paste.
+    raw: capHeadTail(input.raw),
   })
   return id
 }

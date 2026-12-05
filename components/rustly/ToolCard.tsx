@@ -1,4 +1,4 @@
-import type { Diagnostic } from "@/lib/rustly/cargo-output"
+import type { CargoResult, Diagnostic } from "@/lib/rustly/cargo-output"
 import type { TutorUIMessage } from "@/lib/rustly/tutor/agent"
 
 type Part = TutorUIMessage["parts"][number]
@@ -19,7 +19,6 @@ const RUNNING: Record<string, string> = {
   saveLearnerNote: "Saving a note…",
   searchCurriculum: "Searching the course…",
   explainErrorCode: "Looking up the error…",
-  parseCargoOutput: "Reading the output…",
   draftPlan: "Drafting your plan…",
   completeLesson: "Marking the lesson done…",
 }
@@ -30,33 +29,33 @@ const FAILED: Record<string, string> = {
   saveLearnerNote: "Couldn't save the note",
   searchCurriculum: "Couldn't search the course",
   explainErrorCode: "Couldn't look up the error",
-  parseCargoOutput: "Couldn't read the output",
   draftPlan: "Couldn't save the plan",
   completeLesson: "Couldn't mark the lesson done",
+}
+
+/** What the server's parse of a pasted output says, as one short line. */
+export function summarizeCargo(r: CargoResult): { tone: Tone; text: string } {
+  const errors = r.diagnostics.filter((d) => d.level === "error")
+  const more = errors.length > 1 ? ` (+${errors.length - 1} more)` : ""
+  if (r.kind === "toolchain") {
+    return { tone: "error", text: `Toolchain problem${errors[0] ? ` · ${errors[0].message}` : ""}` }
+  }
+  if (r.status === "compile_error") {
+    return { tone: "error", text: errors[0] ? describeDiagnostic(errors[0]) + more : "Didn't compile" }
+  }
+  if (r.kind === "test") {
+    const total = r.passed + r.failed
+    return { tone: r.failed > 0 ? "error" : "plain", text: `Tests · ${r.passed}/${total} passed` }
+  }
+  if (r.status === "fail") return { tone: "error", text: "The program failed" }
+  if (r.status === "pass") return { tone: "plain", text: r.kind === "run" ? "Ran cleanly" : "Built cleanly" }
+  return { tone: "plain", text: "Read the output" }
 }
 
 /** What one finished tool call says, as one or two short lines. */
 function summarize(part: TutorToolPart): { tone: Tone; text: string; detail?: string } | null {
   if (part.state !== "output-available") return null
   switch (part.type) {
-    case "tool-parseCargoOutput": {
-      const r = part.output
-      const errors = r.diagnostics.filter((d) => d.level === "error")
-      const more = errors.length > 1 ? ` (+${errors.length - 1} more)` : ""
-      if (r.kind === "toolchain") {
-        return { tone: "error", text: `Toolchain problem${errors[0] ? ` · ${errors[0].message}` : ""}` }
-      }
-      if (r.status === "compile_error") {
-        return { tone: "error", text: errors[0] ? describeDiagnostic(errors[0]) + more : "Didn't compile" }
-      }
-      if (r.kind === "test") {
-        const total = r.passed + r.failed
-        return { tone: r.failed > 0 ? "error" : "plain", text: `Tests · ${r.passed}/${total} passed` }
-      }
-      if (r.status === "fail") return { tone: "error", text: "The program failed" }
-      if (r.status === "pass") return { tone: "plain", text: r.kind === "run" ? "Ran cleanly" : "Built cleanly" }
-      return { tone: "plain", text: "Read the output" }
-    }
     case "tool-saveLearnerNote":
       return part.output.ok
         ? { tone: "plain", text: "Saved a note", detail: part.input.text }
@@ -115,6 +114,16 @@ export default function ToolCard({ part }: { part: TutorToolPart }) {
     ;({ tone, text, detail } = s)
   }
 
+  return <ToolLine name={name} tone={tone} text={text} detail={detail} />
+}
+
+/** The parsed pasted output at the top of a reply (a `data-cargo` part from the route). */
+export function CargoCard({ result }: { result: CargoResult }) {
+  const { tone, text } = summarizeCargo(result)
+  return <ToolLine name="cargo" tone={tone} text={text} />
+}
+
+function ToolLine({ name, tone, text, detail }: { name: string; tone: Tone; text: string; detail?: string }) {
   return (
     <div className="r-tool" data-tone={tone} data-tool={name}>
       <span className="r-tool-mark" aria-hidden="true">

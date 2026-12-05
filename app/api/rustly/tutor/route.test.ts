@@ -1,15 +1,20 @@
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
 import { simulateReadableStream, type UIMessage } from "ai"
 import { MockLanguageModelV4 } from "ai/test"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { loadBackbone } from "@/lib/rustly/backbone"
 import { createTestDb, type Db } from "@/lib/rustly/db/client"
-import { user } from "@/lib/rustly/db/schema"
+import { planVersion, user } from "@/lib/rustly/db/schema"
+import type { Plan } from "@/lib/rustly/plan"
 import { CAP_MESSAGE, recordSpend, spentToday } from "@/lib/rustly/spend"
-import { getOrCreateThread, loadMessages } from "@/lib/rustly/store"
+import { getOrCreateThread, loadMessages, recentAttempts, saveMessages } from "@/lib/rustly/store"
 
 const state = vi.hoisted(() => ({
   db: undefined as unknown as Db,
   signedIn: true,
   model: undefined as unknown,
+  failCreate: false,
 }))
 
 vi.mock("@/lib/rustly/auth", () => ({
@@ -25,8 +30,10 @@ vi.mock("@/lib/rustly/tutor/agent", async (importOriginal) => {
   const mod = await importOriginal<typeof import("@/lib/rustly/tutor/agent")>()
   return {
     ...mod,
-    createTutor: (ctx: Parameters<typeof mod.createTutor>[0], opts: Parameters<typeof mod.createTutor>[1]) =>
-      mod.createTutor(ctx, { ...opts, model: state.model as MockLanguageModelV4 }),
+    createTutor: (ctx: Parameters<typeof mod.createTutor>[0], opts: Parameters<typeof mod.createTutor>[1]) => {
+      if (state.failCreate) throw new Error("boom")
+      return mod.createTutor(ctx, { ...opts, model: state.model as MockLanguageModelV4 })
+    },
   }
 })
 
@@ -56,11 +63,19 @@ function streamingModel(chunkDelayInMs?: number) {
   })
 }
 
-const userMessage = (text: string): UIMessage => ({
-  id: "m1",
+const userMessage = (text: string, id = "m1"): UIMessage => ({
+  id,
   role: "user",
   parts: [{ type: "text", text }],
 })
+
+const assistantMessage = (text: string, id: string): UIMessage => ({
+  id,
+  role: "assistant",
+  parts: [{ type: "text", text }],
+})
+
+const fixture = (name: string) => readFileSync(join(process.cwd(), "lib", "rustly", "__fixtures__", name), "utf8")
 
 function post(body: unknown) {
   return POST(
@@ -77,28 +92,107 @@ beforeEach(async () => {
   await state.db.insert(user).values({ id: "u1", name: "U", email: "u@example.com" })
   state.signedIn = true
   state.model = streamingModel()
+  state.failCreate = false
 })
+
+afterEach(() => {
+  vi.unstubAllEnvs()
+})
+
+async function thread() {
+  return getOrCreateThread(state.db, "u1", "getting-started")
+}
+
+async function stored() {
+  return loadMessages(state.db, "u1", (await thread()).id)
+}
+
+async function seed(messages: UIMessage[]) {
+  await saveMessages(state.db, "u1", (await thread()).id, messages)
+}
+
+/** The text of each message the model was sent (system prompt excluded). */
+function promptTexts(model: MockLanguageModelV4, call = 0): { role: string; text: string }[] {
+  return model.doStreamCalls[call].prompt
+    .filter((m) => m.role !== "system")
+    .map((m) => ({
+      role: m.role,
+      text: Array.isArray(m.content) ? m.content.map((p) => (p.type === "text" ? p.text : "")).join("") : "",
+    }))
+}
+
+function validPlan(): Plan {
+  return {
+    learner: { background: "TS", goals: "Rust", hoursPerWeek: 5 },
+    modules: loadBackbone().modules.map((m, i) =>
+      i < 3
+        ? {
+            moduleId: m.id,
+            detail: "lessons" as const,
+            lessons: [
+              {
+                id: `${m.id}-1`,
+                title: "L",
+                goal: "g",
+                concepts: m.concepts.map((c) => c.id),
+                exercise: "e",
+                minutes: 30,
+                kind: "core" as const,
+              },
+            ],
+          }
+        : { moduleId: m.id, detail: "outline" as const, lessons: [], outline: "Later." },
+    ),
+  }
+}
+
+/** An assistant message holding a draftPlan call waiting for the plan card. */
+function planRequest(id = "a1"): UIMessage {
+  return {
+    id,
+    role: "assistant",
+    parts: [
+      { type: "step-start" },
+      {
+        type: "tool-draftPlan",
+        toolCallId: "call-plan",
+        state: "approval-requested",
+        input: { plan: validPlan(), reason: "onboarding" },
+        approval: { id: "approval-1" },
+      },
+    ],
+  } as UIMessage
+}
+
+function planAnswered(approved: boolean, id = "a1"): UIMessage {
+  const m = planRequest(id)
+  const part = m.parts[1] as Extract<UIMessage["parts"][number], { type: `tool-${string}` }>
+  return {
+    ...m,
+    parts: [m.parts[0], { ...part, state: "approval-responded", approval: { id: "approval-1", approved } } as typeof part],
+  }
+}
 
 describe("POST /api/rustly/tutor", () => {
   it("returns 401 when signed out", async () => {
     state.signedIn = false
-    const res = await post({ moduleId: "getting-started", messages: [userMessage("hi")] })
+    const res = await post({ moduleId: "getting-started", message: userMessage("hi") })
     expect(res.status).toBe(401)
   })
 
   it("returns 400 for an unknown module", async () => {
-    const res = await post({ moduleId: "nope", messages: [userMessage("hi")] })
+    const res = await post({ moduleId: "nope", message: userMessage("hi") })
     expect(res.status).toBe(400)
   })
 
-  it("returns 400 for messages that are not UI messages", async () => {
-    const res = await post({ moduleId: "getting-started", messages: [{ role: "user", text: "hi" }] })
+  it("returns 400 for a message that is not a UI message", async () => {
+    const res = await post({ moduleId: "getting-started", message: { role: "user", text: "hi" } })
     expect(res.status).toBe(400)
   })
 
   it("over the cap: replies with the cap message, saves it, and never calls the model", async () => {
     await recordSpend(state.db, "u1", "anthropic/claude-sonnet-5-5", 5)
-    const res = await post({ moduleId: "getting-started", messages: [userMessage("what is a trait?")] })
+    const res = await post({ moduleId: "getting-started", message: userMessage("what is a trait?") })
     expect(res.status).toBe(200)
     const text = await res.text()
     const cap = CAP_MESSAGE(1)
@@ -114,7 +208,7 @@ describe("POST /api/rustly/tutor", () => {
   })
 
   it("streams the tutor's reply, saves the thread and records spend from gateway cost", async () => {
-    const res = await post({ moduleId: "getting-started", messages: [userMessage("what is a trait?")] })
+    const res = await post({ moduleId: "getting-started", message: userMessage("what is a trait?") })
     expect(res.status).toBe(200)
     const text = await res.text()
     expect(text).toContain("A trait is like an interface.")
@@ -131,7 +225,7 @@ describe("POST /api/rustly/tutor", () => {
 
   it("finishes the run on the server when the client disconnects mid-reply", async () => {
     state.model = streamingModel(30)
-    const res = await post({ moduleId: "getting-started", messages: [userMessage("what is a trait?")] })
+    const res = await post({ moduleId: "getting-started", message: userMessage("what is a trait?") })
     const reader = res.body!.getReader()
     await reader.read()
     await reader.cancel()
@@ -150,14 +244,150 @@ describe("POST /api/rustly/tutor", () => {
     )
   })
 
-  it("caps the latest user message at 40,000 characters", async () => {
-    const res = await post({ moduleId: "getting-started", messages: [userMessage("x".repeat(50_000))] })
+  it("caps a long plain message at 30k head + 10k tail, keeping its end", async () => {
+    const long = "a".repeat(30_000) + "b".repeat(20_000) + "THE END"
+    const res = await post({ moduleId: "getting-started", message: userMessage(long) })
     expect(res.status).toBe(200)
     await res.text()
+    const [sent] = promptTexts(state.model as MockLanguageModelV4)
+    expect(sent.text.length).toBeLessThan(40_100)
+    expect(sent.text.startsWith("a".repeat(30_000))).toBe(true)
+    expect(sent.text.endsWith("THE END")).toBe(true)
+  })
+
+  it("server-owned history: one new message from a stale client is appended, nothing is deleted", async () => {
+    // Laptop B has already had this conversation.
+    await seed([
+      userMessage("what is ownership?", "b1"),
+      assistantMessage("Each value has one owner.", "b2"),
+      userMessage("and borrowing?", "b3"),
+      assistantMessage("A borrow is a reference.", "b4"),
+    ])
+    // Laptop A only knows its own new message.
+    const res = await post({ moduleId: "getting-started", message: userMessage("what is a trait?", "a1") })
+    expect(res.status).toBe(200)
+    await res.text()
+
+    // The model saw the server's full thread.
+    expect(promptTexts(state.model as MockLanguageModelV4).map((m) => m.text)).toEqual([
+      "what is ownership?",
+      "Each value has one owner.",
+      "and borrowing?",
+      "A borrow is a reference.",
+      "what is a trait?",
+    ])
+    await vi.waitFor(async () => {
+      const ids = (await stored()).map((m) => m.id)
+      expect(ids.slice(0, 5)).toEqual(["b1", "b2", "b3", "b4", "a1"])
+      expect(ids).toHaveLength(6) // plus the reply
+    })
+  })
+
+  it("refuses a resend of an older message (client behind) with 409 and changes nothing", async () => {
+    await seed([userMessage("hi", "b1"), assistantMessage("Hello.", "b2")])
+    const res = await post({ moduleId: "getting-started", message: userMessage("hi, edited", "b1") })
+    expect(res.status).toBe(409)
+    expect((await res.json()).error).toMatch(/Reload the page/)
+    expect((state.model as MockLanguageModelV4).doStreamCalls).toHaveLength(0)
+    expect((await stored()).map((m) => m.id)).toEqual(["b1", "b2"])
+  })
+
+  it("a 300 KB paste: parsed on the server, attempt saved, the model gets the parse and the summary line", async () => {
+    const noise = "   Compiling noise v0.1.0 (/tmp/noise)\n".repeat(8_000)
+    const output = `${noise}${fixture("tests-mixed.txt")}`
+    expect(output.length).toBeGreaterThan(300_000)
+    const summary = output.split("\n").find((l) => l.startsWith("test result:"))!
+    const text = `why do these fail?\n\n\`\`\`text\n${output}\n\`\`\``
+
+    const res = await post({ moduleId: "getting-started", message: userMessage(text) })
+    expect(res.status).toBe(200)
+    const body = await res.text()
+
     const model = state.model as MockLanguageModelV4
-    const prompt = model.doStreamCalls[0].prompt
-    const last = prompt[prompt.length - 1]
-    const sent = last.role === "user" ? last.content.map((p) => (p.type === "text" ? p.text : "")).join("") : ""
-    expect(sent.length).toBe(40_000)
+    const [sent] = promptTexts(model)
+    expect(sent.text).toContain("why do these fail?")
+    expect(sent.text).toContain(summary)
+    expect(sent.text).toContain('"status":"fail"')
+    expect(sent.text.length).toBeLessThan(15_000)
+    // The model is never offered a tool to re-type the paste into.
+    expect((model.doStreamCalls[0].tools ?? []).map((t) => t.name)).not.toContain("parseCargoOutput")
+    // The UI gets the parse as a data part at the top of the reply.
+    expect(body).toContain('"type":"data-cargo"')
+
+    const [attempt] = await recentAttempts(state.db, "u1")
+    expect(attempt).toMatchObject({ status: "fail" })
+    await vi.waitFor(async () => {
+      const saved = await stored()
+      expect(saved).toHaveLength(2)
+      expect(saved[1].parts[0]).toMatchObject({ type: "data-cargo", data: { status: "fail" } })
+    })
+    // The stored message keeps the end of the paste.
+    const savedText = (await stored())[0].parts.map((p) => (p.type === "text" ? p.text : "")).join("")
+    expect(savedText).toContain(summary)
+  })
+
+  it("runs the approved plan when the client sends back the answered plan card", async () => {
+    await seed([userMessage("plan me", "u-1"), planRequest()])
+    const res = await post({ moduleId: "getting-started", message: planAnswered(true) })
+    expect(res.status).toBe(200)
+    await res.text()
+    await vi.waitFor(async () => {
+      expect(await state.db.select().from(planVersion)).toHaveLength(1)
+      const saved = await stored()
+      expect(saved.map((m) => m.id)).toEqual(["u-1", "a1"])
+      expect(saved[1].parts).toContainEqual(
+        expect.objectContaining({ type: "tool-draftPlan", state: "output-available" }),
+      )
+    })
+  })
+
+  it("an unanswered plan card followed by a new message: still answers, and closes the card off", async () => {
+    await seed([userMessage("plan me", "u-1"), planRequest()])
+    const res = await post({ moduleId: "getting-started", message: userMessage("actually, one more thing", "u-2") })
+    expect(res.status).toBe(200)
+    const body = await res.text()
+    expect(body).toContain("A trait is like an interface.")
+    await vi.waitFor(async () => {
+      const saved = await stored()
+      expect(saved.map((m) => m.id).slice(0, 3)).toEqual(["u-1", "a1", "u-2"])
+      expect(saved).toHaveLength(4)
+      expect(saved[1].parts[1]).toMatchObject({ type: "tool-draftPlan", state: "output-denied" })
+    })
+    expect(await state.db.select().from(planVersion)).toHaveLength(0)
+  })
+
+  it("an approved plan answer stuck behind a later message (failed send) doesn't break the thread", async () => {
+    await seed([userMessage("plan me", "u-1"), planAnswered(true)])
+    const res = await post({ moduleId: "getting-started", message: userMessage("hello?", "u-2") })
+    expect(res.status).toBe(200)
+    expect(await res.text()).toContain("A trait is like an interface.")
+  })
+
+  it("over the cap on a plan answer: the stored thread stays valid for the next request", async () => {
+    await seed([userMessage("plan me", "u-1"), planRequest()])
+    await recordSpend(state.db, "u1", "anthropic/claude-sonnet-5-5", 5)
+    const capped = await post({ moduleId: "getting-started", message: planAnswered(true) })
+    expect(capped.status).toBe(200)
+    expect(await capped.text()).toContain(JSON.stringify(CAP_MESSAGE(1)).slice(1, -1))
+    const saved = await stored()
+    expect(saved).toHaveLength(3)
+    expect(saved[1].parts[1]).toMatchObject({ type: "tool-draftPlan", state: "output-denied" })
+    expect(await state.db.select().from(planVersion)).toHaveLength(0)
+
+    // Next day's budget (here: a higher cap): the thread still works.
+    vi.stubEnv("RUSTLY_DAILY_CAP_USD", "100")
+    const next = await post({ moduleId: "getting-started", message: userMessage("hi again", "u-2") })
+    expect(next.status).toBe(200)
+    expect(await next.text()).toContain("A trait is like an interface.")
+    await vi.waitFor(async () => expect(await stored()).toHaveLength(5))
+  })
+
+  it("a failure before the reply starts: readable JSON error, and the message is saved", async () => {
+    state.failCreate = true
+    const res = await post({ moduleId: "getting-started", message: userMessage("what is a trait?") })
+    expect(res.status).toBe(500)
+    expect(res.headers.get("content-type")).toMatch(/json/)
+    expect((await res.json()).error).toMatch(/Your message is saved/)
+    expect((await stored()).map((m) => m.id)).toEqual(["m1"])
   })
 })
