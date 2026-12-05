@@ -105,7 +105,10 @@ export async function getUserFromHeaders(
 
 /** The signed-in user, or null. Route handlers return 401 on null. */
 export async function getUser(): Promise<RustlyUser | null> {
-  return getUserFromHeaders(await getAuth(), await headers())
+  // headers() first: it marks the render dynamic before auth or the database
+  // is touched, so `next build` never opens either while prerendering.
+  const requestHeaders = await headers()
+  return getUserFromHeaders(await getAuth(), requestHeaders)
 }
 
 /** The signed-in user; pages that call this redirect to /rustly/signin when signed out. */
