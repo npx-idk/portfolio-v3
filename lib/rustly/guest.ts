@@ -21,7 +21,23 @@ export function lookupForGuest(input: string | undefined): GuestLookup {
   if (!input || input.trim() === "") return null
   const code = normalizeErrorCode(input)
   if (!code) return { code: null, missing: true }
-  return lookupErrorCode(code) ?? { code, missing: true }
+  const found = lookupErrorCode(code)
+  if (!found) return { code, missing: true }
+  return { ...found, explanation: absolutizeLinks(found.explanation) }
+}
+
+const ERROR_DOCS = "https://doc.rust-lang.org/error_codes/"
+
+/** Error explanations link relative to the Rust docs site; point them there so they work from /rustly. */
+export function absolutizeLinks(markdown: string): string {
+  return markdown.replace(/(\]\()([^)\s]+)(\))/g, (all, open, href, close) => {
+    if (href.startsWith("#") || /^[a-z][a-z0-9+.-]*:/i.test(href)) return all
+    try {
+      return `${open}${new URL(href, ERROR_DOCS).href}${close}`
+    } catch {
+      return all
+    }
+  })
 }
 
 const BOOK_BASE = "https://doc.rust-lang.org/book/"
@@ -39,7 +55,7 @@ const EXCERPT_MAX = 400
 const SEARCH_POOL = 40
 
 /** Book links are relative to the book, so keep their text and drop the target; drop mdBook comments and tags too. */
-function unlink(text: string): string {
+export function unlink(text: string): string {
   return text
     .replace(/<!--[\s\S]*?-->/g, "")
     // mdBook wrappers such as <Listing number="4-1" caption="..."> on lines of their own.
@@ -50,6 +66,7 @@ function unlink(text: string): string {
     .replace(/^```[^\n]*\n(?:\{\{#[^}\n]*\}\}\n)+```[ \t]*$/gm, "")
     .replace(/\n{3,}/g, "\n\n")
     .replace(/^\[[^\]\n]+\]:.*$/gm, "")
+    .replace(/!\[[^\]]*\](?:\([^)\n]*\)|\[[^\]\n]*\])/g, "")
     .replace(/\[([^\]]*)\](?:\([^)\n]*\)|\[[^\]\n]*\])/g, "$1")
 }
 

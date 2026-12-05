@@ -1,6 +1,7 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { Geist, Geist_Mono, Instrument_Serif } from "next/font/google"
+import GuestHeaderLink from "@/components/rustly/guest/GuestHeaderLink"
 import SignOut from "@/components/rustly/SignOut"
 import { getViewer } from "@/lib/rustly/viewer"
 import "./rustly.css"
@@ -30,14 +31,7 @@ export default async function RustlyLayout({ children }: { children: React.React
         <span className="flex items-baseline gap-4">
           <span className="r-label">Rust Foundations</span>
           {viewer?.kind === "user" && <SignOut />}
-          {viewer?.kind === "guest" && (
-            <span className="r-label">
-              Guest ·{" "}
-              <Link href="/rustly/signin" className="hover:underline">
-                Sign in
-              </Link>
-            </span>
-          )}
+          {viewer?.kind === "guest" && <GuestHeaderLink />}
         </span>
       </header>
       {children}

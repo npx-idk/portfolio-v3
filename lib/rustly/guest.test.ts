@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { loadBackbone } from "./backbone"
-import { bookUrl, lookupForGuest, moduleReadings, normalizeErrorCode } from "./guest"
+import { bookUrl, lookupForGuest, moduleReadings, normalizeErrorCode, unlink } from "./guest"
 
 describe("normalizeErrorCode", () => {
   it.each([
@@ -63,5 +63,23 @@ describe("moduleReadings", () => {
       expect((r.excerpt.match(/```/g)?.length ?? 0) % 2).toBe(0)
       expect(r.url).toMatch(/^https:\/\/doc\.rust-lang\.org\/book\//)
     }
+  })
+})
+
+describe("lookupForGuest links", () => {
+  it("points relative links at doc.rust-lang.org", () => {
+    const r = lookupForGuest("E0320")
+    const text = r && "explanation" in r ? r.explanation : ""
+    expect(text).toContain("https://doc.rust-lang.org/error_codes/E0072.html")
+    expect(text).not.toMatch(/\]\((?!https?:|#)/)
+  })
+})
+
+describe("unlink", () => {
+  it("drops images entirely, without a stray bang", () => {
+    expect(unlink("see ![a diagram](img/x.svg) here")).not.toContain("!")
+  })
+  it("keeps link text", () => {
+    expect(unlink("a [link](ch01.html) b")).toBe("a link b")
   })
 })

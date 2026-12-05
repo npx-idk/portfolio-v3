@@ -25,7 +25,7 @@ export default function SignIn({ code }: { code?: string }) {
     setFailed(null)
     let ok = false
     try {
-      await clearGuest()
+      await clearGuest().catch(() => {})
       // No errorCallbackURL: the server sends sign-in errors back to /rustly/signin.
       const { error } = await authClient.signIn.social({ provider: "github", callbackURL: "/rustly" })
       ok = !error
