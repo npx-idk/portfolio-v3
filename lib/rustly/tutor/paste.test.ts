@@ -8,7 +8,7 @@ const moveError = readFileSync(join(__dirname, "..", "__fixtures__", "move-error
 const testsMixed = readFileSync(join(__dirname, "..", "__fixtures__", "tests-mixed.txt"), "utf8")
 
 describe("splitPaste", () => {
-  it("finds the Composer's fenced paste and keeps the learner's words apart", () => {
+  it("finds the prompt input's fenced paste and keeps the learner's words apart", () => {
     const text = `why does this fail?\n\n\`\`\`text\n${moveError.trimEnd()}\n\`\`\``
     const paste = splitPaste(text)
     expect(paste?.prose).toBe("why does this fail?")

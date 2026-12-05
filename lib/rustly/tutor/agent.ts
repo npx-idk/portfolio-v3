@@ -48,6 +48,9 @@ export function createTutor(
       content: opts.system,
       providerOptions: { anthropic: { cacheControl: { type: "ephemeral" } } },
     },
+    // Gemini sends thought summaries, which the chat shows as folded
+    // reasoning. Other providers ignore the google key.
+    providerOptions: { google: { thinkingConfig: { includeThoughts: true } } },
     tools: tutorTools(ctx, backbone),
     toolApproval: { draftPlan: draftPlanApproval(backbone) },
     stopWhen: isStepCount(MAX_STEPS),

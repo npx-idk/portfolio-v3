@@ -1,3 +1,4 @@
+import { Tool, ToolContent, ToolHeader, ToolInput, ToolOutput } from "@/components/ai-elements/tool"
 import type { CargoResult, Diagnostic } from "@/lib/rustly/cargo-output"
 import type { TutorUIMessage } from "@/lib/rustly/tutor/agent"
 
@@ -88,33 +89,57 @@ function summarize(part: TutorToolPart): { tone: Tone; text: string; detail?: st
   }
 }
 
-/** One compact line per tool call. Error red only when something failed. */
-export default function ToolCard({ part }: { part: TutorToolPart }) {
+/** The friendly line for a tool call in any state. */
+export function describeTool(part: TutorToolPart): { tone: Tone; text: string; detail?: string } {
   const name = part.type.slice("tool-".length)
-  let tone: Tone
-  let text: string
-  let detail: string | undefined
-
-  if (part.state === "input-streaming" || part.state === "input-available" || part.state === "approval-responded") {
-    tone = "busy"
-    text = RUNNING[name] ?? "Working…"
-  } else if (part.state === "output-error") {
-    tone = "error"
-    text = FAILED[name] ?? "A tool failed"
-    detail = part.errorText
-  } else if (part.state === "output-denied") {
-    tone = "plain"
-    text = name === "draftPlan" ? "Plan not accepted yet" : "Skipped"
-  } else if (part.state === "approval-requested") {
-    tone = "busy"
-    text = "Waiting for you"
-  } else {
-    const s = summarize(part)
-    if (!s) return null
-    ;({ tone, text, detail } = s)
+  switch (part.state) {
+    case "input-streaming":
+    case "input-available":
+    case "approval-responded":
+      return { tone: "busy", text: RUNNING[name] ?? "Working…" }
+    case "output-error":
+      return { tone: "error", text: FAILED[name] ?? "A tool failed", detail: part.errorText }
+    case "output-denied":
+      return { tone: "plain", text: name === "draftPlan" ? "Plan not accepted yet" : "Skipped" }
+    case "approval-requested":
+      return { tone: "busy", text: "Waiting for you" }
+    default:
+      return summarize(part) ?? { tone: "plain", text: "Done" }
   }
+}
 
-  return <ToolLine name={name} tone={tone} text={text} detail={detail} />
+function hasInput(input: unknown): boolean {
+  return !!input && typeof input === "object" && Object.keys(input).length > 0
+}
+
+/**
+ * A tool call on AI Elements' Tool: the friendly line and the tool's name in
+ * the header, its input and result folded away beneath.
+ */
+export function TutorTool({ part }: { part: TutorToolPart }) {
+  const name = part.type.slice("tool-".length)
+  const { tone, text, detail } = describeTool(part)
+  const output = part.state === "output-available" ? part.output : undefined
+  const errorText = part.state === "output-error" ? part.errorText : undefined
+  return (
+    <Tool className="r-tool-card mb-0" data-tool={name} data-tone={tone}>
+      <ToolHeader
+        type={part.type}
+        state={part.state}
+        title={
+          <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-left">
+            <span>{text}</span>
+            <span className="r-tool-name">{name}</span>
+          </span>
+        }
+      />
+      <ToolContent>
+        {detail && !errorText && <p className="r-muted px-4 pt-3 text-sm">{detail}</p>}
+        {hasInput(part.input) && <ToolInput input={part.input} />}
+        <ToolOutput output={output} errorText={errorText} />
+      </ToolContent>
+    </Tool>
+  )
 }
 
 /** The parsed pasted output at the top of a reply (a `data-cargo` part from the route). */

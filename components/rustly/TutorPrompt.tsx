@@ -1,35 +1,49 @@
 "use client"
 
-import { useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react"
+import { useRef, useState, type ClipboardEvent } from "react"
+import type { ChatStatus } from "ai"
+import {
+  PromptInput,
+  PromptInputFooter,
+  PromptInputSubmit,
+  PromptInputTextarea,
+} from "@/components/ai-elements/prompt-input"
 
 /** Pasted text that looks like cargo / rustc output. */
 const OUTPUT = /error\[|test result:|Compiling /
 
 /** A fence longer than any backtick run inside `text`, so the block can't end early. */
-function fenced(text: string): string {
+export function fenced(text: string): string {
   const longest = Math.max(2, ...(text.match(/`+/g) ?? []).map((run) => run.length))
   const fence = "`".repeat(longest + 1)
   return `${fence}text\n${text.replace(/\s+$/, "")}\n${fence}`
 }
 
 /**
- * The message box. Enter sends, Shift+Enter adds a line. Pasted compiler or
- * test output is held as a monospace block and sent as a fenced code block.
+ * The message box, on AI Elements' PromptInput. Enter sends, Shift+Enter adds
+ * a line. Pasted compiler or test output is held as a monospace block and sent
+ * as a fenced code block. While the tutor replies, the button stops the reply.
  */
-export default function Composer({
+export default function TutorPrompt({
   disabled,
+  status,
   placeholder,
   onSend,
+  onStop,
   onTyping,
 }: {
+  /** Replying, or the plan card is waiting for an answer. */
   disabled: boolean
+  status: ChatStatus
   placeholder: string
   onSend: (text: string) => void
+  onStop: () => void
   onTyping: (typing: boolean) => void
 }) {
   const [draft, setDraft] = useState("")
   const [pasted, setPasted] = useState("")
   const ref = useRef<HTMLTextAreaElement>(null)
+  const replying = status === "submitted" || status === "streaming"
   const canSend = !disabled && (draft.trim() !== "" || pasted.trim() !== "")
 
   function send() {
@@ -39,13 +53,6 @@ export default function Composer({
     setDraft("")
     setPasted("")
     onTyping(false)
-  }
-
-  function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
-    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-      e.preventDefault()
-      send()
-    }
   }
 
   function onPaste(e: ClipboardEvent<HTMLTextAreaElement>) {
@@ -59,15 +66,10 @@ export default function Composer({
   const lines = pasted ? pasted.replace(/\s+$/, "").split("\n").length : 0
 
   return (
-    <form
-      className="r-composer"
-      onSubmit={(e) => {
-        e.preventDefault()
-        send()
-      }}
-    >
+    // PromptInput's Enter handling submits the form unless the submit button is disabled.
+    <PromptInput className="r-prompt" onSubmit={() => send()}>
       {pasted && (
-        <div className="r-paste">
+        <div className="r-paste self-stretch">
           <div className="flex items-center justify-between px-3 pt-2">
             <span className="r-label">
               Pasted output · {lines} {lines === 1 ? "line" : "lines"}
@@ -86,7 +88,7 @@ export default function Composer({
           <pre data-testid="pasted-output">{pasted}</pre>
         </div>
       )}
-      <textarea
+      <PromptInputTextarea
         ref={ref}
         value={draft}
         rows={1}
@@ -99,15 +101,28 @@ export default function Composer({
         }}
         onFocus={(e) => onTyping(e.target.value.length > 0)}
         onBlur={() => onTyping(false)}
-        onKeyDown={onKeyDown}
         onPaste={onPaste}
       />
-      <div className="flex items-center justify-between gap-3 px-3 pb-2.5">
+      <PromptInputFooter>
         <span className="r-label hidden sm:inline">Enter to send · Shift+Enter for a new line</span>
-        <button type="submit" className="r-btn ml-auto px-3 py-1.5" disabled={!canSend}>
-          Send
-        </button>
-      </div>
-    </form>
+        {replying ? (
+          <PromptInputSubmit
+            status={status}
+            type="button"
+            aria-label="Stop the reply"
+            title="Stop the reply"
+            className="r-prompt-submit ml-auto"
+            onClick={onStop}
+          />
+        ) : (
+          <PromptInputSubmit
+            aria-label="Send"
+            title="Send"
+            className="r-prompt-submit ml-auto"
+            disabled={!canSend}
+          />
+        )}
+      </PromptInputFooter>
+    </PromptInput>
   )
 }

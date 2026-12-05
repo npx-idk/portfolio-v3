@@ -3,29 +3,18 @@ import type { Plan } from "@/lib/rustly/plan"
 export type ModuleInfo = { id: string; number: number; title: string }
 
 /**
- * The draftPlan approval card: modules 1–3 with their lessons, the rest as
- * one-line outlines, the tutor's reason, and the two choices.
+ * The body of the draftPlan approval: the tutor's reason, modules 1–3 with
+ * their lessons, the rest as one-line outlines, and the time it asks for.
+ * The approve / change actions come from the Confirmation around it.
  */
-export default function PlanCard({
-  plan,
-  reason,
-  modules,
-  disabled,
-  onDecide,
-}: {
-  plan: Plan
-  reason: string
-  modules: ModuleInfo[]
-  disabled: boolean
-  onDecide: (approved: boolean) => void
-}) {
+export function PlanDiff({ plan, reason, modules }: { plan: Plan; reason: string; modules: ModuleInfo[] }) {
   const info = (id: string) => modules.find((m) => m.id === id)
   const detailed = plan.modules.filter((m) => m.detail === "lessons")
   const outlined = plan.modules.filter((m) => m.detail === "outline")
   const totalMinutes = detailed.flatMap((m) => m.lessons).reduce((sum, l) => sum + l.minutes, 0)
 
   return (
-    <section className="r-card flex flex-col gap-5 p-5" aria-label="Proposed plan">
+    <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-1">
         <span className="r-label">Proposed plan</span>
         <h3 className="r-display text-3xl">Your course</h3>
@@ -74,18 +63,9 @@ export default function PlanCard({
         </div>
       )}
 
-      <hr className="r-rule" />
-      <div className="flex flex-wrap items-center gap-3">
-        <button type="button" className="r-btn" disabled={disabled} onClick={() => onDecide(true)}>
-          Start with this plan
-        </button>
-        <button type="button" className="r-btn r-btn-ghost" disabled={disabled} onClick={() => onDecide(false)}>
-          Change something
-        </button>
-        <span className="r-mono r-muted ml-auto text-sm">
-          {plan.learner.hoursPerWeek} h/week · first 3 modules ≈ {Math.round(totalMinutes / 60)} h
-        </span>
-      </div>
-    </section>
+      <p className="r-mono r-muted text-sm">
+        {plan.learner.hoursPerWeek} h/week · first 3 modules ≈ {Math.round(totalMinutes / 60)} h
+      </p>
+    </div>
   )
 }

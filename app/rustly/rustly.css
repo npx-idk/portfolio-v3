@@ -243,6 +243,10 @@
 .r-chat-scroll > div {
   overscroll-behavior: contain;
   scrollbar-width: thin;
+  /* use-stick-to-bottom sets "stable both-edges" inline, which reserves a
+     gutter on the left too (with classic scrollbars) and sets the messages
+     in from the header. Keep the gutter on the scrollbar's side only. */
+  scrollbar-gutter: stable !important;
 }
 
 .r-scroll-latest {
@@ -291,17 +295,22 @@
   color: var(--r-muted);
 }
 
-.r-composer {
+/* AI Elements PromptInput: the input group is the composer box. */
+.r-prompt [data-slot="input-group"] {
   border: 1px solid var(--r-rule);
   border-radius: 8px;
   background: var(--r-raised);
+  /* the group dims while its textarea is disabled; the stop button must not */
+  opacity: 1;
+  box-shadow: none;
 }
 
-.r-composer:focus-within {
+.r-prompt [data-slot="input-group"]:focus-within {
   border-color: var(--r-accent);
+  box-shadow: none;
 }
 
-.r-composer textarea {
+.r-prompt textarea {
   display: block;
   width: 100%;
   resize: none;
@@ -314,14 +323,174 @@
   field-sizing: content;
   min-height: 3.2rem;
   max-height: 14rem;
+  opacity: 1;
 }
 
-.r-composer textarea:focus-visible {
+.r-prompt textarea:disabled {
+  background: transparent;
+  cursor: not-allowed;
+}
+
+.r-prompt textarea:focus-visible {
   outline: none;
+  box-shadow: none;
 }
 
-.r-composer textarea::placeholder {
+.r-prompt textarea::placeholder {
   color: var(--r-faint);
+}
+
+.r-prompt [data-slot="input-group-addon"] {
+  padding: 0 0.6rem 0.6rem 1rem;
+  cursor: default;
+}
+
+.r-prompt-submit {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 6px;
+  background: var(--r-accent);
+  color: var(--r-on-accent);
+  cursor: pointer;
+}
+
+.r-prompt-submit:disabled {
+  opacity: 0.35;
+}
+
+/* AI Elements Tool: a quiet hairline row, open for the input and result. */
+.r-tool-card {
+  border: 1px solid var(--r-rule);
+  border-radius: 6px;
+  color: var(--r-ink);
+}
+
+.r-tool-card[data-tone="error"] {
+  border-color: color-mix(in srgb, var(--r-error) 45%, transparent);
+}
+
+.r-tool-card[data-tone="busy"] {
+  border-style: dashed;
+  color: var(--r-muted);
+}
+
+.r-tool-card > button {
+  padding: 0.45rem 0.75rem;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 12.5px;
+  line-height: 1.5;
+  cursor: pointer;
+  text-align: left;
+}
+
+.r-tool-card > button > div {
+  min-width: 0;
+  flex-wrap: nowrap;
+}
+
+/* phone width: the wrench and the tool's name give way to the line and badge */
+@media (max-width: 639px) {
+  .r-tool-card > button > div > svg:first-child,
+  .r-tool-name {
+    display: none;
+  }
+}
+
+.r-tool-card > button span.font-medium {
+  font-size: inherit;
+  font-weight: 400;
+  min-width: 0;
+}
+
+.r-tool-name {
+  color: var(--r-faint);
+  font-size: 11px;
+}
+
+/* status badge and icons in Rustly's monochrome, red only for errors */
+.r-tool-card [data-slot="badge"] {
+  border-radius: 999px;
+  background: var(--r-tint);
+  color: var(--r-muted);
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.r-tool-card svg {
+  color: var(--r-muted);
+}
+
+.r-tool-card[data-tone="error"] [data-slot="badge"],
+.r-tool-card[data-tone="error"] [data-slot="badge"] svg {
+  color: var(--r-error);
+}
+
+.r-tool-card h4 {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--r-muted);
+}
+
+.r-tool-card [data-slot="collapsible-content"] > div {
+  padding: 0.5rem 0.75rem 0.75rem;
+}
+
+.r-tool-card pre {
+  margin: 0;
+  padding: 0.6rem 0.75rem;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-x: auto;
+}
+
+/* AI Elements Confirmation around the plan */
+.r-confirmation {
+  gap: 1.25rem;
+  padding: 1.25rem;
+  border: 1px solid var(--r-rule);
+  border-radius: 6px;
+  background: var(--r-raised);
+  color: var(--r-ink);
+  font-size: 15px;
+}
+
+.r-confirmation:not([data-state="approval-requested"]) {
+  padding: 0.45rem 0.75rem;
+  background: transparent;
+}
+
+.r-confirmation-line {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.r-confirmation-line > span {
+  display: inline-block;
+  width: 1ch;
+  margin-right: 0.6rem;
+  color: var(--r-muted);
+}
+
+.r-confirmation .r-btn {
+  height: auto;
+}
+
+/* AI Elements Reasoning: a folded "Thinking" line */
+.r-reasoning > button {
+  width: auto;
+  cursor: pointer;
+}
+
+.r-reasoning-body {
+  margin-top: 0.5rem;
+  padding-left: 0.9em;
+  border-left: 2px solid var(--r-rule);
+  color: var(--r-muted);
+  font-size: 14px;
 }
 
 .r-paste {
@@ -459,6 +628,54 @@
   border: 1px solid var(--r-rule);
   padding: 0.3em 0.6em;
   text-align: left;
+}
+
+/*
+ * Streamdown (tutor replies) adds its own utilities: padded list items,
+ * list-inside, italic quotes, a framed table. Reset them so tutor prose
+ * reads like the guest pages' Markdown.
+ */
+.r-prose [data-streamdown="list-item"] {
+  padding: 0;
+}
+
+.r-prose [data-streamdown="unordered-list"],
+.r-prose [data-streamdown="ordered-list"] {
+  list-style-position: outside;
+}
+
+.r-prose li > ul,
+.r-prose li > ol {
+  margin: 0.25em 0 0;
+  padding-inline-start: 1.4em;
+}
+
+.r-prose [data-streamdown="blockquote"] {
+  margin: 0.7em 0;
+  border-left: 2px solid var(--r-rule);
+  padding-left: 0.9em;
+  font-style: normal;
+}
+
+.r-prose [data-streamdown="table-wrapper"] {
+  margin: 0.7em 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.r-prose [data-streamdown="table-wrapper"] > div {
+  border: 0;
+  background: none;
+}
+
+.r-prose [data-streamdown="table"] {
+  width: auto;
+  margin: 0;
+}
+
+.r-prose [data-streamdown="table"] thead {
+  background: none;
 }
 
 /* AI Elements code block inside tutor replies */

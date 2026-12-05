@@ -1,15 +1,53 @@
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vitest"
 import type { CargoResult } from "@/lib/rustly/cargo-output"
+import type { Plan } from "@/lib/rustly/plan"
 import type { TutorUIMessage } from "@/lib/rustly/tutor/agent"
 import MessageView, { TutorResponse } from "./MessageView"
+import type { ModuleInfo } from "./PlanCard"
 
 function assistant(parts: TutorUIMessage["parts"]): TutorUIMessage {
   return { id: "a1", role: "assistant", parts }
 }
 
+const modules: ModuleInfo[] = [
+  { id: "getting-started", number: 1, title: "Getting started" },
+  { id: "ownership", number: 2, title: "Ownership and borrowing" },
+  { id: "traits", number: 3, title: "Traits and generics" },
+]
+
+const plan: Plan = {
+  learner: { background: "TS", goals: "CLI tools", hoursPerWeek: 4 },
+  modules: [
+    {
+      moduleId: "getting-started",
+      detail: "lessons",
+      lessons: [
+        { id: "gs-1", title: "Hello cargo", goal: "g", concepts: [], exercise: "e", minutes: 30, kind: "core" },
+      ],
+    },
+    {
+      moduleId: "ownership",
+      detail: "lessons",
+      lessons: [{ id: "own-1", title: "Moves", goal: "g", concepts: [], exercise: "e", minutes: 45, kind: "core" }],
+    },
+    { moduleId: "traits", detail: "outline", lessons: [], outline: "Shared behaviour." },
+  ],
+}
+
+type Part = TutorUIMessage["parts"][number]
+
+function planPart(extra: Record<string, unknown>): Part {
+  return {
+    type: "tool-draftPlan",
+    toolCallId: "call-plan",
+    input: { plan, reason: "You know TypeScript, so we start with ownership." },
+    ...extra,
+  } as Part
+}
+
 function render(message: TutorUIMessage): string {
-  return renderToStaticMarkup(<MessageView message={message} modules={[]} busy={false} onApproval={() => {}} />)
+  return renderToStaticMarkup(<MessageView message={message} modules={modules} busy={false} onApproval={() => {}} />)
 }
 
 describe("MessageView", () => {
@@ -70,5 +108,74 @@ describe("MessageView", () => {
     const html = render(assistant([{ type: "data-cargo", id: "c1", data: result }]))
     expect(html).toContain("E0382")
     expect(html).toContain('data-tool="cargo"')
+  })
+
+  it("shows a plan awaiting approval with its modules and both actions", () => {
+    const html = render(assistant([planPart({ state: "approval-requested", approval: { id: "ap-1" } })]))
+    expect(html).toContain("Getting started")
+    expect(html).toContain("Ownership and borrowing")
+    expect(html).toContain("Hello cargo")
+    expect(html).toContain("Approve plan")
+    expect(html).toContain("Change something")
+  })
+
+  it("shows an approved, saved plan as accepted, without the actions", () => {
+    const html = render(
+      assistant([
+        planPart({
+          state: "output-available",
+          approval: { id: "ap-1", approved: true },
+          output: { saved: true, version: 2 },
+        }),
+      ]),
+    )
+    expect(html).toMatch(/approved/i)
+    expect(html).not.toContain("Approve plan")
+    expect(html).not.toContain("Change something")
+  })
+
+  it("shows a declined plan as not accepted, without the actions", () => {
+    const html = render(
+      assistant([
+        planPart({
+          state: "output-denied",
+          approval: { id: "ap-1", approved: false, reason: "The learner wants to change something in the plan." },
+        }),
+      ]),
+    )
+    expect(html).toMatch(/asked for changes/i)
+    expect(html).not.toContain("Approve plan")
+  })
+
+  it("shows reasoning behind a collapsed Thinking trigger", () => {
+    const html = render(assistant([{ type: "reasoning", text: "The learner moved `s`.", state: "done" }]))
+    expect(html).toContain("Thinking")
+  })
+
+  it("renders nothing for a reasoning part with empty text", () => {
+    const html = render(assistant([{ type: "reasoning", text: "  ", state: "done" }]))
+    expect(html).not.toContain("Thinking")
+  })
+
+  it("renders raw HTML in reasoning as text", () => {
+    const html = render(
+      assistant([{ type: "reasoning", text: "Hmm <img src=x onerror=alert(1)>", state: "done" }]),
+    )
+    expect(html).not.toMatch(/<img/i)
+  })
+
+  it("renders a generic tool call with its tool name", () => {
+    const html = render(
+      assistant([
+        {
+          type: "tool-explainErrorCode",
+          toolCallId: "call-1",
+          state: "output-available",
+          input: { code: "E0382" },
+          output: { found: true, code: "E0382" },
+        } as Part,
+      ]),
+    )
+    expect(html).toContain("explainErrorCode")
   })
 })

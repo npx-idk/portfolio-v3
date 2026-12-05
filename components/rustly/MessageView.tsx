@@ -4,11 +4,21 @@ import remarkGfm from "remark-gfm"
 import type { BundledLanguage } from "shiki"
 import { defaultRehypePlugins, type Components as StreamdownComponents } from "streamdown"
 import { CodeBlock, CodeBlockCopyButton } from "@/components/ai-elements/code-block"
+import {
+  Confirmation,
+  ConfirmationAccepted,
+  ConfirmationAction,
+  ConfirmationActions,
+  ConfirmationRejected,
+  ConfirmationRequest,
+} from "@/components/ai-elements/confirmation"
 import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message"
+import { Reasoning, ReasoningContent, ReasoningTrigger } from "@/components/ai-elements/reasoning"
+import { Shimmer } from "@/components/ai-elements/shimmer"
 import Mascot from "@/components/mascot/Mascot"
 import type { TutorUIMessage } from "@/lib/rustly/tutor/agent"
-import PlanCard, { type ModuleInfo } from "./PlanCard"
-import ToolCard, { CargoCard, type TutorToolPart } from "./ToolCard"
+import { PlanDiff, type ModuleInfo } from "./PlanCard"
+import { CargoCard, TutorTool, type TutorToolPart } from "./ToolCard"
 
 const markdownComponents: Components = {
   a: ({ href, title, children }) => (
@@ -107,8 +117,94 @@ export const TutorResponse = memo(function TutorResponse({ text }: { text: strin
   )
 })
 
-function isToolPart(part: TutorUIMessage["parts"][number]): part is TutorToolPart {
+type Part = TutorUIMessage["parts"][number]
+type PlanPart = Extract<Part, { type: "tool-draftPlan" }>
+type ReasoningPart = Extract<Part, { type: "reasoning" }>
+
+function isToolPart(part: Part): part is TutorToolPart {
   return part.type.startsWith("tool-")
+}
+
+/**
+ * The plan card on AI Elements' Confirmation: the plan and the two actions
+ * while it waits, then the learner's decision as one line.
+ */
+function PlanApproval({
+  part,
+  modules,
+  busy,
+  onApproval,
+}: {
+  part: PlanPart
+  modules: ModuleInfo[]
+  busy: boolean
+  onApproval: (approvalId: string, approved: boolean) => void
+}) {
+  const { approval, state, input } = part
+  if (!approval) return null
+  const version = state === "output-available" && part.output.saved ? part.output.version : null
+  return (
+    <Confirmation
+      approval={approval}
+      state={state}
+      role="group"
+      aria-label="Proposed plan"
+      className="r-confirmation"
+      data-state={state}
+    >
+      <ConfirmationRequest>
+        {input && <PlanDiff plan={input.plan} reason={input.reason} modules={modules} />}
+      </ConfirmationRequest>
+      <ConfirmationAccepted>
+        <p className="r-confirmation-line">
+          <span aria-hidden="true">✓</span> Plan approved
+          {version !== null ? ` · saved as version ${version}` : state === "approval-responded" ? " · saving…" : ""}
+        </p>
+      </ConfirmationAccepted>
+      <ConfirmationRejected>
+        <p className="r-confirmation-line">
+          <span aria-hidden="true">·</span> You asked for changes to this plan
+        </p>
+      </ConfirmationRejected>
+      <ConfirmationActions className="flex-wrap self-stretch">
+        <ConfirmationAction
+          className="r-btn r-btn-ghost"
+          disabled={busy}
+          onClick={() => onApproval(approval.id, false)}
+        >
+          Change something
+        </ConfirmationAction>
+        <ConfirmationAction className="r-btn" disabled={busy} onClick={() => onApproval(approval.id, true)}>
+          Approve plan
+        </ConfirmationAction>
+      </ConfirmationActions>
+    </Confirmation>
+  )
+}
+
+/** Gemini's thought summary, folded behind "Thinking". Empty reasoning shows nothing. */
+function TutorReasoning({ part }: { part: ReasoningPart }) {
+  if (!part.text.trim()) return null
+  const streaming = part.state === "streaming"
+  return (
+    // Open while it streams, then folds; reasoning from earlier turns starts folded.
+    <Reasoning isStreaming={streaming} defaultOpen={streaming} className="r-reasoning mb-0">
+      <ReasoningTrigger
+        getThinkingMessage={(isStreaming, duration) =>
+          isStreaming ? (
+            <Shimmer as="span" className="r-label r-shimmer" duration={1.6}>
+              Thinking…
+            </Shimmer>
+          ) : (
+            <span className="r-label">Thinking{duration ? ` · ${duration} s` : ""}</span>
+          )
+        }
+      />
+      <ReasoningContent className="r-reasoning-body">
+        <TutorResponse text={part.text} />
+      </ReasoningContent>
+    </Reasoning>
+  )
 }
 
 export default function MessageView({
@@ -145,22 +241,22 @@ export default function MessageView({
           if (part.type === "text") {
             return part.text ? <TutorResponse key={i} text={part.text} /> : null
           }
+          if (part.type === "reasoning") return <TutorReasoning key={i} part={part} />
           if (part.type === "data-cargo") return <CargoCard key={part.id ?? i} result={part.data} />
           if (!isToolPart(part)) return null
-          if (part.type === "tool-draftPlan" && part.state === "approval-requested") {
-            const approvalId = part.approval.id
+          // A plan that broke a backbone rule ran without asking: it shows as a tool call.
+          if (part.type === "tool-draftPlan" && part.approval) {
             return (
-              <PlanCard
+              <PlanApproval
                 key={part.toolCallId}
-                plan={part.input.plan}
-                reason={part.input.reason}
+                part={part}
                 modules={modules}
-                disabled={busy}
-                onDecide={(approved) => onApproval(approvalId, approved)}
+                busy={busy}
+                onApproval={onApproval}
               />
             )
           }
-          return <ToolCard key={part.toolCallId} part={part} />
+          return <TutorTool key={part.toolCallId} part={part} />
         })}
       </MessageContent>
     </Message>

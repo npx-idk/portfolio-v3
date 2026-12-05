@@ -64,6 +64,10 @@ describe("createTutor", () => {
     const [sys] = model.doGenerateCalls[0].prompt
     expect(sys.role).toBe("system")
     expect(sys.providerOptions).toMatchObject({ anthropic: { cacheControl: { type: "ephemeral" } } })
+    // Gemini is asked for thought summaries, so reasoning parts stream to the chat.
+    expect(model.doGenerateCalls[0].providerOptions).toMatchObject({
+      google: { thinkingConfig: { includeThoughts: true } },
+    })
     // The model is never offered a tool to re-type pasted output into.
     const tools = (model.doGenerateCalls[0].tools ?? []).map((t) => t.name)
     expect(tools).toContain("explainErrorCode")

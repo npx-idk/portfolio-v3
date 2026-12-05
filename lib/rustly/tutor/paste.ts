@@ -35,13 +35,13 @@ export type Paste = {
 }
 
 // A fenced block: an opening run of 3+ backticks (optional info string), the
-// body, then the same run on its own line. The Composer picks a fence longer
+// body, then the same run on its own line. The prompt input picks a fence longer
 // than any backtick run inside the paste, so the body can't end early.
 const FENCE = /^(`{3,})[^\n`]*\n([\s\S]*?)\n\1[ \t]*$/gm
 
 /**
  * Finds pasted cargo/rustc output in a user message: fenced blocks whose
- * body looks like output (the Composer fences every paste), or else the whole
+ * body looks like output (the prompt input fences every paste), or else the whole
  * text when it looks like output. Null when there is none.
  */
 export function splitPaste(text: string): Paste | null {

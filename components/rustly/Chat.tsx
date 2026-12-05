@@ -10,10 +10,10 @@ import { Conversation, ConversationContent, ConversationScrollButton } from "@/c
 import { Shimmer } from "@/components/ai-elements/shimmer"
 import Mascot, { type MascotState } from "@/components/mascot/Mascot"
 import type { TutorUIMessage } from "@/lib/rustly/tutor/agent"
-import Composer from "./Composer"
 import MessageView from "./MessageView"
 import type { ModuleInfo } from "./PlanCard"
 import Rail, { type RailData } from "./Rail"
+import TutorPrompt from "./TutorPrompt"
 
 const HAPPY_MS = 1200
 
@@ -106,7 +106,7 @@ export default function Chat({
         }),
       }),
   )
-  const { messages, sendMessage, addToolApprovalResponse, status, error, regenerate, clearError } =
+  const { messages, sendMessage, addToolApprovalResponse, status, error, regenerate, clearError, stop } =
     useChat<TutorUIMessage>({
       transport,
       messages: initialMessages,
@@ -255,7 +255,14 @@ export default function Chat({
         </Conversation>
 
         <div className="shrink-0 pt-2 pb-6">
-          <Composer disabled={busy || pending} placeholder={placeholder} onSend={send} onTyping={onTyping} />
+          <TutorPrompt
+            disabled={busy || pending}
+            status={status}
+            placeholder={placeholder}
+            onSend={send}
+            onStop={() => void stop()}
+            onTyping={onTyping}
+          />
         </div>
       </div>
 
