@@ -5,7 +5,7 @@ import { MockLanguageModelV4 } from "ai/test"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { loadBackbone } from "@/lib/rustly/backbone"
 import { createTestDb, type Db } from "@/lib/rustly/db/client"
-import { planVersion, user } from "@/lib/rustly/db/schema"
+import { chatMessage, planVersion, user } from "@/lib/rustly/db/schema"
 import type { Plan } from "@/lib/rustly/plan"
 import { CAP_MESSAGE, recordSpend, spentToday } from "@/lib/rustly/spend"
 import { getOrCreateThread, loadMessages, recentAttempts, saveMessages } from "@/lib/rustly/store"
@@ -178,6 +178,19 @@ describe("POST /api/rustly/tutor", () => {
     state.signedIn = false
     const res = await post({ moduleId: "getting-started", message: userMessage("hi") })
     expect(res.status).toBe(401)
+  })
+
+  it("returns 401 and writes nothing for a guest cookie", async () => {
+    state.signedIn = false
+    const res = await POST(
+      new Request("http://localhost/api/rustly/tutor", {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie: "rustly_guest=1" },
+        body: JSON.stringify({ moduleId: "getting-started", message: userMessage("hi") }),
+      }),
+    )
+    expect(res.status).toBe(401)
+    expect(await state.db.select().from(chatMessage)).toHaveLength(0)
   })
 
   it("returns 400 for an unknown module", async () => {

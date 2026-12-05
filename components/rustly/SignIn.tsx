@@ -3,6 +3,7 @@
 import { useState } from "react"
 import Mascot from "@/components/mascot/Mascot"
 import { authClient } from "@/lib/rustly/auth-client"
+import { clearGuest, startGuest } from "@/app/rustly/signin/actions"
 
 const INVITE_ONLY = "invite-only"
 
@@ -24,6 +25,7 @@ export default function SignIn({ code }: { code?: string }) {
     setFailed(null)
     let ok = false
     try {
+      await clearGuest()
       // No errorCallbackURL: the server sends sign-in errors back to /rustly/signin.
       const { error } = await authClient.signIn.social({ provider: "github", callbackURL: "/rustly" })
       ok = !error
@@ -60,6 +62,14 @@ export default function SignIn({ code }: { code?: string }) {
         <button type="button" className="r-btn" onClick={signIn} disabled={pending}>
           {pending ? "Opening GitHub…" : "Sign in with GitHub"}
         </button>
+        <form action={startGuest} className="flex flex-col items-start gap-2">
+          <button type="submit" className="r-label cursor-pointer underline hover:no-underline">
+            Skip — just read the course
+          </button>
+          <p className="r-muted text-sm">
+            You can read the course without an account. The tutor needs sign-in.
+          </p>
+        </form>
       </div>
     </main>
   )

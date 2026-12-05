@@ -2,7 +2,7 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { Geist, Geist_Mono, Instrument_Serif } from "next/font/google"
 import SignOut from "@/components/rustly/SignOut"
-import { getUser } from "@/lib/rustly/auth"
+import { getViewer } from "@/lib/rustly/viewer"
 import "./rustly.css"
 
 // The root layout sets JetBrains Mono as --font-mono and `font-mono` on <html>.
@@ -20,7 +20,7 @@ export const metadata: Metadata = {
 
 export default async function RustlyLayout({ children }: { children: React.ReactNode }) {
   // The header must render even if the session can't be read (e.g. no database).
-  const user = await getUser().catch(() => null)
+  const viewer = await getViewer()
   return (
     <div className={`rustly ${display.variable} ${mono.variable} ${sans.variable}`}>
       <header className="r-topbar">
@@ -29,7 +29,15 @@ export default async function RustlyLayout({ children }: { children: React.React
         </Link>
         <span className="flex items-baseline gap-4">
           <span className="r-label">Rust Foundations</span>
-          {user && <SignOut />}
+          {viewer?.kind === "user" && <SignOut />}
+          {viewer?.kind === "guest" && (
+            <span className="r-label">
+              Guest ·{" "}
+              <Link href="/rustly/signin" className="hover:underline">
+                Sign in
+              </Link>
+            </span>
+          )}
         </span>
       </header>
       {children}
