@@ -20,8 +20,9 @@ Never commit these. Set them in Vercel (Project, Settings, Environment Variables
 ## Production setup
 
 1. In the Vercel dashboard, open the project, go to Storage, and create a Neon database from the Marketplace. Connect it to the project. This sets `DATABASE_URL`.
-2. Run the migrations against Neon. Copy `DATABASE_URL` from Vercel, then from the repo root run:
-   `DATABASE_URL="postgres://..." npx drizzle-kit migrate`
+2. Run the migrations against Neon. Use the unpooled connection string (in Vercel it is `DATABASE_URL_UNPOOLED`; in the Neon console, turn off "Connection pooling"). The pooled one goes through PgBouncer, which is not meant for migrations. From the repo root run:
+   `DATABASE_URL="postgres://...?sslmode=require" npx drizzle-kit migrate`
+   `drizzle.config.ts` reads `DATABASE_URL`, and drizzle-kit connects with the `pg` driver (a dev dependency, installed by `pnpm install`). If the command exits with no message, it could not connect or a migration failed: drizzle-kit hides the error. Check the connection string and that the database is reachable, then run it again.
 3. Create a GitHub OAuth app (GitHub, Settings, Developer settings, OAuth Apps, New):
    - Homepage URL: `https://haridalavai.me/rustly`
    - Authorization callback URL: `https://haridalavai.me/api/auth/callback/github`
