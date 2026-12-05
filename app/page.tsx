@@ -12,6 +12,7 @@ import { DESKTOP, findItem, type WindowConfig } from "@/lib/desktop-config"
 import TerminalWindow from "@/components/TerminalWindow"
 import LoadingScreen from "@/components/LoadingScreen"
 import ImmersiveLayer from "@/components/ImmersiveLayer"
+import DesktopMascot from "@/components/mascot/DesktopMascot"
 
 const CELL_SIZE = 20
 const GRID_PAD = 12
@@ -385,6 +386,7 @@ export default function Page() {
             )
           })}
         </Grid>
+        <DesktopMascot style={{ right: 24, bottom: TASKBAR_HEIGHT + 20 }} />
         <Taskbar
           items={taskbarItems}
           onRestore={handleUnminimize}

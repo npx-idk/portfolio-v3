@@ -1,0 +1,511 @@
+.root {
+  --mascot-body: var(--brand-primary);
+  --mascot-eye: var(--background);
+  --mascot-water: var(--brand-light);
+  --mascot-shade: #0a0a0a;
+  position: relative;
+  flex-shrink: 0;
+  color: var(--mascot-body);
+}
+
+.defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.figure {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 100%;
+}
+
+.body {
+  position: absolute;
+  inset: 0;
+  background: var(--mascot-body);
+}
+
+.eyes {
+  position: absolute;
+  inset: 0;
+}
+
+.eye {
+  position: absolute;
+  background: var(--mascot-eye);
+  transition:
+    left 160ms ease-out,
+    top 160ms ease-out,
+    width 90ms ease-out,
+    height 90ms ease-out;
+}
+
+.eyeLayer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.stroke {
+  fill: none;
+  stroke: var(--mascot-eye);
+  stroke-width: 6;
+  stroke-linecap: square;
+  stroke-linejoin: miter;
+}
+
+.round {
+  stroke-linecap: round;
+}
+
+/* ── face extras ────────────────────────────────────── */
+
+.glasses span {
+  position: absolute;
+  background: var(--mascot-shade);
+}
+
+.glint {
+  position: absolute;
+  left: 20%;
+  top: 34%;
+  width: 6%;
+  height: 22%;
+  background: var(--mascot-eye);
+  opacity: 0;
+  transform: skewX(-20deg);
+  animation: glint 2.4s ease-in-out infinite;
+}
+
+.cheek {
+  position: absolute;
+  background: var(--mascot-eye);
+  opacity: 0.45;
+}
+
+.stream {
+  position: absolute;
+  height: 34%;
+  background: var(--mascot-eye);
+  transform-origin: 50% 0;
+  animation: stream 1.2s ease-in infinite;
+}
+
+.tear {
+  position: absolute;
+  background: var(--mascot-eye);
+  animation: tear 2.4s ease-in infinite;
+}
+
+/* ── states (on .figure) ────────────────────────────── */
+
+.idle,
+.listening,
+.sideeye {
+  animation: breathe 3s ease-in-out infinite;
+}
+
+.thinking {
+  animation: bob 1.2s ease-in-out infinite;
+}
+
+.talking {
+  animation: talk 0.5s ease-in-out infinite;
+}
+
+.happy {
+  animation: hop 0.6s cubic-bezier(0.3, 0, 0.3, 1) infinite;
+}
+
+.puzzled {
+  animation: lean 0.35s cubic-bezier(0.3, 1.6, 0.5, 1) forwards;
+}
+
+.proud {
+  animation: proud 1.4s cubic-bezier(0.3, 0, 0.3, 1) infinite;
+}
+
+.sleepy,
+.bored {
+  animation: breathe-slow 3s ease-in-out infinite;
+}
+
+.laughing {
+  animation: laugh 0.3s ease-in-out infinite;
+}
+
+.love {
+  animation: float 1.2s ease-in-out infinite;
+}
+
+.eyes-love .eye {
+  transform-origin: 50% 50%;
+  animation: beat 0.6s ease-in-out infinite;
+}
+
+.wink {
+  animation: tilt 1.5s ease-in-out infinite;
+}
+
+.surprised {
+  animation: jump 1.5s cubic-bezier(0.3, 0, 0.3, 1) infinite;
+}
+
+.cool {
+  animation: nod 1.2s ease-in-out infinite;
+}
+
+.nervous {
+  animation: tremble 0.15s steps(2) infinite;
+}
+
+.eyes-nervous {
+  animation: dart 1.5s steps(1) infinite;
+}
+
+.blush {
+  animation: wiggle 1.5s ease-in-out infinite;
+}
+
+.sad {
+  animation: droop 2.4s ease-in-out infinite;
+}
+
+.crying {
+  animation: sob 0.6s ease-in-out infinite;
+}
+
+.angry {
+  animation: shake 0.1s steps(2) infinite;
+}
+
+.dead {
+  animation: keel 3s ease-in-out infinite;
+}
+
+@keyframes breathe {
+  0%, 100% { transform: scale(1, 1); }
+  50% { transform: scale(1.01, 0.97); }
+}
+
+@keyframes breathe-slow {
+  0%, 100% { transform: scale(1, 0.97); }
+  50% { transform: scale(1.02, 0.93); }
+}
+
+@keyframes bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3%); }
+}
+
+@keyframes talk {
+  0%, 100% { transform: translateY(0); }
+  30% { transform: translateY(-2%); }
+}
+
+@keyframes hop {
+  0% { transform: translateY(0) scale(1, 1); }
+  18% { transform: translateY(0) scale(1.08, 0.9); }
+  50% { transform: translateY(-14%) scale(0.95, 1.06); }
+  82% { transform: translateY(0) scale(1.08, 0.92); }
+  100% { transform: translateY(0) scale(1, 1); }
+}
+
+@keyframes lean {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(-6deg); }
+}
+
+@keyframes proud {
+  0% { transform: translateY(0) scale(1, 1); }
+  16% { transform: translateY(0) scale(1.13, 0.88); }
+  38% { transform: translateY(-24%) scale(0.92, 1.1); }
+  56% { transform: translateY(0) scale(1.06, 0.94); }
+  66%, 100% { transform: translateY(0) scale(1, 1); }
+}
+
+@keyframes laugh {
+  0%, 100% { transform: translateY(0) rotate(-2deg) scale(1.03, 0.97); }
+  50% { transform: translateY(-5%) rotate(2deg) scale(0.98, 1.02); }
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5%); }
+}
+
+@keyframes beat {
+  0%, 100% { transform: scale(1); }
+  20% { transform: scale(1.18); }
+  40% { transform: scale(0.96); }
+  60% { transform: scale(1.08); }
+}
+
+@keyframes tilt {
+  0%, 100% { transform: rotate(0deg); }
+  25%, 70% { transform: rotate(-5deg) translateY(-2%); }
+}
+
+@keyframes jump {
+  0% { transform: translateY(0) scale(1, 1); }
+  8% { transform: translateY(0) scale(1.1, 0.88); }
+  22% { transform: translateY(-16%) scale(0.92, 1.12); }
+  36% { transform: translateY(0) scale(1.04, 0.96); }
+  44%, 100% { transform: translateY(0) scale(1, 1); }
+}
+
+@keyframes nod {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-3%) rotate(2deg); }
+}
+
+@keyframes tremble {
+  0% { transform: translateX(-1%); }
+  100% { transform: translateX(1%); }
+}
+
+@keyframes dart {
+  0% { transform: translateX(0); }
+  25% { transform: translateX(-9%); }
+  50% { transform: translateX(0); }
+  75% { transform: translateX(9%); }
+}
+
+@keyframes wiggle {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(4deg); }
+}
+
+@keyframes droop {
+  0%, 100% { transform: scale(1.03, 0.94); }
+  50% { transform: scale(1.04, 0.92); }
+}
+
+@keyframes sob {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  50% { transform: translateY(1.5%) scale(1.02, 0.97); }
+}
+
+@keyframes shake {
+  0% { transform: translateX(-2%) scale(1.02, 0.98); }
+  100% { transform: translateX(2%) scale(1.02, 0.98); }
+}
+
+@keyframes keel {
+  0%, 100% { transform: rotate(-9deg); }
+  50% { transform: rotate(-11deg); }
+}
+
+@keyframes glint {
+  0%, 30% { left: 18%; opacity: 0; }
+  40% { opacity: 0.85; }
+  70% { left: 88%; opacity: 0.85; }
+  80%, 100% { left: 92%; opacity: 0; }
+}
+
+@keyframes stream {
+  0% { transform: scaleY(0.2); opacity: 0.75; }
+  70% { transform: scaleY(1); opacity: 0.75; }
+  100% { transform: scaleY(1); opacity: 0; }
+}
+
+@keyframes tear {
+  0%, 20% { transform: translateY(-40%) scale(0.4); opacity: 0; }
+  35% { transform: translateY(0) scale(1); opacity: 1; }
+  90% { transform: translateY(220%); opacity: 1; }
+  100% { transform: translateY(260%); opacity: 0; }
+}
+
+/* ── around extras: thought squares, ?, !, z, sparks, steam ── */
+
+.extra {
+  position: absolute;
+  pointer-events: none;
+}
+
+.late {
+  animation-delay: 0.6s !important;
+}
+
+.thought {
+  background: var(--mascot-body);
+  opacity: 0;
+  animation: rise 1.2s ease-out infinite;
+}
+
+.mark {
+  left: 92%;
+  top: -34%;
+  font-family: var(--font-caslon), serif;
+  font-size: 1em;
+  line-height: 1;
+  color: var(--mascot-body);
+  animation: pop 0.4s cubic-bezier(0.3, 1.8, 0.5, 1) both;
+}
+
+.bang {
+  left: 96%;
+  top: -40%;
+  animation: bang 1.5s cubic-bezier(0.3, 1.8, 0.5, 1) infinite;
+}
+
+.zed {
+  left: 92%;
+  top: -12%;
+  font-family: var(--font-mono), monospace;
+  font-size: 0.5em;
+  line-height: 1;
+  color: var(--mascot-body);
+  opacity: 0;
+  animation: drift 3s ease-out infinite;
+}
+
+.late.zed {
+  animation-delay: 1.5s !important;
+}
+
+.spark,
+.droplet,
+.drop {
+  left: 46%;
+  top: 30%;
+  width: 7%;
+  height: 7%;
+  background: var(--mascot-body);
+  opacity: 0;
+  animation: burst 1.4s ease-out infinite;
+}
+
+.droplet {
+  top: 40%;
+  width: 6%;
+  height: 8%;
+  background: var(--mascot-water);
+  animation: burst 0.6s ease-out infinite;
+}
+
+.drop {
+  top: 70%;
+  width: 5%;
+  height: 7%;
+  background: var(--mascot-water);
+  animation: fall 1.2s ease-in infinite;
+}
+
+.twinkle {
+  left: 94%;
+  top: 2%;
+  width: 9%;
+  height: 9%;
+  background: var(--mascot-body);
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  animation: twinkle 1.5s ease-in-out infinite;
+}
+
+.heart {
+  width: 16%;
+  height: 14%;
+  background: var(--mascot-body);
+  clip-path: polygon(14.3% 0, 42.9% 0, 42.9% 16.7%, 57.1% 16.7%, 57.1% 0, 85.7% 0, 85.7% 16.7%, 100% 16.7%, 100% 50%, 85.7% 50%, 85.7% 66.7%, 71.4% 66.7%, 71.4% 83.3%, 57.1% 83.3%, 57.1% 100%, 42.9% 100%, 42.9% 83.3%, 28.6% 83.3%, 28.6% 66.7%, 14.3% 66.7%, 14.3% 50%, 0 50%, 0 16.7%, 14.3% 16.7%);
+  opacity: 0;
+  animation: rise 1.2s ease-out infinite;
+}
+
+.sweat {
+  left: 100%;
+  top: 4%;
+  width: 7%;
+  height: 10%;
+  background: var(--mascot-water);
+  animation: sweat 1.5s ease-in infinite;
+}
+
+.steam {
+  top: -12%;
+  width: 10%;
+  height: 10%;
+  background: var(--mascot-body);
+  opacity: 0;
+  animation: steam 1.2s ease-out infinite;
+}
+
+@keyframes rise {
+  0% { opacity: 0; transform: translateY(0); }
+  30% { opacity: 0.6; }
+  100% { opacity: 0; transform: translateY(-160%); }
+}
+
+@keyframes pop {
+  from { opacity: 0; transform: scale(0.4) translateY(30%); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes bang {
+  0%, 6% { opacity: 0; transform: scale(0.4) translateY(30%); }
+  20%, 85% { opacity: 1; transform: scale(1) translateY(0); }
+  100% { opacity: 0; transform: scale(1) translateY(0); }
+}
+
+@keyframes drift {
+  0% { opacity: 0; transform: translate(0, 0); }
+  25% { opacity: 0.6; }
+  100% { opacity: 0; transform: translate(40%, -140%); }
+}
+
+@keyframes burst {
+  0%, 14% { opacity: 0; transform: translate(0, 0) scale(0.5); }
+  30% { opacity: 1; }
+  60%, 100% { opacity: 0; transform: translate(var(--sx), var(--sy)) scale(1); }
+}
+
+@keyframes fall {
+  0% { opacity: 0; transform: translate(var(--sx), 0); }
+  20% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--sx), 360%); }
+}
+
+@keyframes twinkle {
+  0%, 100% { opacity: 0; transform: scale(0.3) rotate(0deg); }
+  30%, 60% { opacity: 1; transform: scale(1) rotate(45deg); }
+}
+
+@keyframes sweat {
+  0% { opacity: 0; transform: translateY(0); }
+  20% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(260%); }
+}
+
+@keyframes steam {
+  0% { opacity: 0; transform: translateY(0) scale(0.6); }
+  30% { opacity: 0.7; }
+  100% { opacity: 0; transform: translateY(-220%) scale(1.2); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .figure,
+  .extra,
+  .eyes,
+  .eye,
+  .glint,
+  .stream,
+  .tear {
+    animation: none !important;
+  }
+  .figure.puzzled {
+    transform: rotate(-6deg);
+  }
+  .figure.dead {
+    transform: rotate(-10deg);
+  }
+  .thought,
+  .zed,
+  .spark,
+  .heart,
+  .steam {
+    opacity: 0.6;
+  }
+}
