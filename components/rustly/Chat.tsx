@@ -1,0 +1,246 @@
+"use client"
+
+import Link from "next/link"
+import { useRouter } from "next/navigation"
+import { useEffect, useRef, useState } from "react"
+import { useChat } from "@ai-sdk/react"
+import { DefaultChatTransport, lastAssistantMessageIsCompleteWithApprovalResponses } from "ai"
+import Mascot, { type MascotState } from "@/components/mascot/Mascot"
+import type { TutorUIMessage } from "@/lib/rustly/tutor/agent"
+import Composer from "./Composer"
+import MessageView from "./MessageView"
+import type { ModuleInfo } from "./PlanCard"
+import Rail, { type RailData } from "./Rail"
+
+const HAPPY_MS = 1200
+
+type Reaction = { key: string; kind: "pass" | "trouble" | "lesson" }
+
+/** The mascot-worthy outcome of the newest assistant message, if any. */
+function latestReaction(messages: TutorUIMessage[]): Reaction | null {
+  const last = messages.at(-1)
+  if (!last || last.role !== "assistant") return null
+  for (let i = last.parts.length - 1; i >= 0; i--) {
+    const part = last.parts[i]
+    if (part.type === "tool-completeLesson" && part.state === "output-available" && part.output.ok) {
+      return { key: part.toolCallId, kind: "lesson" }
+    }
+    if (part.type === "tool-parseCargoOutput" && part.state === "output-available") {
+      const { status } = part.output
+      if (status === "pass") return { key: part.toolCallId, kind: "pass" }
+      if (status === "compile_error" || status === "fail") return { key: part.toolCallId, kind: "trouble" }
+      return null
+    }
+  }
+  return null
+}
+
+function hasPendingApproval(messages: TutorUIMessage[]): boolean {
+  const last = messages.at(-1)
+  return !!last?.parts.some((p) => "state" in p && p.state === "approval-requested")
+}
+
+/** Route errors arrive as `{"error": "..."}` bodies; stream errors as plain text. */
+function readableError(error: Error): string {
+  try {
+    const body: unknown = JSON.parse(error.message)
+    if (body && typeof body === "object" && "error" in body && typeof body.error === "string") {
+      return body.error
+    }
+  } catch {
+    // not JSON
+  }
+  if (/failed to fetch|networkerror|load failed/i.test(error.message)) {
+    return "Couldn't reach the tutor. Check your connection and try again."
+  }
+  // The server masks model and gateway failures as this generic text.
+  if (!error.message || error.message === "An error occurred.") {
+    return "Something went wrong on the tutor's side. Your message is saved — try again in a moment."
+  }
+  return error.message
+}
+
+export default function Chat({
+  moduleId,
+  moduleNumber,
+  moduleTitle,
+  hasPlan,
+  initialMessages,
+  away,
+  modules,
+  rail,
+  deleteNote,
+}: {
+  moduleId: string
+  moduleNumber: number
+  moduleTitle: string
+  hasPlan: boolean
+  initialMessages: TutorUIMessage[]
+  away: boolean
+  modules: ModuleInfo[]
+  rail: RailData
+  deleteNote: (id: string) => Promise<void>
+}) {
+  const router = useRouter()
+  const [transport] = useState(
+    () => new DefaultChatTransport<TutorUIMessage>({ api: "/api/rustly/tutor", body: { moduleId } }),
+  )
+  const { messages, sendMessage, addToolApprovalResponse, status, error, regenerate, clearError } =
+    useChat<TutorUIMessage>({
+      transport,
+      messages: initialMessages,
+      // After the learner answers the plan card, send the answer straight back.
+      sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
+      // Spend, notes and the current lesson can change during a reply.
+      onFinish: () => router.refresh(),
+    })
+
+  const [typing, setTyping] = useState(false)
+  const [awake, setAwake] = useState(!away)
+  const reaction = latestReaction(messages)
+  // A pass already on screen when the page loads doesn't replay the celebration.
+  const [celebrated, setCelebrated] = useState(() => {
+    const r = latestReaction(initialMessages)
+    return r?.kind === "pass" ? r.key : null
+  })
+  const celebrating = reaction?.kind === "pass" && reaction.key !== celebrated
+
+  const busy = status === "submitted" || status === "streaming"
+
+  // The 1.2 s of happy starts once the reply has finished streaming.
+  const reactionKey = reaction?.key
+  useEffect(() => {
+    if (!celebrating || !reactionKey || busy) return
+    const t = setTimeout(() => setCelebrated(reactionKey), HAPPY_MS)
+    return () => clearTimeout(t)
+  }, [celebrating, reactionKey, busy])
+  const pending = hasPendingApproval(messages)
+
+  let mascot: MascotState = "idle"
+  if (status === "submitted") mascot = "thinking"
+  else if (status === "streaming") mascot = "talking"
+  else if (typing) mascot = "listening"
+  else if (celebrating) mascot = "happy"
+  else if (reaction?.kind === "trouble") mascot = "puzzled"
+  else if (reaction?.kind === "lesson") mascot = "proud"
+  else if (!awake) mascot = "sleepy"
+
+  // Keep the newest message in view while the learner is at the bottom.
+  const bottom = useRef<HTMLDivElement>(null)
+  const stick = useRef(true)
+  useEffect(() => {
+    const onScroll = () => {
+      const doc = document.documentElement
+      stick.current = doc.scrollHeight - (window.scrollY + window.innerHeight) < 160
+    }
+    window.addEventListener("scroll", onScroll, { passive: true })
+    return () => window.removeEventListener("scroll", onScroll)
+  }, [])
+  useEffect(() => {
+    if (stick.current) bottom.current?.scrollIntoView({ block: "end" })
+  }, [messages, status, error])
+
+  function send(text: string) {
+    setAwake(true)
+    stick.current = true
+    if (error) clearError()
+    void sendMessage({ text })
+  }
+
+  function onTyping(next: boolean) {
+    setTyping(next)
+    if (next) setAwake(true)
+  }
+
+  const placeholder = pending
+    ? "Answer the plan card above first"
+    : busy
+      ? "The tutor is replying…"
+      : hasPlan
+        ? "Ask a question, or paste cargo output"
+        : "Say hello to start planning"
+
+  return (
+    <main className="mx-auto grid w-full max-w-6xl flex-1 grid-cols-1 gap-10 px-6 lg:grid-cols-[minmax(0,1fr)_17rem]">
+      <div className="flex min-w-0 flex-col">
+        <header className="flex items-center gap-4 pt-8 pb-6">
+          <div className="flex flex-1 flex-col gap-1">
+            <Link href="/rustly" className="r-label hover:underline">
+              ← Course
+            </Link>
+            <h1 className="r-display text-4xl">
+              <span className="r-mono r-muted mr-3 align-middle text-base">
+                {String(moduleNumber).padStart(2, "0")}
+              </span>
+              {moduleTitle}
+            </h1>
+          </div>
+          <Mascot state={mascot} size={40} className="lg:hidden" />
+        </header>
+
+        <div className="flex flex-1 flex-col gap-8 pb-6" aria-live="polite" aria-busy={busy}>
+          {messages.length === 0 && (
+            <div className="flex flex-col gap-2 border-y border-[var(--r-rule)] py-8">
+              <span className="r-label">Tutor</span>
+              <p className="max-w-lg">
+                {hasPlan
+                  ? `This is your thread for ${moduleTitle}. Ask anything, or paste what cargo printed and we'll read it together.`
+                  : "Say hello. I'll ask a few short questions about what you know and what you want to build, then draft a course for you to approve."}
+              </p>
+            </div>
+          )}
+          {messages.map((m) => (
+            <MessageView
+              key={m.id}
+              message={m}
+              modules={modules}
+              busy={busy}
+              onApproval={(id, approved) => {
+                setAwake(true)
+                stick.current = true
+                void addToolApprovalResponse({
+                  id,
+                  approved,
+                  reason: approved ? undefined : "The learner wants to change something in the plan.",
+                })
+              }}
+            />
+          ))}
+          {status === "submitted" && <p className="r-label">Tutor is thinking…</p>}
+          {error && (
+            <div role="alert" className="r-card flex flex-col gap-2 p-4">
+              <p className="r-error-text font-medium">The tutor couldn&apos;t reply.</p>
+              <p className="r-muted text-sm">{readableError(error)}</p>
+              <div>
+                <button
+                  type="button"
+                  className="r-btn r-btn-ghost px-3 py-1.5"
+                  onClick={() => {
+                    clearError()
+                    // After a user message, ask again; after a partial or tool-only
+                    // reply (e.g. a just-approved plan), continue that reply rather
+                    // than throwing it away.
+                    void (messages.at(-1)?.role === "user" ? regenerate() : sendMessage())
+                  }}
+                >
+                  Try again
+                </button>
+              </div>
+            </div>
+          )}
+          <div ref={bottom} />
+        </div>
+
+        <div className="sticky bottom-0 bg-[var(--r-paper)] pt-2 pb-6">
+          <Composer disabled={busy || pending} placeholder={placeholder} onSend={send} onTyping={onTyping} />
+        </div>
+      </div>
+
+      <div className="hidden lg:block">
+        <div className="sticky top-0 pt-6">
+          <Rail mascot={mascot} data={rail} deleteNote={deleteNote} />
+        </div>
+      </div>
+    </main>
+  )
+}

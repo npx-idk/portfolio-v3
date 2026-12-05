@@ -1,0 +1,73 @@
+import { notFound } from "next/navigation"
+import { and, eq, max } from "drizzle-orm"
+import Chat from "@/components/rustly/Chat"
+import { requireUser } from "@/lib/rustly/auth"
+import { loadBackbone } from "@/lib/rustly/backbone"
+import { getDb } from "@/lib/rustly/db/client"
+import { chatMessage } from "@/lib/rustly/db/schema"
+import { currentPosition, getCurrentPlan } from "@/lib/rustly/plan"
+import { overCap } from "@/lib/rustly/spend"
+import { getOrCreateThread, listNotes, loadMessages } from "@/lib/rustly/store"
+import type { TutorUIMessage } from "@/lib/rustly/tutor/agent"
+import { deleteNoteAction } from "./actions"
+
+const AWAY_MS = 2 * 24 * 60 * 60 * 1000
+
+/** True when the thread's newest message is more than two days old. */
+function awayLong(last: Date | string | null | undefined): boolean {
+  return !!last && Date.now() - new Date(last).getTime() > AWAY_MS
+}
+
+export default async function LearnPage({ params }: { params: Promise<{ module: string }> }) {
+  const user = await requireUser()
+  const { module: moduleId } = await params
+  const backbone = loadBackbone()
+  const mod = backbone.modules.find((m) => m.id === moduleId)
+  if (!mod) notFound()
+
+  const db = await getDb()
+  const thread = await getOrCreateThread(db, user.id, mod.id)
+  const [messages, plan, position, budget, notes, [latest]] = await Promise.all([
+    loadMessages(db, user.id, thread.id),
+    getCurrentPlan(db, user.id),
+    currentPosition(db, user.id),
+    overCap(db, user.id),
+    listNotes(db, user.id),
+    db
+      .select({ at: max(chatMessage.createdAt) })
+      .from(chatMessage)
+      .where(and(eq(chatMessage.threadId, thread.id), eq(chatMessage.userId, user.id))),
+  ])
+  const positionModule = position
+    ? backbone.modules.find((m) => m.id === position.moduleId)
+    : undefined
+
+  return (
+    <Chat
+      key={mod.id}
+      moduleId={mod.id}
+      moduleNumber={mod.number}
+      moduleTitle={mod.title}
+      hasPlan={plan !== null}
+      initialMessages={messages as TutorUIMessage[]}
+      away={awayLong(latest?.at)}
+      modules={backbone.modules.map((m) => ({ id: m.id, number: m.number, title: m.title }))}
+      rail={{
+        lesson:
+          position && positionModule
+            ? {
+                title: position.lesson.title,
+                minutes: position.lesson.minutes,
+                moduleId: position.moduleId,
+                moduleLabel: `Module ${positionModule.number} · ${positionModule.title}`,
+              }
+            : null,
+        spent: budget.spent,
+        cap: budget.cap,
+        over: budget.over,
+        notes,
+      }}
+      deleteNote={deleteNoteAction}
+    />
+  )
+}

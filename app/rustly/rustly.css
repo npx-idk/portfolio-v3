@@ -1,0 +1,402 @@
+/* Rustly: paper, ink, hairline rules, a graphite accent. Scoped to .rustly. */
+
+.rustly {
+  --r-paper: #f4f2eb;
+  --r-raised: #faf9f5;
+  --r-ink: #0a0a0a;
+  --r-muted: rgb(10 10 10 / 0.58);
+  --r-faint: rgb(10 10 10 / 0.4);
+  --r-rule: rgb(10 10 10 / 0.12);
+  --r-accent: #2b2a27;
+  --r-on-accent: #f4f2eb;
+  --r-tint: rgb(43 42 39 / 0.06);
+  --r-code-bg: rgb(43 42 39 / 0.05);
+  --r-error: #e7000b;
+
+  /* the mascot reads these */
+  --brand-primary: var(--r-accent);
+  --brand-light: var(--r-accent);
+  --background: var(--r-paper);
+
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--r-paper);
+  color: var(--r-ink);
+  font-family: var(--rustly-sans), ui-sans-serif, system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.dark .rustly {
+  --r-paper: #121211;
+  --r-raised: #1a1a18;
+  --r-ink: #eceae4;
+  --r-muted: rgb(236 234 228 / 0.6);
+  --r-faint: rgb(236 234 228 / 0.42);
+  --r-rule: rgb(236 234 228 / 0.12);
+  --r-accent: #e4e1da;
+  --r-on-accent: #121211;
+  --r-tint: rgb(228 225 218 / 0.07);
+  --r-code-bg: rgb(228 225 218 / 0.06);
+}
+
+.rustly ::selection {
+  background: var(--r-accent);
+  color: var(--r-on-accent);
+}
+
+.rustly :focus-visible {
+  outline: 2px solid var(--r-accent);
+  outline-offset: 2px;
+}
+
+/* --- type --- */
+
+.r-display {
+  font-family: var(--font-display), Georgia, serif;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+}
+
+.r-label {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--r-muted);
+}
+
+.r-mono {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Geist Mono has ligatures (--> becomes an arrow); code must show what was typed. */
+.rustly code,
+.rustly pre,
+.rustly .r-mono,
+.rustly .r-tool,
+.rustly .r-paste {
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "calt" 0;
+}
+
+.r-muted {
+  color: var(--r-muted);
+}
+
+/* --- frame --- */
+
+.r-topbar {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.5rem;
+  border-bottom: 1px solid var(--r-rule);
+}
+
+.r-wordmark {
+  font-family: var(--font-display), Georgia, serif;
+  font-size: 26px;
+  line-height: 1;
+  color: var(--r-ink);
+  text-decoration: none;
+}
+
+.r-rule {
+  border: 0;
+  border-top: 1px solid var(--r-rule);
+}
+
+/* --- surfaces --- */
+
+.r-card {
+  background: var(--r-raised);
+  border: 1px solid var(--r-rule);
+  border-radius: 6px;
+}
+
+.r-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.6rem 1rem;
+  border-radius: 6px;
+  border: 1px solid var(--r-accent);
+  background: var(--r-accent);
+  color: var(--r-on-accent);
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 13px;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+  transition: opacity 120ms ease;
+}
+
+.r-btn:hover {
+  opacity: 0.88;
+}
+
+.r-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.r-btn-ghost {
+  background: transparent;
+  color: var(--r-ink);
+  border-color: var(--r-rule);
+}
+
+.r-btn-ghost:hover {
+  opacity: 1;
+  background: var(--r-tint);
+}
+
+.r-link {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--r-rule);
+  text-underline-offset: 3px;
+}
+
+.r-link:hover {
+  text-decoration-color: currentColor;
+}
+
+.r-error-text {
+  color: var(--r-error);
+}
+
+.r-meter {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--r-tint);
+  overflow: hidden;
+}
+
+.r-meter > span {
+  display: block;
+  height: 100%;
+  background: var(--r-accent);
+}
+
+/* --- chat --- */
+
+.r-chat-scroll {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.r-user-msg {
+  background: var(--r-tint);
+  border-radius: 6px;
+  padding: 0.75rem 1rem;
+}
+
+.r-tool {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  padding: 0.45rem 0.75rem;
+  border: 1px solid var(--r-rule);
+  border-radius: 6px;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--r-ink);
+}
+
+.r-tool[data-tone="error"] {
+  border-color: color-mix(in srgb, var(--r-error) 45%, transparent);
+}
+
+.r-tool[data-tone="error"] .r-tool-mark {
+  color: var(--r-error);
+}
+
+.r-tool[data-tone="busy"] {
+  color: var(--r-muted);
+  border-style: dashed;
+}
+
+.r-tool-mark {
+  flex-shrink: 0;
+  width: 1ch;
+  color: var(--r-muted);
+}
+
+.r-composer {
+  border: 1px solid var(--r-rule);
+  border-radius: 8px;
+  background: var(--r-raised);
+}
+
+.r-composer:focus-within {
+  border-color: var(--r-accent);
+}
+
+.r-composer textarea {
+  display: block;
+  width: 100%;
+  resize: none;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--r-ink);
+  font: inherit;
+  padding: 0.85rem 1rem 0.4rem;
+  field-sizing: content;
+  min-height: 3.2rem;
+  max-height: 14rem;
+}
+
+.r-composer textarea:focus-visible {
+  outline: none;
+}
+
+.r-composer textarea::placeholder {
+  color: var(--r-faint);
+}
+
+.r-paste {
+  margin: 0.6rem 0.6rem 0;
+  border-radius: 4px;
+  background: var(--r-code-bg);
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.r-paste pre {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  max-height: 9rem;
+  overflow: auto;
+  white-space: pre;
+}
+
+/* --- markdown in messages --- */
+
+.r-prose {
+  overflow-wrap: anywhere;
+}
+
+.r-prose > :first-child {
+  margin-top: 0;
+}
+
+.r-prose > :last-child {
+  margin-bottom: 0;
+}
+
+.r-prose p,
+.r-prose ul,
+.r-prose ol,
+.r-prose blockquote,
+.r-prose table {
+  margin: 0.7em 0;
+}
+
+.r-prose ul {
+  list-style: disc;
+  padding-left: 1.3em;
+}
+
+.r-prose ol {
+  list-style: decimal;
+  padding-left: 1.4em;
+}
+
+.r-prose li + li {
+  margin-top: 0.25em;
+}
+
+.r-prose h1,
+.r-prose h2,
+.r-prose h3,
+.r-prose h4 {
+  font-weight: 600;
+  line-height: 1.3;
+  margin: 1.1em 0 0.4em;
+}
+
+.r-prose h1 {
+  font-size: 1.2em;
+}
+
+.r-prose h2 {
+  font-size: 1.1em;
+}
+
+.r-prose h3,
+.r-prose h4 {
+  font-size: 1em;
+}
+
+.r-prose strong {
+  font-weight: 600;
+}
+
+.r-prose a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.r-prose blockquote {
+  border-left: 2px solid var(--r-rule);
+  padding-left: 0.9em;
+  color: var(--r-muted);
+}
+
+.r-prose hr {
+  border: 0;
+  border-top: 1px solid var(--r-rule);
+  margin: 1.2em 0;
+}
+
+.r-prose code {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.86em;
+  background: var(--r-code-bg);
+  border-radius: 3px;
+  padding: 0.12em 0.32em;
+}
+
+.r-prose pre {
+  margin: 0.8em 0;
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--r-rule);
+  border-radius: 6px;
+  background: var(--r-code-bg);
+  overflow-x: auto;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.r-prose pre code {
+  background: none;
+  padding: 0;
+  font-size: inherit;
+  white-space: pre;
+}
+
+.r-prose table {
+  border-collapse: collapse;
+  font-size: 0.92em;
+  display: block;
+  overflow-x: auto;
+}
+
+.r-prose th,
+.r-prose td {
+  border: 1px solid var(--r-rule);
+  padding: 0.3em 0.6em;
+  text-align: left;
+}
