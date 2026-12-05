@@ -1,0 +1,163 @@
+import {
+  boolean,
+  date,
+  integer,
+  jsonb,
+  numeric,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+} from "drizzle-orm/pg-core"
+
+const createdAt = () =>
+  timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
+
+const userId = () =>
+  text("user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" })
+
+// --- Better Auth core tables (hand-written; Task 3 verifies against the adapter) ---
+
+export const user = pgTable("user", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  emailVerified: boolean("email_verified").notNull().default(false),
+  image: text("image"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+})
+
+export const session = pgTable("session", {
+  id: text("id").primaryKey(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  token: text("token").notNull().unique(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  ipAddress: text("ip_address"),
+  userAgent: text("user_agent"),
+  userId: userId(),
+})
+
+export const account = pgTable("account", {
+  id: text("id").primaryKey(),
+  accountId: text("account_id").notNull(),
+  providerId: text("provider_id").notNull(),
+  userId: userId(),
+  accessToken: text("access_token"),
+  refreshToken: text("refresh_token"),
+  idToken: text("id_token"),
+  accessTokenExpiresAt: timestamp("access_token_expires_at", { withTimezone: true }),
+  refreshTokenExpiresAt: timestamp("refresh_token_expires_at", { withTimezone: true }),
+  scope: text("scope"),
+  password: text("password"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+})
+
+export const verification = pgTable("verification", {
+  id: text("id").primaryKey(),
+  identifier: text("identifier").notNull(),
+  value: text("value").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+})
+
+// --- Rustly tables ---
+
+export const planVersion = pgTable(
+  "plan_version",
+  {
+    id: text("id").primaryKey(),
+    userId: userId(),
+    version: integer("version").notNull(),
+    plan: jsonb("plan").notNull(),
+    reason: text("reason"),
+    createdAt: createdAt(),
+  },
+  (t) => [unique("plan_version_user_version").on(t.userId, t.version)],
+)
+
+export const planProposal = pgTable("plan_proposal", {
+  id: text("id").primaryKey(),
+  userId: userId(),
+  kind: text("kind").notNull(),
+  payload: jsonb("payload").notNull(),
+  reason: text("reason"),
+  trigger: text("trigger"),
+  status: text("status").notNull().default("pending"),
+  createdAt: createdAt(),
+})
+
+export const lessonProgress = pgTable(
+  "lesson_progress",
+  {
+    id: text("id").primaryKey(),
+    userId: userId(),
+    lessonId: text("lesson_id").notNull(),
+    status: text("status", { enum: ["active", "done"] }).notNull(),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [unique("lesson_progress_user_lesson").on(t.userId, t.lessonId)],
+)
+
+export const attempt = pgTable("attempt", {
+  id: text("id").primaryKey(),
+  userId: userId(),
+  lessonId: text("lesson_id"),
+  source: text("source", { enum: ["paste"] }).notNull().default("paste"),
+  status: text("status", { enum: ["pass", "fail", "compile_error"] }).notNull(),
+  summary: jsonb("summary"),
+  raw: text("raw"),
+  createdAt: createdAt(),
+})
+
+export const learnerNote = pgTable("learner_note", {
+  id: text("id").primaryKey(),
+  userId: userId(),
+  text: text("text").notNull(),
+  createdAt: createdAt(),
+})
+
+export const chatThread = pgTable(
+  "chat_thread",
+  {
+    id: text("id").primaryKey(),
+    userId: userId(),
+    moduleId: text("module_id").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [unique("chat_thread_user_module").on(t.userId, t.moduleId)],
+)
+
+export const chatMessage = pgTable("chat_message", {
+  id: text("id").primaryKey(),
+  userId: userId(),
+  threadId: text("thread_id")
+    .notNull()
+    .references(() => chatThread.id, { onDelete: "cascade" }),
+  message: jsonb("message").notNull(), // UIMessage
+  position: integer("position").notNull(),
+  createdAt: createdAt(),
+})
+
+export const spendEvent = pgTable("spend_event", {
+  id: text("id").primaryKey(),
+  userId: userId(),
+  usd: numeric("usd", { precision: 10, scale: 6 }).notNull(),
+  model: text("model").notNull(),
+  day: date("day").notNull(),
+  createdAt: createdAt(),
+})
+
+export const settings = pgTable("settings", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  dailyCapUsd: numeric("daily_cap_usd"),
+  createdAt: createdAt(),
+})
