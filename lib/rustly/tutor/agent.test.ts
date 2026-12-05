@@ -1,0 +1,190 @@
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
+import { MockLanguageModelV4 } from "ai/test"
+import { describe, expect, it } from "vitest"
+import { loadBackbone } from "../backbone"
+import { createTestDb } from "../db/client"
+import { planVersion, user } from "../db/schema"
+import type { Plan } from "../plan"
+import { recentAttempts } from "../store"
+import { createTutor } from "./agent"
+import { buildSystemPrompt } from "./prompt"
+
+const moveError = readFileSync(join(__dirname, "..", "__fixtures__", "move-error.txt"), "utf8")
+
+const usage = {
+  inputTokens: { total: 10, noCache: 10, cacheRead: undefined, cacheWrite: undefined },
+  outputTokens: { total: 5, text: 5, reasoning: undefined },
+}
+
+describe("createTutor", () => {
+  it("runs parseCargoOutput from a model tool call, saves the attempt, then answers", async () => {
+    const db = await createTestDb()
+    await db.insert(user).values({ id: "u1", name: "U", email: "u@example.com" })
+    const model = new MockLanguageModelV4({
+      doGenerate: [
+        {
+          content: [
+            {
+              type: "tool-call",
+              toolCallId: "call-1",
+              toolName: "parseCargoOutput",
+              input: JSON.stringify({ text: moveError }),
+            },
+          ],
+          finishReason: { unified: "tool-calls", raw: undefined },
+          usage,
+          warnings: [],
+        },
+        {
+          content: [{ type: "text", text: "You moved `s` into `t`. What happens to `s` after that line?" }],
+          finishReason: { unified: "stop", raw: undefined },
+          usage,
+          warnings: [],
+        },
+      ],
+    })
+    const system = buildSystemPrompt({
+      backbone: loadBackbone(),
+      plan: null,
+      position: null,
+      notes: [],
+      recent: [],
+    })
+    const agent = createTutor({ db, userId: "u1", moduleId: "getting-started" }, { model, system })
+    const result = await agent.generate({ prompt: moveError })
+
+    const toolResults = result.steps.flatMap((s) => s.toolResults)
+    expect(toolResults).toHaveLength(1)
+    expect(toolResults[0].toolName).toBe("parseCargoOutput")
+    expect(toolResults[0].output).toMatchObject({ status: "compile_error" })
+    expect(result.text).toContain("What happens")
+    expect(model.doGenerateCalls).toHaveLength(2)
+    // The system prompt is sent with an Anthropic cache breakpoint.
+    const [sys] = model.doGenerateCalls[0].prompt
+    expect(sys.role).toBe("system")
+    expect(sys.providerOptions).toMatchObject({ anthropic: { cacheControl: { type: "ephemeral" } } })
+
+    const [saved] = await recentAttempts(db, "u1")
+    expect(saved).toMatchObject({ status: "compile_error", codes: ["E0382"] })
+  })
+})
+
+function draftPlanModel(plan: Plan) {
+  return new MockLanguageModelV4({
+    doGenerate: [
+      {
+        content: [
+          {
+            type: "tool-call",
+            toolCallId: "call-plan",
+            toolName: "draftPlan",
+            input: JSON.stringify({ plan, reason: "onboarding" }),
+          },
+        ],
+        finishReason: { unified: "tool-calls", raw: undefined },
+        usage,
+        warnings: [],
+      },
+      {
+        content: [{ type: "text", text: "Let me fix that plan." }],
+        finishReason: { unified: "stop", raw: undefined },
+        usage,
+        warnings: [],
+      },
+    ],
+  })
+}
+
+function validPlan(): Plan {
+  return {
+    learner: { background: "TS", goals: "Rust", hoursPerWeek: 5 },
+    modules: loadBackbone().modules.map((m, i) =>
+      i < 3
+        ? {
+            moduleId: m.id,
+            detail: "lessons" as const,
+            lessons: [
+              {
+                id: `${m.id}-1`,
+                title: "L",
+                goal: "g",
+                concepts: m.concepts.map((c) => c.id),
+                exercise: "e",
+                minutes: 30,
+                kind: "core" as const,
+              },
+            ],
+          }
+        : { moduleId: m.id, detail: "outline" as const, lessons: [], outline: "Later." },
+    ),
+  }
+}
+
+describe("draftPlan approval through the agent", () => {
+  async function setup() {
+    const db = await createTestDb()
+    await db.insert(user).values({ id: "u1", name: "U", email: "u@example.com" })
+    return db
+  }
+
+  it("asks the learner before saving a valid plan", async () => {
+    const db = await setup()
+    const agent = createTutor({ db, userId: "u1", moduleId: "getting-started" }, { model: draftPlanModel(validPlan()), system: "s" })
+    const result = await agent.generate({ prompt: "plan me" })
+    expect(result.content.some((p) => p.type === "tool-approval-request")).toBe(true)
+    expect(await db.select().from(planVersion)).toHaveLength(0)
+  })
+
+  it("runs an invalid plan straight away and returns the violations to the model", async () => {
+    const db = await setup()
+    const plan = validPlan()
+    const agent = createTutor(
+      { db, userId: "u1", moduleId: "getting-started" },
+      { model: draftPlanModel({ ...plan, modules: plan.modules.slice(0, -1) }), system: "s" },
+    )
+    const result = await agent.generate({ prompt: "plan me" })
+    const [res] = result.steps.flatMap((s) => s.toolResults)
+    expect(res.output).toMatchObject({ saved: false })
+    expect(await db.select().from(planVersion)).toHaveLength(0)
+  })
+})
+
+describe("buildSystemPrompt", () => {
+  it("states the answer policy and switches to onboarding without a plan", () => {
+    const text = buildSystemPrompt({ backbone: loadBackbone(), plan: null, position: null, notes: [], recent: [] })
+    expect(text).toContain(
+      'never give a full solution to an exercise the learner hasn\'t passed unless they type "show me the solution"',
+    )
+    expect(text).toContain("an experienced TypeScript/React engineer")
+    expect(text).toMatch(/no plan yet/i)
+  })
+
+  it("includes position, notes and recent attempts", () => {
+    const text = buildSystemPrompt({
+      backbone: loadBackbone(),
+      plan: {
+        learner: { background: "a Go backend engineer", goals: "CLI tools", hoursPerWeek: 4 },
+        modules: [],
+      },
+      position: {
+        moduleId: "values-types",
+        lesson: {
+          id: "values-types-1",
+          title: "Let and mut",
+          goal: "Declare variables",
+          concepts: ["variables-mutability"],
+          exercise: "Fix the counter",
+          minutes: 30,
+          kind: "core",
+        },
+      },
+      notes: ["confuses &str and String"],
+      recent: [{ lessonId: "values-types-1", status: "compile_error", createdAt: new Date(0), codes: ["E0384"] }],
+    })
+    expect(text).toContain("a Go backend engineer")
+    expect(text).toContain("values-types-1")
+    expect(text).toContain("confuses &str and String")
+    expect(text).toContain("E0384")
+  })
+})

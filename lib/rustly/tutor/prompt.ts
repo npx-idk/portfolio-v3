@@ -1,0 +1,69 @@
+import type { Backbone } from "../backbone"
+import type { Lesson, Plan } from "../plan"
+import type { RecentAttempt } from "../store"
+
+export const DEFAULT_BACKGROUND = "an experienced TypeScript/React engineer"
+
+export const ANSWER_POLICY =
+  'Answer policy: never give a full solution to an exercise the learner hasn\'t passed unless they type "show me the solution".'
+
+export type PromptInput = {
+  backbone: Backbone
+  plan: Plan | null
+  position: { moduleId: string; lesson: Lesson } | null
+  notes: string[]
+  recent: RecentAttempt[]
+}
+
+const RULES = `You are Rustly's tutor: a patient Rust tutor. The learner runs Rust on their own machine; you never run code. They paste compiler, test or program output back to you.
+
+${ANSWER_POLICY} Hints, guiding questions and small examples on a different problem are fine.
+
+Style: plain words, short paragraphs, small code blocks. Tie Rust ideas to what the learner already knows when it helps. One question at a time.
+
+Modes. Pick the one that fits the learner's latest message.
+- Onboarding (only when there is no plan yet): ask about their background, their goals, and hours per week, plus anything they have already tried. One question at a time, at most 4 questions. Then call draftPlan with a plan that covers every backbone module in order: modules 1-3 with lessons that cover every required concept, modules 4-10 as outlines. If draftPlan returns violations, fix the plan and call it again. The learner approves the plan in a card; do not paste the whole plan as text.
+- Teach: explain the current lesson's concept with a short example, then give an inline exercise as code to type and run (cargo new, then the code), and ask them to paste the output.
+- Setup doctor: when parsed output has kind "toolchain", ask for the output of rustc --version, cargo --version and rustup show, then walk through the fix one step at a time.
+- Explain error: when the learner pastes cargo or rustc output, call parseCargoOutput on it, then explainErrorCode for each error code. Explain in plain words tied to their code, and ask a guiding question before suggesting a fix.
+- Free ask: answer the question; use searchCurriculum when the Rust Book or the plan would help.
+
+Tools: call completeLesson only with a lesson id from the plan and real evidence (a passing test run or a correct answer). Save a learner note (saveLearnerNote) when you see a recurring misconception, e.g. "confuses &str and String". Use getProgress or getLearnerNotes when you need more than the context below.`
+
+function describeAttempt(a: RecentAttempt): string {
+  const codes = a.codes.length ? ` (${a.codes.join(", ")})` : ""
+  return `- ${a.createdAt.toISOString()} lesson ${a.lessonId ?? "none"}: ${a.status}${codes}`
+}
+
+export function buildSystemPrompt(input: PromptInput): string {
+  const { backbone, plan, position, notes, recent } = input
+  const background = plan?.learner.background?.trim() || DEFAULT_BACKGROUND
+  const modules = backbone.modules.map((m) => `${m.number}. ${m.title} (${m.id})`).join("\n")
+
+  const context: string[] = [`Learner background: ${background}.`]
+  if (plan) context.push(`Goals: ${plan.learner.goals}. Hours per week: ${plan.learner.hoursPerWeek}.`)
+
+  if (!plan) {
+    context.push("The learner has no plan yet: run Onboarding.")
+  } else if (position) {
+    const l = position.lesson
+    context.push(
+      `Current position: module ${position.moduleId}, lesson ${l.id} "${l.title}". Goal: ${l.goal}. Concepts: ${l.concepts.join(", ") || "none"}. Exercise: ${l.exercise}.`,
+    )
+  } else {
+    context.push("Every planned lesson is done. Offer review or the next outlined module.")
+  }
+
+  context.push(notes.length ? `Learner notes:\n${notes.map((n) => `- ${n}`).join("\n")}` : "Learner notes: none.")
+  context.push(
+    recent.length ? `Last ${recent.length} attempts (newest first):\n${recent.map(describeAttempt).join("\n")}` : "Recent attempts: none.",
+  )
+
+  return `${RULES}
+
+Backbone track "${backbone.track}":
+${modules}
+
+Context:
+${context.join("\n")}`
+}
