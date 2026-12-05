@@ -70,12 +70,18 @@ describe("chat threads", () => {
     expect((loaded[2].parts[0] as { state: string }).state).toBe("output-available")
   })
 
-  it("keeps messages missing from a later save (append/update only)", async () => {
+  it("drops messages missing from a later save and keeps order", async () => {
     const db = await setup()
     const t = await getOrCreateThread(db, "a", "m1")
-    await saveMessages(db, "a", t.id, [text("m1", "user", "hi"), text("m2", "assistant", "yo")])
-    await saveMessages(db, "a", t.id, [text("m1", "user", "hi")])
-    expect(await loadMessages(db, "a", t.id)).toHaveLength(2)
+    await saveMessages(db, "a", t.id, [
+      text("m1", "user", "hi"),
+      text("m2", "assistant", "yo"),
+      text("m3", "assistant", "old"),
+    ])
+    await saveMessages(db, "a", t.id, [text("m1", "user", "hi"), text("m3", "assistant", "new")])
+    const loaded = await loadMessages(db, "a", t.id)
+    expect(loaded.map((m) => m.id)).toEqual(["m1", "m3"])
+    expect(loaded[1].parts[0]).toMatchObject({ text: "new" })
   })
 
   it("allows the same message id in different threads", async () => {
@@ -100,7 +106,9 @@ describe("chat threads", () => {
   it("handles an empty save and duplicate ids in one save", async () => {
     const db = await setup()
     const t = await getOrCreateThread(db, "a", "m1")
+    await saveMessages(db, "a", t.id, [text("z", "user", "z")])
     await saveMessages(db, "a", t.id, [])
+    expect(await loadMessages(db, "a", t.id)).toEqual([])
     await saveMessages(db, "a", t.id, [text("m1", "user", "one"), text("m1", "user", "two")])
     const loaded = await loadMessages(db, "a", t.id)
     expect(loaded).toHaveLength(1)

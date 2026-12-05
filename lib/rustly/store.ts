@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto"
-import { and, asc, desc, eq, sql } from "drizzle-orm"
+import { and, asc, desc, eq, notInArray, sql } from "drizzle-orm"
 import type { UIMessage } from "ai"
 import type { CargoResult } from "./cargo-output"
 import type { Db } from "./db/client"
@@ -139,15 +139,16 @@ export async function loadMessages(
     .select({ message: chatMessage.message })
     .from(chatMessage)
     .where(and(eq(chatMessage.threadId, threadId), eq(chatMessage.userId, userId)))
-    .orderBy(asc(chatMessage.position))
+    .orderBy(asc(chatMessage.position), asc(chatMessage.createdAt), asc(chatMessage.id))
   return rows.map((r) => r.message as UIMessage)
 }
 
 /**
  * Upserts by the UIMessage's own id (stored in message_id, unique per thread;
- * the row id is a fresh uuid). position = index in `messages`. Append/update
- * only: messages missing from a later save are NOT deleted. Throws if the
- * thread is not this user's. If an id repeats in one call, the last wins.
+ * the row id is a fresh uuid). position = index in `messages`. After the
+ * upsert, the thread's rows whose message_id is not in `messages` are deleted,
+ * so the thread matches the array exactly (an empty array clears the thread).
+ * Throws if the thread is not this user's. If an id repeats, the last wins.
  */
 export async function saveMessages(
   db: Db,
@@ -160,7 +161,11 @@ export async function saveMessages(
   }
   const byId = new Map<string, { message: UIMessage; position: number }>()
   messages.forEach((message, position) => byId.set(message.id, { message, position }))
-  if (byId.size === 0) return
+  const scope = and(eq(chatMessage.threadId, threadId), eq(chatMessage.userId, userId))
+  if (byId.size === 0) {
+    await db.delete(chatMessage).where(scope)
+    return
+  }
   await db
     .insert(chatMessage)
     .values(
@@ -180,4 +185,7 @@ export async function saveMessages(
         position: sql`excluded.position`,
       },
     })
+  await db
+    .delete(chatMessage)
+    .where(and(scope, notInArray(chatMessage.messageId, [...byId.keys()])))
 }
