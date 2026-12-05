@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm"
 import { betterAuth } from "better-auth"
 import { drizzleAdapter } from "better-auth/adapters/drizzle"
 import { APIError } from "better-auth/api"
@@ -25,6 +26,21 @@ export async function allowListHook(candidate: {
   }
 }
 
+/**
+ * `databaseHooks.session.create.before`: refuses a new session for a user
+ * whose email has since been removed from the list, so re-signing in with
+ * GitHub ends at the same `?error=invite-only` URL.
+ */
+export function sessionAllowListHook(db: Db) {
+  return async (candidate: { userId: string }): Promise<void> => {
+    const [row] = await db
+      .select({ email: user.email })
+      .from(user)
+      .where(eq(user.id, candidate.userId))
+    await allowListHook({ email: row?.email })
+  }
+}
+
 /** Builds the Better Auth instance. Reads env vars when called, not at import. */
 export function createAuth(db: Db) {
   return betterAuth({
@@ -44,6 +60,7 @@ export function createAuth(db: Db) {
     },
     databaseHooks: {
       user: { create: { before: allowListHook } },
+      session: { create: { before: sessionAllowListHook(db) } },
     },
     onAPIError: { errorURL: "/rustly/signin" },
   })
@@ -64,13 +81,24 @@ export function getAuth(): Promise<Auth> {
 
 export type RustlyUser = { id: string; email: string; name: string }
 
-/** The signed-in user, or null. Route handlers return 401 on null. */
-export async function getUser(): Promise<RustlyUser | null> {
-  const auth = await getAuth()
-  const result = await auth.api.getSession({ headers: await headers() })
-  if (!result) return null
+/**
+ * The user behind the session cookie in `requestHeaders`, or null when there
+ * is no valid session or the email is no longer on the allow-list (removal
+ * takes effect on the next request, even for live sessions).
+ */
+export async function getUserFromHeaders(
+  auth: Auth,
+  requestHeaders: Headers
+): Promise<RustlyUser | null> {
+  const result = await auth.api.getSession({ headers: requestHeaders })
+  if (!result || !isAllowed(result.user.email)) return null
   const { id, email, name } = result.user
   return { id, email, name }
+}
+
+/** The signed-in user, or null. Route handlers return 401 on null. */
+export async function getUser(): Promise<RustlyUser | null> {
+  return getUserFromHeaders(await getAuth(), await headers())
 }
 
 /** The signed-in user; pages that call this redirect to /rustly/signin when signed out. */

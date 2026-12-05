@@ -1,7 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { createTestDb, type Db } from "./db/client"
 import { account, session, user } from "./db/schema"
-import { allowListHook, createAuth } from "./auth"
+import {
+  allowListHook,
+  createAuth,
+  getUserFromHeaders,
+  type Auth,
+} from "./auth"
 
 const BASE = "http://localhost:3000"
 const oauth = { method: "oauth", oauth: { providerId: "github" } } as const
@@ -92,67 +97,7 @@ describe("createAuth", () => {
   it("sends a stranger's GitHub sign-in to /rustly/signin?error=invite-only", async () => {
     const db = await createTestDb()
     const auth = createAuth(db)
-
-    const start = await auth.handler(
-      new Request(`${BASE}/api/auth/sign-in/social`, {
-        method: "POST",
-        headers: { "content-type": "application/json", origin: BASE },
-        body: JSON.stringify({ provider: "github", callbackURL: "/rustly" }),
-      })
-    )
-    expect(start.status).toBe(200)
-    const { url } = (await start.json()) as { url: string }
-    const authorize = new URL(url)
-    expect(authorize.searchParams.get("scope")).toContain("user:email")
-    const state = authorize.searchParams.get("state")!
-    const cookie = start.headers
-      .getSetCookie()
-      .map((c) => c.split(";")[0])
-      .join("; ")
-
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo | URL) => {
-        const href =
-          typeof input === "string"
-            ? input
-            : input instanceof URL
-              ? input.href
-              : input.url
-        const json = (body: unknown) =>
-          new Response(JSON.stringify(body), {
-            headers: { "content-type": "application/json" },
-          })
-        if (href.startsWith("https://github.com/login/oauth/access_token"))
-          return json({
-            access_token: "gh-token",
-            token_type: "bearer",
-            scope: "read:user,user:email",
-          })
-        if (href === "https://api.github.com/user")
-          return json({
-            id: 7,
-            login: "stranger",
-            name: "Stranger",
-            email: null,
-            avatar_url: "",
-          })
-        if (href === "https://api.github.com/user/emails")
-          return json([
-            { email: "stranger@x.com", primary: true, verified: true },
-          ])
-        throw new Error(`unexpected fetch ${href}`)
-      })
-    )
-
-    const callback = await auth.handler(
-      new Request(
-        `${BASE}/api/auth/callback/github?code=abc&state=${encodeURIComponent(state)}`,
-        {
-          headers: { cookie },
-        }
-      )
-    )
+    const callback = await githubSignIn(auth, "stranger@x.com", 7)
     expect(callback.status).toBe(302)
     expect(callback.headers.get("location")).toBe(
       "/rustly/signin?error=invite-only"
@@ -160,4 +105,98 @@ describe("createAuth", () => {
     expect(await count(db, user)).toBe(0)
     expect(await count(db, account)).toBe(0)
   })
+
+  it("takes access away when an email is removed from the list", async () => {
+    const db = await createTestDb()
+    const auth = createAuth(db)
+
+    const first = await githubSignIn(auth, "me@x.com", 42)
+    expect(first.status).toBe(302)
+    expect(first.headers.get("location")).toBe("/rustly")
+    const sessionCookie = new Headers({ cookie: cookiesOf(first) })
+    expect(await getUserFromHeaders(auth, sessionCookie)).toMatchObject({
+      email: "me@x.com",
+    })
+
+    vi.stubEnv("RUSTLY_ALLOWED_EMAILS", "someone-else@x.com")
+
+    // (a) the live session no longer counts
+    expect(await getUserFromHeaders(auth, sessionCookie)).toBeNull()
+
+    // (b) signing in again as the existing user is refused at the callback
+    const again = await githubSignIn(auth, "me@x.com", 42)
+    expect(again.status).toBe(302)
+    expect(again.headers.get("location")).toBe(
+      "/rustly/signin?error=invite-only"
+    )
+    expect(await count(db, user)).toBe(1)
+    expect(await count(db, session)).toBe(1)
+  })
 })
+
+function cookiesOf(response: Response) {
+  return response.headers
+    .getSetCookie()
+    .map((c) => c.split(";")[0])
+    .join("; ")
+}
+
+/** Runs Better Auth's GitHub OAuth flow with GitHub's endpoints stubbed. */
+async function githubSignIn(auth: Auth, email: string, githubId: number) {
+  const start = await auth.handler(
+    new Request(`${BASE}/api/auth/sign-in/social`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: BASE },
+      body: JSON.stringify({ provider: "github", callbackURL: "/rustly" }),
+    })
+  )
+  expect(start.status).toBe(200)
+  const { url } = (await start.json()) as { url: string }
+  const authorize = new URL(url)
+  expect(authorize.searchParams.get("scope")).toContain("user:email")
+  const state = authorize.searchParams.get("state")!
+
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: RequestInfo | URL) => {
+      const href =
+        typeof input === "string"
+          ? input
+          : input instanceof URL
+            ? input.href
+            : input.url
+      const json = (body: unknown) =>
+        new Response(JSON.stringify(body), {
+          headers: { "content-type": "application/json" },
+        })
+      if (href.startsWith("https://github.com/login/oauth/access_token"))
+        return json({
+          access_token: "gh-token",
+          token_type: "bearer",
+          scope: "read:user,user:email",
+        })
+      if (href === "https://api.github.com/user")
+        return json({
+          id: githubId,
+          login: "octo",
+          name: "Octo",
+          email: null,
+          avatar_url: "",
+        })
+      if (href === "https://api.github.com/user/emails")
+        return json([{ email, primary: true, verified: true }])
+      throw new Error(`unexpected fetch ${href}`)
+    })
+  )
+
+  try {
+    return await auth.handler(
+      new Request(
+        `${BASE}/api/auth/callback/github?code=abc&state=${encodeURIComponent(state)}`,
+        { headers: { cookie: cookiesOf(start) } }
+      )
+    )
+  } finally {
+    vi.unstubAllGlobals()
+  }
+}
