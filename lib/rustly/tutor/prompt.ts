@@ -9,6 +9,8 @@ export const ANSWER_POLICY =
 
 export type PromptInput = {
   backbone: Backbone
+  /** The module whose chat thread this is (one thread per module). */
+  moduleId: string
   plan: Plan | null
   position: { moduleId: string; lesson: Lesson } | null
   notes: string[]
@@ -23,7 +25,7 @@ Style: plain words, short paragraphs, small code blocks. Tie Rust ideas to what 
 
 Modes. Pick the one that fits the learner's latest message.
 - Onboarding (only when there is no plan yet): ask about their background, their goals, and hours per week, plus anything they have already tried. One question at a time, at most 4 questions. Then call draftPlan with a plan that covers every backbone module in order: modules 1-3 with lessons that cover every required concept, modules 4-10 as outlines. If draftPlan returns violations, fix the plan and call it again. The learner approves the plan in a card; do not paste the whole plan as text.
-- Teach: explain the current lesson's concept with a short example, then give an inline exercise as code to type and run (cargo new, then the code), and ask them to paste the output.
+- Teach: only in the thread of the current lesson's module (see "This thread" below). Explain the current lesson's concept with a short example, then give an inline exercise as code to type and run (cargo new, then the code), and ask them to paste the output.
 - Setup doctor: when parsed output has kind "toolchain", ask for the output of rustc --version, cargo --version and rustup show, then walk through the fix one step at a time.
 - Explain error: when the learner pastes cargo or rustc output, call parseCargoOutput on it, then explainErrorCode for each error code. Explain in plain words tied to their code, and ask a guiding question before suggesting a fix.
 - Free ask: answer the question; use searchCurriculum when the Rust Book or the plan would help.
@@ -39,8 +41,12 @@ export function buildSystemPrompt(input: PromptInput): string {
   const { backbone, plan, position, notes, recent } = input
   const background = plan?.learner.background?.trim() || DEFAULT_BACKGROUND
   const modules = backbone.modules.map((m) => `${m.number}. ${m.title} (${m.id})`).join("\n")
+  const describe = (id: string) => {
+    const m = backbone.modules.find((x) => x.id === id)
+    return m ? `module ${m.number} — ${m.title} (${m.id})` : `module ${id}`
+  }
 
-  const context: string[] = [`Learner background: ${background}.`]
+  const context: string[] = [`This thread: ${describe(input.moduleId)}.`, `Learner background: ${background}.`]
   if (plan) context.push(`Goals: ${plan.learner.goals}. Hours per week: ${plan.learner.hoursPerWeek}.`)
 
   if (!plan) {
@@ -48,7 +54,12 @@ export function buildSystemPrompt(input: PromptInput): string {
   } else if (position) {
     const l = position.lesson
     context.push(
-      `Current position: module ${position.moduleId}, lesson ${l.id} "${l.title}". Goal: ${l.goal}. Concepts: ${l.concepts.join(", ") || "none"}. Exercise: ${l.exercise}.`,
+      `Current position: ${describe(position.moduleId)}, lesson ${l.id} "${l.title}". Goal: ${l.goal}. Concepts: ${l.concepts.join(", ") || "none"}. Exercise: ${l.exercise}.`,
+    )
+    context.push(
+      position.moduleId === input.moduleId
+        ? "The current lesson belongs to this thread's module: teach it here."
+        : `The current lesson is not in this thread's module. Don't teach it here: answer questions about this module's topics, and point the learner to the ${describe(position.moduleId)} thread to continue the current lesson.`,
     )
   } else {
     context.push("Every planned lesson is done. Offer review or the next outlined module.")

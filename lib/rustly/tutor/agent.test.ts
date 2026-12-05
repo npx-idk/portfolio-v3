@@ -46,6 +46,7 @@ describe("createTutor", () => {
     })
     const system = buildSystemPrompt({
       backbone: loadBackbone(),
+      moduleId: "getting-started",
       plan: null,
       position: null,
       notes: [],
@@ -152,7 +153,14 @@ describe("draftPlan approval through the agent", () => {
 
 describe("buildSystemPrompt", () => {
   it("states the answer policy and switches to onboarding without a plan", () => {
-    const text = buildSystemPrompt({ backbone: loadBackbone(), plan: null, position: null, notes: [], recent: [] })
+    const text = buildSystemPrompt({
+      backbone: loadBackbone(),
+      moduleId: "getting-started",
+      plan: null,
+      position: null,
+      notes: [],
+      recent: [],
+    })
     expect(text).toContain(
       'never give a full solution to an exercise the learner hasn\'t passed unless they type "show me the solution"',
     )
@@ -163,6 +171,7 @@ describe("buildSystemPrompt", () => {
   it("includes position, notes and recent attempts", () => {
     const text = buildSystemPrompt({
       backbone: loadBackbone(),
+      moduleId: "values-types",
       plan: {
         learner: { background: "a Go backend engineer", goals: "CLI tools", hoursPerWeek: 4 },
         modules: [],
@@ -186,5 +195,48 @@ describe("buildSystemPrompt", () => {
     expect(text).toContain("values-types-1")
     expect(text).toContain("confuses &str and String")
     expect(text).toContain("E0384")
+  })
+
+  const lesson = {
+    id: "values-types-1",
+    title: "Let and mut",
+    goal: "Declare variables",
+    concepts: ["variables-mutability"],
+    exercise: "Fix the counter",
+    minutes: 30,
+    kind: "core" as const,
+  }
+  const plan = { learner: { background: "x", goals: "y", hoursPerWeek: 4 }, modules: [] }
+
+  it("names the thread's module and teaches the current lesson there when it belongs to it", () => {
+    const backbone = loadBackbone()
+    const m = backbone.modules.find((x) => x.id === "values-types")!
+    const text = buildSystemPrompt({
+      backbone,
+      moduleId: "values-types",
+      plan,
+      position: { moduleId: "values-types", lesson },
+      notes: [],
+      recent: [],
+    })
+    expect(text).toContain(`This thread: module ${m.number} — ${m.title} (values-types).`)
+    expect(text).toContain("The current lesson belongs to this thread's module: teach it here.")
+  })
+
+  it("in another module's thread: answers that module's topics and points to the current lesson's module", () => {
+    const backbone = loadBackbone()
+    const thread = backbone.modules.find((x) => x.id === "getting-started")!
+    const current = backbone.modules.find((x) => x.id === "values-types")!
+    const text = buildSystemPrompt({
+      backbone,
+      moduleId: "getting-started",
+      plan,
+      position: { moduleId: "values-types", lesson },
+      notes: [],
+      recent: [],
+    })
+    expect(text).toContain(`This thread: module ${thread.number} — ${thread.title} (getting-started).`)
+    expect(text).toContain("The current lesson is not in this thread's module. Don't teach it here")
+    expect(text).toContain(`point the learner to the module ${current.number} — ${current.title} (values-types) thread`)
   })
 })

@@ -129,6 +129,7 @@ export async function POST(req: Request): Promise<Response> {
   ])
   const system = buildSystemPrompt({
     backbone,
+    moduleId,
     plan: current?.plan ?? null,
     position,
     notes: notes.map((n) => n.text),
