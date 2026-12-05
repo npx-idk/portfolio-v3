@@ -1,0 +1,19 @@
+   Compiling hello v0.1.0 (/home/me/hello)
+error[E0382]: borrow of moved value: `s`
+ --> src/main.rs:5:20
+  |
+3 |     let s = String::from("hi");
+  |         - move occurs because `s` has type `String`, which does not implement the `Copy` trait
+4 |     let t = s;
+  |             - value moved here
+5 |     println!("{}", s);
+  |                    ^ value borrowed here after move
+  |
+  = note: this error originates in the macro `$crate::format_args_nl` (in Nightly builds, run with -Z macro-backtrace for more info)
+help: consider cloning the value if the performance cost is acceptable
+  |
+4 |     let t = s.clone();
+  |              ++++++++
+
+For more information about this error, try `rustc --explain E0382`.
+error: could not compile `hello` (bin "hello") due to 1 previous error
