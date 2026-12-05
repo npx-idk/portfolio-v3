@@ -126,7 +126,6 @@ export default function Chat({
   else if (!awake) mascot = "sleepy"
 
   // Keep the newest message in view while the learner is at the bottom.
-  const bottom = useRef<HTMLDivElement>(null)
   const stick = useRef(true)
   useEffect(() => {
     const onScroll = () => {
@@ -137,7 +136,9 @@ export default function Chat({
     return () => window.removeEventListener("scroll", onScroll)
   }, [])
   useEffect(() => {
-    if (stick.current) bottom.current?.scrollIntoView({ block: "end" })
+    // Scroll the page itself to the very end: the composer is sticky, so lining
+    // up the last message with the viewport's bottom would leave it under the composer.
+    if (stick.current) window.scrollTo({ top: document.documentElement.scrollHeight })
   }, [messages, status, error])
 
   function send(text: string) {
@@ -228,7 +229,6 @@ export default function Chat({
               </div>
             </div>
           )}
-          <div ref={bottom} />
         </div>
 
         <div className="sticky bottom-0 bg-[var(--r-paper)] pt-2 pb-6">
