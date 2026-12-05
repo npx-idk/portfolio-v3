@@ -4,6 +4,7 @@ import { account, session, user } from "./db/schema"
 import {
   allowListHook,
   createAuth,
+  getAuth,
   getUserFromHeaders,
   type Auth,
 } from "./auth"
@@ -200,3 +201,21 @@ async function githubSignIn(auth: Auth, email: string, githubId: number) {
     vi.unstubAllGlobals()
   }
 }
+
+describe("getAuth", () => {
+  it("doesn't keep a failed database open: the next call retries", async () => {
+    const shared = globalThis as typeof globalThis & { __rustlyDb?: Promise<Db> }
+    const before = shared.__rustlyDb
+    try {
+      vi.stubEnv("VERCEL", "1")
+      vi.stubEnv("DATABASE_URL", "")
+      shared.__rustlyDb = undefined
+      await expect(getAuth()).rejects.toThrow(/DATABASE_URL is not set/)
+
+      shared.__rustlyDb = createTestDb()
+      await expect(getAuth()).resolves.toHaveProperty("api")
+    } finally {
+      shared.__rustlyDb = before
+    }
+  })
+})

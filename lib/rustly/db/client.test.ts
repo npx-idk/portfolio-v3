@@ -44,3 +44,29 @@ describe("rustly db", () => {
     expect(await b.select().from(user)).toHaveLength(0)
   })
 })
+
+describe("getDb", () => {
+  it("on Vercel without DATABASE_URL: throws a clear error and doesn't cache it", async () => {
+    const { getDb, MISSING_DATABASE_URL } = await import("./client")
+    const env = { VERCEL: process.env.VERCEL, DATABASE_URL: process.env.DATABASE_URL }
+    const shared = globalThis as typeof globalThis & { __rustlyDb?: unknown }
+    const before = shared.__rustlyDb
+    shared.__rustlyDb = undefined
+    try {
+      process.env.VERCEL = "1"
+      delete process.env.DATABASE_URL
+      await expect(getDb()).rejects.toThrow(MISSING_DATABASE_URL)
+      expect(shared.__rustlyDb).toBeUndefined()
+
+      // A later call with the URL set opens Neon instead of replaying the failure.
+      process.env.DATABASE_URL = "postgres://u:p@example.invalid/db"
+      await expect(getDb()).resolves.toBeDefined()
+    } finally {
+      shared.__rustlyDb = before
+      for (const [k, v] of Object.entries(env)) {
+        if (v === undefined) delete process.env[k]
+        else process.env[k] = v
+      }
+    }
+  })
+})

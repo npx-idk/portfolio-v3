@@ -75,7 +75,14 @@ let cached: Promise<Auth> | undefined
  * needs no env vars or database (tests, `next build`).
  */
 export function getAuth(): Promise<Auth> {
-  cached ??= getDb().then(createAuth)
+  if (!cached) {
+    const creating = getDb().then(createAuth)
+    cached = creating
+    // Don't keep a failure: the next request tries again.
+    creating.catch(() => {
+      if (cached === creating) cached = undefined
+    })
+  }
   return cached
 }
 

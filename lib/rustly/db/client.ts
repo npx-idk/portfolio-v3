@@ -35,12 +35,32 @@ export function createTestDb(): Promise<Db> {
 // same folder (writes from one invisible to the other).
 const shared = globalThis as typeof globalThis & { __rustlyDb?: Promise<Db> }
 
-/** DATABASE_URL set → Neon over HTTP; otherwise local PGlite at .rustly/pglite. */
+export const MISSING_DATABASE_URL =
+  "DATABASE_URL is not set for this deployment — add the Neon database to this environment"
+
+function openDb(): Promise<Db> {
+  if (process.env.DATABASE_URL) {
+    return Promise.resolve(
+      drizzleNeon(neon(process.env.DATABASE_URL), { schema }) as unknown as Db,
+    )
+  }
+  // Vercel's filesystem is read-only, so the PGlite fallback can't work there
+  // (e.g. a Preview environment without the database attached).
+  if (process.env.VERCEL) return Promise.reject(new Error(MISSING_DATABASE_URL))
+  return openPglite(path.join(process.cwd(), ".rustly", "pglite"))
+}
+
+/**
+ * DATABASE_URL set → Neon over HTTP; otherwise local PGlite at .rustly/pglite
+ * (never on Vercel). A failed open is not cached, so the next call retries.
+ */
 export function getDb(): Promise<Db> {
-  shared.__rustlyDb ??= process.env.DATABASE_URL
-    ? Promise.resolve(
-        drizzleNeon(neon(process.env.DATABASE_URL), { schema }) as unknown as Db,
-      )
-    : openPglite(path.join(process.cwd(), ".rustly", "pglite"))
+  if (!shared.__rustlyDb) {
+    const opening = openDb()
+    shared.__rustlyDb = opening
+    opening.catch(() => {
+      if (shared.__rustlyDb === opening) shared.__rustlyDb = undefined
+    })
+  }
   return shared.__rustlyDb
 }
