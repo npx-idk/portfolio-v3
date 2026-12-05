@@ -1,7 +1,10 @@
 import Link from "next/link"
+import { redirect } from "next/navigation"
 import { and, eq } from "drizzle-orm"
 import Mascot from "@/components/mascot/Mascot"
-import { requireUser } from "@/lib/rustly/auth"
+import GuestCourse from "@/components/rustly/guest/GuestCourse"
+import type { RustlyUser } from "@/lib/rustly/auth"
+import { getViewer } from "@/lib/rustly/viewer"
 import { loadBackbone } from "@/lib/rustly/backbone"
 import { getDb } from "@/lib/rustly/db/client"
 import { lessonProgress } from "@/lib/rustly/db/schema"
@@ -10,8 +13,21 @@ import { overCap } from "@/lib/rustly/spend"
 
 const usd = (n: number) => `$${n.toFixed(2)}`
 
-export default async function RustlyDashboard() {
-  const user = await requireUser()
+export default async function RustlyPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>
+}) {
+  const viewer = await getViewer()
+  if (!viewer) redirect("/rustly/signin")
+  if (viewer.kind === "guest") {
+    const { code } = await searchParams
+    return <GuestCourse code={Array.isArray(code) ? code[0] : code} />
+  }
+  return <RustlyDashboard user={viewer.user} />
+}
+
+async function RustlyDashboard({ user }: { user: RustlyUser }) {
   const db = await getDb()
   const backbone = loadBackbone()
   const [current, position, budget] = await Promise.all([

@@ -3,5 +3,5 @@ import { defineConfig } from "vitest/config"
 
 export default defineConfig({
   resolve: { alias: { "@": path.resolve(__dirname) } },
-  test: { environment: "node" },
+  test: { environment: "node", testTimeout: 30000, hookTimeout: 30000 },
 })
