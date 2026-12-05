@@ -16,7 +16,8 @@ describe("lookupErrorCode", () => {
 
 describe("searchCorpus", () => {
   it("finds ownership material in the book", () => {
-    const book = searchCorpus("borrow moved value", 10).filter((h) => h.source === "book")
+    const hits = searchCorpus("borrow moved value")
+    const book = hits.filter((h) => h.source === "book")
     expect(book.length).toBeGreaterThanOrEqual(1)
     expect(book.some((h) => h.ref.startsWith("ch04"))).toBe(true)
   })

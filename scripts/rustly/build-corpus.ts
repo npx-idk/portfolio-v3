@@ -29,6 +29,7 @@ function slug(heading: string): string {
 type Chunk = { ref: string; title: string; text: string }
 
 const MAX_CHUNK = 4000
+const MIN_CHUNK = 400
 
 // Split text into pieces of at most MAX_CHUNK chars, at paragraph boundaries
 // (falling back to line boundaries for a single oversized paragraph).
@@ -69,9 +70,17 @@ function chunkChapter(stem: string, markdown: string): Chunk[] {
   let title = ""
   let lines: string[] = []
   let inFence = false
-  const flush = () => {
-    const text = lines.join("\n").trim()
-    if (!title || !text) return
+  let carry = ""
+  const flush = (last = false) => {
+    const body = lines.join("\n").trim()
+    if (!title || (!body && !carry)) return
+    // Fold tiny sections (e.g. a heading right before a subsection) into the next one.
+    const text = carry ? (body ? `${carry}\n\n${body}` : carry) : body
+    if (text.length < MIN_CHUNK && !last) {
+      carry = carry ? text : `${title}\n\n${body}`
+      return
+    }
+    carry = ""
     let base = `${stem}#${slug(title.includes(": ") ? title.split(": ").slice(1).join(": ") : title)}`
     for (let n = 2; used.has(base); n++) base = `${base}-${n}`
     used.add(base)
@@ -107,7 +116,7 @@ function chunkChapter(stem: string, markdown: string): Chunk[] {
     }
     lines.push(line)
   }
-  flush()
+  flush(true)
   return chunks
 }
 

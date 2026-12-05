@@ -28,40 +28,54 @@ export function lookupErrorCode(code: string): { code: string; explanation: stri
 }
 
 function stem(word: string): string {
-  return word.replace(/(ing|ed|es|s)$/, "").replace(/e$/, "")
+  return word.replace(/(ing|ed|es|s)$/, "")
 }
 
 function terms(s: string): string[] {
   return (s.toLowerCase().match(/[a-z0-9_]+/g) ?? []).filter((w) => w.length > 1).map(stem)
 }
 
-function score(queryTerms: string[], title: string, text: string): number {
+// A query term in the title counts three times a body hit.
+const TITLE_WEIGHT = 3
+
+let docFreq: Map<string, number> | null = null
+
+function idf(chunks: Chunk[], term: string): number {
+  if (!docFreq) {
+    docFreq = new Map()
+    for (const c of chunks) for (const t of new Set(terms(`${c.title} ${c.text}`))) docFreq.set(t, (docFreq.get(t) ?? 0) + 1)
+  }
+  return Math.log(1 + chunks.length / (1 + (docFreq.get(term) ?? 0)))
+}
+
+function score(queryTerms: string[], weights: number[], title: string, text: string): number {
   const titleTerms = new Set(terms(title))
   const counts = new Map<string, number>()
   for (const t of terms(text)) counts.set(t, (counts.get(t) ?? 0) + 1)
   let total = 0
-  for (const q of queryTerms) {
-    if (titleTerms.has(q)) total += 3
-    const n = counts.get(q) ?? 0
-    if (n > 0) total += 2 + Math.min(Math.log2(n), 3) // reward covering more query terms over repeating one
-  }
-  // Length normalisation so large chunks do not win on size alone.
-  return total / Math.max(1, Math.sqrt(text.length / 2000))
+  queryTerms.forEach((q, i) => {
+    let hit = Math.min(counts.get(q) ?? 0, 5)
+    if (titleTerms.has(q)) hit += TITLE_WEIGHT
+    total += hit * weights[i]
+  })
+  // Mild length normalisation so large chunks do not win on size alone.
+  return total / Math.max(1, Math.log2(text.length / 500))
 }
 
 export function searchCorpus(query: string, limit = 5): CorpusHit[] {
   const q = [...new Set(terms(query))]
   if (q.length === 0 || limit <= 0) return []
   bookChunks ??= readJson<Chunk[]>("book-chunks.json")
+  const weights = q.map((t) => idf(bookChunks!, t))
 
   const scored: { hit: CorpusHit; score: number }[] = []
   for (const c of bookChunks) {
-    const s = score(q, c.title, c.text)
+    const s = score(q, weights, c.title, c.text)
     if (s > 0) scored.push({ hit: { source: "book", title: c.title, ref: c.ref, text: excerpt(c.text) }, score: s })
   }
   for (const m of loadBackbone().modules) {
     for (const c of m.concepts) {
-      const s = score(q, c.title, "")
+      const s = score(q, weights, c.title, "")
       if (s > 0) scored.push({ hit: { source: "backbone", title: c.title, ref: `${m.id}#${c.id}`, text: c.title }, score: s })
     }
   }
