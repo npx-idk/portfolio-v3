@@ -62,6 +62,20 @@ describe("parseCargoOutput", () => {
     expect(r.passed).toBe(2)
   })
 
+  it("reports a panicking run as a failure", () => {
+    const r = parseCargoOutput(fx("run-panic.txt"))
+    expect(r.kind).toBe("run")
+    expect(r.status).toBe("fail")
+    expect(r.diagnostics).toHaveLength(0)
+  })
+
+  it("does not read a program's own error: line as a compiler diagnostic", () => {
+    const r = parseCargoOutput(fx("run-program-error.txt"))
+    expect(r.kind).toBe("run")
+    expect(r.diagnostics).toHaveLength(0)
+    expect(r.status).not.toBe("compile_error")
+  })
+
   it("returns unknown for empty or unrelated text", () => {
     const r = parseCargoOutput("hello there")
     expect(r.kind).toBe("unknown")

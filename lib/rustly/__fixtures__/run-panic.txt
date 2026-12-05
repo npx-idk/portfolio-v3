@@ -1,0 +1,8 @@
+   Compiling hello v0.1.0 (/home/me/hello)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.30s
+     Running `target/debug/hello`
+
+thread 'main' panicked at src/main.rs:3:5:
+index out of bounds: the len is 3 but the index is 7
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+error: process didn't exit successfully: `target/debug/hello` (exit code: 101)

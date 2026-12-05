@@ -1,0 +1,4 @@
+   Compiling hello v0.1.0 (/home/me/hello)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.30s
+     Running `target/debug/hello`
+error: bad input

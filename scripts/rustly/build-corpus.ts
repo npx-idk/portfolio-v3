@@ -28,25 +28,84 @@ function slug(heading: string): string {
 
 type Chunk = { ref: string; title: string; text: string }
 
+const MAX_CHUNK = 4000
+
+// Split text into pieces of at most MAX_CHUNK chars, at paragraph boundaries
+// (falling back to line boundaries for a single oversized paragraph).
+function splitText(text: string): string[] {
+  const units: string[] = []
+  for (const para of text.split(/\n\s*\n/)) {
+    if (para.length <= MAX_CHUNK) units.push(para)
+    else {
+      let buf = ""
+      for (const line of para.split("\n")) {
+        if (buf && buf.length + line.length + 1 > MAX_CHUNK) {
+          units.push(buf)
+          buf = ""
+        }
+        buf = buf ? `${buf}\n${line}` : line
+      }
+      if (buf) units.push(buf)
+    }
+  }
+  const pieces: string[] = []
+  let cur = ""
+  for (const u of units) {
+    if (cur && cur.length + u.length + 2 > MAX_CHUNK) {
+      pieces.push(cur)
+      cur = ""
+    }
+    cur = cur ? `${cur}\n\n${u}` : u
+  }
+  if (cur) pieces.push(cur)
+  return pieces
+}
+
 function chunkChapter(stem: string, markdown: string): Chunk[] {
   const chunks: Chunk[] = []
+  const used = new Set<string>()
+  let h1 = ""
+  let h2 = ""
   let title = ""
   let lines: string[] = []
   let inFence = false
   const flush = () => {
     const text = lines.join("\n").trim()
-    if (title && text) chunks.push({ ref: `${stem}#${slug(title)}`, title, text })
+    if (!title || !text) return
+    let base = `${stem}#${slug(title.includes(": ") ? title.split(": ").slice(1).join(": ") : title)}`
+    for (let n = 2; used.has(base); n++) base = `${base}-${n}`
+    used.add(base)
+    splitText(text).forEach((piece, i) => {
+      chunks.push({ ref: i === 0 ? base : `${base}-part-${i + 1}`, title, text: piece })
+    })
   }
   for (const line of markdown.replace(/\r\n/g, "\n").split("\n")) {
     if (line.startsWith("```")) inFence = !inFence
-    const h = !inFence && /^##\s+(.+?)\s*$/.exec(line)
-    if (h) {
-      flush()
-      title = h[1]
-      lines = []
-    } else {
-      lines.push(line)
+    const m = !inFence && /^(#{1,3})\s+(.+?)\s*$/.exec(line)
+    if (m) {
+      const level = m[1].length
+      const heading = m[2]
+      if (level === 1 && !h1) {
+        h1 = heading
+        title = heading
+        lines = []
+        continue
+      }
+      if (level === 2) {
+        flush()
+        h2 = heading
+        title = heading
+        lines = []
+        continue
+      }
+      if (level === 3) {
+        flush()
+        title = h2 ? `${h2}: ${heading}` : heading
+        lines = []
+        continue
+      }
     }
+    lines.push(line)
   }
   flush()
   return chunks
