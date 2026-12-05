@@ -5,6 +5,9 @@ import { useRouter } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
 import { useChat } from "@ai-sdk/react"
 import { DefaultChatTransport, lastAssistantMessageIsCompleteWithApprovalResponses } from "ai"
+import type { StickToBottomContext } from "use-stick-to-bottom"
+import { Conversation, ConversationContent, ConversationScrollButton } from "@/components/ai-elements/conversation"
+import { Shimmer } from "@/components/ai-elements/shimmer"
 import Mascot, { type MascotState } from "@/components/mascot/Mascot"
 import type { TutorUIMessage } from "@/lib/rustly/tutor/agent"
 import Composer from "./Composer"
@@ -143,25 +146,14 @@ export default function Chat({
   else if (reaction?.kind === "lesson") mascot = "proud"
   else if (!awake) mascot = "sleepy"
 
-  // Keep the newest message in view while the learner is at the bottom.
-  const stick = useRef(true)
-  useEffect(() => {
-    const onScroll = () => {
-      const doc = document.documentElement
-      stick.current = doc.scrollHeight - (window.scrollY + window.innerHeight) < 160
-    }
-    window.addEventListener("scroll", onScroll, { passive: true })
-    return () => window.removeEventListener("scroll", onScroll)
-  }, [])
-  useEffect(() => {
-    // Scroll the page itself to the very end: the composer is sticky, so lining
-    // up the last message with the viewport's bottom would leave it under the composer.
-    if (stick.current) window.scrollTo({ top: document.documentElement.scrollHeight })
-  }, [messages, status, error])
+  // The conversation follows new text while the learner is at the bottom and
+  // stays put when they scroll up to reread. Their own actions jump to the end.
+  const conversation = useRef<StickToBottomContext>(null)
+  const toLatest = () => void conversation.current?.scrollToBottom()
 
   function send(text: string) {
     setAwake(true)
-    stick.current = true
+    toLatest()
     if (error) clearError()
     void sendMessage({ text })
   }
@@ -180,9 +172,9 @@ export default function Chat({
         : "Say hello to start planning"
 
   return (
-    <main className="mx-auto grid w-full max-w-6xl flex-1 grid-cols-1 gap-10 px-6 lg:grid-cols-[minmax(0,1fr)_17rem]">
-      <div className="flex min-w-0 flex-col">
-        <header className="flex items-center gap-4 pt-8 pb-6">
+    <main className="r-chat-page mx-auto grid min-h-0 w-full max-w-6xl flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)] gap-10 px-6 lg:grid-cols-[minmax(0,1fr)_17rem]">
+      <div className="flex min-h-0 min-w-0 flex-col">
+        <header className="flex shrink-0 items-center gap-4 pt-6 pb-4">
           <div className="flex flex-1 flex-col gap-1">
             <Link href="/rustly" className="r-label hover:underline">
               ← Course
@@ -197,65 +189,78 @@ export default function Chat({
           <Mascot state={mascot} size={40} className="lg:hidden" />
         </header>
 
-        <div className="flex flex-1 flex-col gap-8 pb-6" aria-live="polite" aria-busy={busy}>
-          {messages.length === 0 && (
-            <div className="flex flex-col gap-2 border-y border-[var(--r-rule)] py-8">
-              <span className="r-label">Tutor</span>
-              <p className="max-w-lg">
-                {hasPlan
-                  ? `This is your thread for ${moduleTitle}. Ask anything, or paste what cargo printed and we'll read it together.`
-                  : "Say hello. I'll ask a few short questions about what you know and what you want to build, then draft a course for you to approve."}
-              </p>
-            </div>
-          )}
-          {messages.map((m) => (
-            <MessageView
-              key={m.id}
-              message={m}
-              modules={modules}
-              busy={busy}
-              onApproval={(id, approved) => {
-                setAwake(true)
-                stick.current = true
-                void addToolApprovalResponse({
-                  id,
-                  approved,
-                  reason: approved ? undefined : "The learner wants to change something in the plan.",
-                })
-              }}
-            />
-          ))}
-          {status === "submitted" && <p className="r-label">Tutor is thinking…</p>}
-          {error && (
-            <div role="alert" className="r-card flex flex-col gap-2 p-4">
-              <p className="r-error-text font-medium">The tutor couldn&apos;t reply.</p>
-              <p className="r-muted text-sm">{readableError(error)}</p>
-              <div>
-                <button
-                  type="button"
-                  className="r-btn r-btn-ghost px-3 py-1.5"
-                  onClick={() => {
-                    clearError()
-                    // After a user message, ask again; after a partial or tool-only
-                    // reply (e.g. a just-approved plan), continue that reply rather
-                    // than throwing it away.
-                    void (messages.at(-1)?.role === "user" ? regenerate() : sendMessage())
-                  }}
-                >
-                  Try again
-                </button>
+        <Conversation
+          contextRef={conversation}
+          initial="instant"
+          className="r-chat-scroll min-h-0 flex-1"
+          aria-live="polite"
+          aria-busy={busy}
+        >
+          <ConversationContent className="gap-8 px-0 pt-2 pb-6">
+            {messages.length === 0 && (
+              <div className="flex flex-col gap-2 border-y border-[var(--r-rule)] py-8">
+                <span className="r-label">Tutor</span>
+                <p className="max-w-lg">
+                  {hasPlan
+                    ? `This is your thread for ${moduleTitle}. Ask anything, or paste what cargo printed and we'll read it together.`
+                    : "Say hello. I'll ask a few short questions about what you know and what you want to build, then draft a course for you to approve."}
+                </p>
               </div>
-            </div>
-          )}
-        </div>
+            )}
+            {messages.map((m) => (
+              <MessageView
+                key={m.id}
+                message={m}
+                modules={modules}
+                busy={busy}
+                onApproval={(id, approved) => {
+                  setAwake(true)
+                  toLatest()
+                  void addToolApprovalResponse({
+                    id,
+                    approved,
+                    reason: approved ? undefined : "The learner wants to change something in the plan.",
+                  })
+                }}
+              />
+            ))}
+            {status === "submitted" && (
+              <Shimmer as="p" className="r-label r-shimmer self-start" duration={1.6}>
+                Tutor is thinking…
+              </Shimmer>
+            )}
+            {error && (
+              <div role="alert" className="r-card flex flex-col gap-2 p-4">
+                <p className="r-error-text font-medium">The tutor couldn&apos;t reply.</p>
+                <p className="r-muted text-sm">{readableError(error)}</p>
+                <div>
+                  <button
+                    type="button"
+                    className="r-btn r-btn-ghost px-3 py-1.5"
+                    onClick={() => {
+                      clearError()
+                      // After a user message, ask again; after a partial or tool-only
+                      // reply (e.g. a just-approved plan), continue that reply rather
+                      // than throwing it away.
+                      void (messages.at(-1)?.role === "user" ? regenerate() : sendMessage())
+                    }}
+                  >
+                    Try again
+                  </button>
+                </div>
+              </div>
+            )}
+          </ConversationContent>
+          <ConversationScrollButton className="r-scroll-latest bottom-3" aria-label="Scroll to the latest message" />
+        </Conversation>
 
-        <div className="sticky bottom-0 bg-[var(--r-paper)] pt-2 pb-6">
+        <div className="shrink-0 pt-2 pb-6">
           <Composer disabled={busy || pending} placeholder={placeholder} onSend={send} onTyping={onTyping} />
         </div>
       </div>
 
-      <div className="hidden lg:block">
-        <div className="sticky top-0 pt-6">
+      <div className="hidden min-h-0 overflow-y-auto lg:block">
+        <div className="pt-6 pb-6">
           <Rail mascot={mascot} data={rail} deleteNote={deleteNote} />
         </div>
       </div>

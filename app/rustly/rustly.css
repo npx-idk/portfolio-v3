@@ -18,6 +18,28 @@
   --brand-light: var(--r-accent);
   --background: var(--r-paper);
 
+  /*
+   * shadcn / AI Elements tokens, drawn from the Rustly palette. They point at
+   * the --r-* values, so the dark block below re-themes them as well.
+   */
+  --foreground: var(--r-ink);
+  --card: var(--r-raised);
+  --card-foreground: var(--r-ink);
+  --popover: var(--r-raised);
+  --popover-foreground: var(--r-ink);
+  --primary: var(--r-accent);
+  --primary-foreground: var(--r-on-accent);
+  --secondary: var(--r-tint);
+  --secondary-foreground: var(--r-ink);
+  --muted: var(--r-tint);
+  --muted-foreground: var(--r-muted);
+  --accent: var(--r-tint);
+  --accent-foreground: var(--r-ink);
+  --border: var(--r-rule);
+  --input: var(--r-rule);
+  --ring: var(--r-accent);
+  --radius: 6px;
+
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
@@ -39,6 +61,25 @@
   --r-on-accent: #121211;
   --r-tint: rgb(228 225 218 / 0.07);
   --r-code-bg: rgb(228 225 218 / 0.06);
+
+  /* same mapping as light; restated so the dark theme reads on its own */
+  --background: var(--r-paper);
+  --foreground: var(--r-ink);
+  --card: var(--r-raised);
+  --card-foreground: var(--r-ink);
+  --popover: var(--r-raised);
+  --popover-foreground: var(--r-ink);
+  --primary: var(--r-accent);
+  --primary-foreground: var(--r-on-accent);
+  --secondary: var(--r-tint);
+  --secondary-foreground: var(--r-ink);
+  --muted: var(--r-tint);
+  --muted-foreground: var(--r-muted);
+  --accent: var(--r-tint);
+  --accent-foreground: var(--r-ink);
+  --border: var(--r-rule);
+  --input: var(--r-rule);
+  --ring: var(--r-accent);
 }
 
 .rustly ::selection {
@@ -187,10 +228,29 @@
 
 /* --- chat --- */
 
+/* The chat page fills the viewport exactly: the topbar, then the chat column. */
+.rustly:has(.r-chat-page) {
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+
 .r-chat-scroll {
-  overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
+}
+
+.r-chat-scroll > div {
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.r-scroll-latest {
+  background: var(--r-raised);
+  color: var(--r-ink);
+  border-color: var(--r-rule);
+  border-radius: 999px;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.08);
 }
 
 .r-user-msg {
@@ -399,4 +459,40 @@
   border: 1px solid var(--r-rule);
   padding: 0.3em 0.6em;
   text-align: left;
+}
+
+/* AI Elements code block inside tutor replies */
+
+.r-prose .r-code-block {
+  margin: 0.8em 0;
+  border: 1px solid var(--r-rule);
+  border-radius: 6px;
+}
+
+/* the block's own background (paper) comes from AI Elements' bg-background */
+.r-prose .r-code-block pre {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  padding: 0.8rem 1rem;
+  padding-right: 3rem;
+  background: transparent;
+  overflow-x: auto;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.r-prose .r-code-block [data-slot="button"] {
+  border-radius: 4px;
+  color: var(--r-muted);
+}
+
+.r-prose .r-code-block [data-slot="button"]:hover {
+  color: var(--r-ink);
+  background: var(--r-tint);
+}
+
+/* Shimmer paints the text with a moving gradient; the label colour would cover it. */
+.r-label.r-shimmer {
+  color: transparent;
 }
