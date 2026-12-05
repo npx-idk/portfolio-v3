@@ -2,6 +2,9 @@ import type { Plan } from "@/lib/rustly/plan"
 
 export type ModuleInfo = { id: string; number: number; title: string }
 
+/** The denial reason sent when the learner presses "Change something". */
+export const LEARNER_CHANGE_REASON = "The learner wants to change something in the plan."
+
 /**
  * The body of the draftPlan approval: the tutor's reason, modules 1–3 with
  * their lessons, the rest as one-line outlines, and the time it asks for.

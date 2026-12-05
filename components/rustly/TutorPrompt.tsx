@@ -2,6 +2,7 @@
 
 import { useRef, useState, type ClipboardEvent } from "react"
 import type { ChatStatus } from "ai"
+import { SquareIcon } from "lucide-react"
 import {
   PromptInput,
   PromptInputFooter,
@@ -113,7 +114,10 @@ export default function TutorPrompt({
             title="Stop the reply"
             className="r-prompt-submit ml-auto"
             onClick={onStop}
-          />
+          >
+            {/* a stop icon whenever stopping is possible, not the "submitted" spinner */}
+            <SquareIcon className="size-4" />
+          </PromptInputSubmit>
         ) : (
           <PromptInputSubmit
             aria-label="Send"

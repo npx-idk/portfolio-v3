@@ -173,6 +173,35 @@ function planAnswered(approved: boolean, id = "a1"): UIMessage {
   }
 }
 
+/** A streaming model that waits for `open()` before it answers. */
+function gatedModel(text: string) {
+  let open!: () => void
+  const gate = new Promise<void>((resolve) => (open = resolve))
+  const model = new MockLanguageModelV4({
+    doStream: async () => {
+      await gate
+      return {
+        stream: simulateReadableStream({
+          chunks: [
+            { type: "text-start", id: "t1" },
+            { type: "text-delta", id: "t1", delta: text },
+            { type: "text-end", id: "t1" },
+            {
+              type: "finish",
+              finishReason: { unified: "stop", raw: undefined },
+              usage: {
+                inputTokens: { total: 10, noCache: 10, cacheRead: undefined, cacheWrite: undefined },
+                outputTokens: { total: 5, text: 5, reasoning: undefined },
+              },
+            },
+          ],
+        }),
+      }
+    },
+  })
+  return { model, open }
+}
+
 describe("POST /api/rustly/tutor", () => {
   it("returns 401 when signed out", async () => {
     state.signedIn = false
@@ -402,5 +431,36 @@ describe("POST /api/rustly/tutor", () => {
     expect(res.headers.get("content-type")).toMatch(/json/)
     expect((await res.json()).error).toMatch(/Your message is saved/)
     expect((await stored()).map((m) => m.id)).toEqual(["m1"])
+  })
+
+  it("keeps every message when a stopped reply finishes after the learner sent the next one", async () => {
+    const run1 = gatedModel("Reply to the first.")
+    const run2 = gatedModel("Reply to the second.")
+    const texts = async () =>
+      (await stored()).map((m) => `${m.role}:${m.parts.map((p) => (p.type === "text" ? p.text : "")).join("")}`)
+
+    // Run 1 starts; the learner presses Stop (the client goes away, the run goes on).
+    state.model = run1.model
+    const p1 = post({ moduleId: "getting-started", message: userMessage("first", "u1") })
+    await vi.waitFor(async () => expect(await texts()).toEqual(["user:first"]))
+    // The learner sends the next message: run 2's pre-run save.
+    state.model = run2.model
+    const p2 = post({ moduleId: "getting-started", message: userMessage("second", "u2") })
+    await vi.waitFor(async () => expect(await texts()).toEqual(["user:first", "user:second"]))
+
+    // Run 1 ends first, then run 2.
+    run1.open()
+    await (await p1).text()
+    await vi.waitFor(async () => expect(await texts()).toContain("assistant:Reply to the first."))
+    run2.open()
+    await (await p2).text()
+    await vi.waitFor(async () =>
+      expect(await texts()).toEqual([
+        "user:first",
+        "assistant:Reply to the first.",
+        "user:second",
+        "assistant:Reply to the second.",
+      ]),
+    )
   })
 })

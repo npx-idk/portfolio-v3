@@ -3,8 +3,9 @@ import { describe, expect, it } from "vitest"
 import type { CargoResult } from "@/lib/rustly/cargo-output"
 import type { Plan } from "@/lib/rustly/plan"
 import type { TutorUIMessage } from "@/lib/rustly/tutor/agent"
+import { NOT_RUN, UNANSWERED } from "@/lib/rustly/tutor/history"
 import MessageView, { TutorResponse } from "./MessageView"
-import type { ModuleInfo } from "./PlanCard"
+import { LEARNER_CHANGE_REASON, type ModuleInfo } from "./PlanCard"
 
 function assistant(parts: TutorUIMessage["parts"]): TutorUIMessage {
   return { id: "a1", role: "assistant", parts }
@@ -134,12 +135,12 @@ describe("MessageView", () => {
     expect(html).not.toContain("Change something")
   })
 
-  it("shows a declined plan as not accepted, without the actions", () => {
+  it("shows a plan the learner declined as their request for changes, without the actions", () => {
     const html = render(
       assistant([
         planPart({
           state: "output-denied",
-          approval: { id: "ap-1", approved: false, reason: "The learner wants to change something in the plan." },
+          approval: { id: "ap-1", approved: false, reason: LEARNER_CHANGE_REASON },
         }),
       ]),
     )
@@ -177,5 +178,50 @@ describe("MessageView", () => {
       ]),
     )
     expect(html).toContain("explainErrorCode")
+  })
+
+  it("shows an unanswered (orphaned) plan neutrally, not as the learner's request", () => {
+    const html = render(
+      assistant([planPart({ state: "output-denied", approval: { id: "ap-1", approved: false, reason: UNANSWERED } })]),
+    )
+    expect(html).toContain("Plan not accepted yet")
+    expect(html).not.toMatch(/asked for changes/i)
+  })
+
+  it("shows an approved plan that was interrupted as not saved", () => {
+    const html = render(
+      assistant([planPart({ state: "output-denied", approval: { id: "ap-1", approved: false, reason: NOT_RUN } })]),
+    )
+    expect(html).toMatch(/not saved/i)
+    expect(html).not.toMatch(/asked for changes/i)
+  })
+
+  it("shows a plan whose save failed, with the reason", () => {
+    const html = render(
+      assistant([
+        planPart({
+          state: "output-error",
+          approval: { id: "ap-1", approved: true },
+          errorText: "database is locked",
+        }),
+      ]),
+    )
+    expect(html).toContain("Couldn&#x27;t save the plan")
+    expect(html).toContain("database is locked")
+    expect(html).not.toContain("Approve plan")
+  })
+
+  it("does not show an approved plan that came back unsaved as a clean approval", () => {
+    const html = render(
+      assistant([
+        planPart({
+          state: "output-available",
+          approval: { id: "ap-1", approved: true },
+          output: { saved: false, violations: ["module 2 is missing"] },
+        }),
+      ]),
+    )
+    expect(html).toMatch(/not saved/i)
+    expect(html).not.toContain("✓")
   })
 })

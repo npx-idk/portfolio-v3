@@ -14,7 +14,15 @@ import { getDb } from "@/lib/rustly/db/client"
 import { currentPosition, getCurrentPlan } from "@/lib/rustly/plan"
 import { CAP_MESSAGE, costUsd, overCap, recordSpend } from "@/lib/rustly/spend"
 import { parseCargoOutput, type CargoResult } from "@/lib/rustly/cargo-output"
-import { getOrCreateThread, listNotes, loadMessages, recentAttempts, saveAttempt, saveMessages } from "@/lib/rustly/store"
+import {
+  getOrCreateThread,
+  listNotes,
+  loadMessages,
+  recentAttempts,
+  saveAttempt,
+  saveMessages,
+  saveReply,
+} from "@/lib/rustly/store"
 import { createTutor, pickModel, resolveModel, type TutorUIMessage } from "@/lib/rustly/tutor/agent"
 import { mergeIncoming, resolveOrphanedToolCalls } from "@/lib/rustly/tutor/history"
 import {
@@ -227,7 +235,8 @@ export async function POST(req: Request): Promise<Response> {
           if (cargoPart && last?.role === "assistant" && !last.parts.some((p) => p.type === "data-cargo")) {
             final = [...final.slice(0, -1), { ...last, parts: [cargoPart, ...last.parts] }]
           }
-          await saveMessages(db, user.id, thread.id, final)
+          // Upsert only: a message sent after Stop (while this run kept going) stays.
+          await saveReply(db, user.id, thread.id, final)
         } catch (e) {
           console.error("rustly tutor: saving messages failed", e)
         }

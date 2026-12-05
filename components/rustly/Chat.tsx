@@ -11,7 +11,7 @@ import { Shimmer } from "@/components/ai-elements/shimmer"
 import Mascot, { type MascotState } from "@/components/mascot/Mascot"
 import type { TutorUIMessage } from "@/lib/rustly/tutor/agent"
 import MessageView from "./MessageView"
-import type { ModuleInfo } from "./PlanCard"
+import { LEARNER_CHANGE_REASON, type ModuleInfo } from "./PlanCard"
 import Rail, { type RailData } from "./Rail"
 import TutorPrompt from "./TutorPrompt"
 
@@ -219,7 +219,7 @@ export default function Chat({
                   void addToolApprovalResponse({
                     id,
                     approved,
-                    reason: approved ? undefined : "The learner wants to change something in the plan.",
+                    reason: approved ? undefined : LEARNER_CHANGE_REASON,
                   })
                 }}
               />

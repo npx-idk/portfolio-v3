@@ -189,3 +189,74 @@ export async function saveMessages(
     .delete(chatMessage)
     .where(and(scope, notInArray(chatMessage.messageId, [...byId.keys()])))
 }
+
+/**
+ * The end-of-reply save: upserts `messages` (the history a run started from
+ * plus its reply) and never deletes. A run keeps going after the learner
+ * stops it, so by the time it ends the thread may hold messages it never saw
+ * (a message sent after Stop). Those stay where they are. A message the
+ * thread doesn't hold yet goes right after the message before it in
+ * `messages`, so a late reply sits after the user message it answers.
+ * Positions are renumbered for the whole thread. Throws if the thread is not
+ * this user's. If an id repeats, the last wins.
+ */
+export async function saveReply(
+  db: Db,
+  userId: string,
+  threadId: string,
+  messages: UIMessage[],
+): Promise<void> {
+  if (!(await ownsThread(db, userId, threadId))) {
+    throw new Error("Thread not found")
+  }
+  const byId = new Map<string, UIMessage>()
+  for (const m of messages) byId.set(m.id, m)
+  if (byId.size === 0) return
+  const scope = and(eq(chatMessage.threadId, threadId), eq(chatMessage.userId, userId))
+  const stored = await db
+    .select({ messageId: chatMessage.messageId, position: chatMessage.position })
+    .from(chatMessage)
+    .where(scope)
+    .orderBy(asc(chatMessage.position), asc(chatMessage.createdAt), asc(chatMessage.id))
+
+  const order = stored.map((r) => r.messageId)
+  const incoming = [...byId.keys()]
+  incoming.forEach((id, i) => {
+    if (order.includes(id)) return
+    let at = -1
+    for (let j = i - 1; j >= 0 && at === -1; j--) at = order.indexOf(incoming[j])
+    order.splice(at + 1, 0, id)
+  })
+  const position = new Map(order.map((id, i) => [id, i]))
+
+  await db
+    .insert(chatMessage)
+    .values(
+      [...byId.values()].map((message) => ({
+        id: randomUUID(),
+        userId,
+        threadId,
+        messageId: message.id,
+        message,
+        position: position.get(message.id)!,
+      })),
+    )
+    .onConflictDoUpdate({
+      target: [chatMessage.threadId, chatMessage.messageId],
+      set: {
+        message: sql`excluded.message`,
+        position: sql`excluded.position`,
+      },
+    })
+  // Messages this run didn't know about keep their place, renumbered.
+  for (const row of stored) {
+    if (byId.has(row.messageId)) continue
+    const next = position.get(row.messageId)!
+    if (next !== row.position) {
+      await db
+        .update(chatMessage)
+        .set({ position: next })
+        .where(and(scope, eq(chatMessage.messageId, row.messageId)))
+    }
+  }
+}

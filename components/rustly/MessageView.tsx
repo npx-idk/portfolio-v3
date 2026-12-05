@@ -6,19 +6,17 @@ import { defaultRehypePlugins, type Components as StreamdownComponents } from "s
 import { CodeBlock, CodeBlockCopyButton } from "@/components/ai-elements/code-block"
 import {
   Confirmation,
-  ConfirmationAccepted,
   ConfirmationAction,
   ConfirmationActions,
-  ConfirmationRejected,
   ConfirmationRequest,
 } from "@/components/ai-elements/confirmation"
 import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message"
-import { Reasoning, ReasoningContent, ReasoningTrigger } from "@/components/ai-elements/reasoning"
-import { Shimmer } from "@/components/ai-elements/shimmer"
 import Mascot from "@/components/mascot/Mascot"
 import type { TutorUIMessage } from "@/lib/rustly/tutor/agent"
-import { PlanDiff, type ModuleInfo } from "./PlanCard"
+import { NOT_RUN } from "@/lib/rustly/tutor/history"
+import { LEARNER_CHANGE_REASON, PlanDiff, type ModuleInfo } from "./PlanCard"
 import { CargoCard, TutorTool, type TutorToolPart } from "./ToolCard"
+import TutorReasoning from "./TutorReasoning"
 
 const markdownComponents: Components = {
   a: ({ href, title, children }) => (
@@ -119,15 +117,44 @@ export const TutorResponse = memo(function TutorResponse({ text }: { text: strin
 
 type Part = TutorUIMessage["parts"][number]
 type PlanPart = Extract<Part, { type: "tool-draftPlan" }>
-type ReasoningPart = Extract<Part, { type: "reasoning" }>
 
 function isToolPart(part: Part): part is TutorToolPart {
   return part.type.startsWith("tool-")
 }
 
+type Outcome = { tone: "plain" | "error"; mark: string; text: string }
+
+/** What became of an answered (or abandoned) plan, as one line. */
+function planOutcome(part: PlanPart): Outcome | null {
+  const { approval } = part
+  switch (part.state) {
+    case "approval-responded":
+      return approval?.approved
+        ? { tone: "plain", mark: "✓", text: "Plan approved · saving…" }
+        : { tone: "plain", mark: "·", text: "You asked for changes to this plan" }
+    case "output-available":
+      return part.output.saved
+        ? { tone: "plain", mark: "✓", text: `Plan approved · saved as version ${part.output.version}` }
+        : { tone: "error", mark: "×", text: "Plan approved but not saved · the tutor is fixing it" }
+    case "output-error":
+      return { tone: "error", mark: "×", text: `Couldn't save the plan · ${part.errorText}` }
+    case "output-denied":
+      // Denials the server wrote for an unanswered or interrupted plan aren't the learner's words.
+      if (approval?.reason === LEARNER_CHANGE_REASON) {
+        return { tone: "plain", mark: "·", text: "You asked for changes to this plan" }
+      }
+      if (approval?.reason === NOT_RUN) {
+        return { tone: "plain", mark: "·", text: "Plan not saved · the step was interrupted" }
+      }
+      return { tone: "plain", mark: "·", text: "Plan not accepted yet" }
+    default:
+      return null
+  }
+}
+
 /**
  * The plan card on AI Elements' Confirmation: the plan and the two actions
- * while it waits, then the learner's decision as one line.
+ * while it waits, then what became of it as one line.
  */
 function PlanApproval({
   part,
@@ -142,7 +169,7 @@ function PlanApproval({
 }) {
   const { approval, state, input } = part
   if (!approval) return null
-  const version = state === "output-available" && part.output.saved ? part.output.version : null
+  const outcome = planOutcome(part)
   return (
     <Confirmation
       approval={approval}
@@ -151,21 +178,16 @@ function PlanApproval({
       aria-label="Proposed plan"
       className="r-confirmation"
       data-state={state}
+      data-tone={outcome?.tone}
     >
       <ConfirmationRequest>
         {input && <PlanDiff plan={input.plan} reason={input.reason} modules={modules} />}
       </ConfirmationRequest>
-      <ConfirmationAccepted>
+      {outcome && (
         <p className="r-confirmation-line">
-          <span aria-hidden="true">✓</span> Plan approved
-          {version !== null ? ` · saved as version ${version}` : state === "approval-responded" ? " · saving…" : ""}
+          <span aria-hidden="true">{outcome.mark}</span> {outcome.text}
         </p>
-      </ConfirmationAccepted>
-      <ConfirmationRejected>
-        <p className="r-confirmation-line">
-          <span aria-hidden="true">·</span> You asked for changes to this plan
-        </p>
-      </ConfirmationRejected>
+      )}
       <ConfirmationActions className="flex-wrap self-stretch">
         <ConfirmationAction
           className="r-btn r-btn-ghost"
@@ -179,31 +201,6 @@ function PlanApproval({
         </ConfirmationAction>
       </ConfirmationActions>
     </Confirmation>
-  )
-}
-
-/** Gemini's thought summary, folded behind "Thinking". Empty reasoning shows nothing. */
-function TutorReasoning({ part }: { part: ReasoningPart }) {
-  if (!part.text.trim()) return null
-  const streaming = part.state === "streaming"
-  return (
-    // Open while it streams, then folds; reasoning from earlier turns starts folded.
-    <Reasoning isStreaming={streaming} defaultOpen={streaming} className="r-reasoning mb-0">
-      <ReasoningTrigger
-        getThinkingMessage={(isStreaming, duration) =>
-          isStreaming ? (
-            <Shimmer as="span" className="r-label r-shimmer" duration={1.6}>
-              Thinking…
-            </Shimmer>
-          ) : (
-            <span className="r-label">Thinking{duration ? ` · ${duration} s` : ""}</span>
-          )
-        }
-      />
-      <ReasoningContent className="r-reasoning-body">
-        <TutorResponse text={part.text} />
-      </ReasoningContent>
-    </Reasoning>
   )
 }
 
@@ -241,7 +238,13 @@ export default function MessageView({
           if (part.type === "text") {
             return part.text ? <TutorResponse key={i} text={part.text} /> : null
           }
-          if (part.type === "reasoning") return <TutorReasoning key={i} part={part} />
+          if (part.type === "reasoning") {
+            return (
+              <TutorReasoning key={i} part={part}>
+                <TutorResponse text={part.text} />
+              </TutorReasoning>
+            )
+          }
           if (part.type === "data-cargo") return <CargoCard key={part.id ?? i} result={part.data} />
           if (!isToolPart(part)) return null
           // A plan that broke a backbone rule ran without asking: it shows as a tool call.

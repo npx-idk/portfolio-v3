@@ -468,6 +468,14 @@
   line-height: 1.5;
 }
 
+.r-confirmation[data-tone="error"] {
+  border-color: color-mix(in srgb, var(--r-error) 45%, transparent);
+}
+
+.r-confirmation[data-tone="error"] .r-confirmation-line > span {
+  color: var(--r-error);
+}
+
 .r-confirmation-line > span {
   display: inline-block;
   width: 1ch;

@@ -33,6 +33,12 @@ describe("TutorPrompt", () => {
     expect(stop).toContain('type="button"')
   })
 
+  it("shows a stop icon, not a spinner, while the reply is being requested", () => {
+    const html = render("submitted", true, "The tutor is replying…")
+    expect(html).toContain('aria-label="Stop the reply"')
+    expect(html).not.toContain("animate-spin")
+  })
+
   it("fences pasted output with a fence longer than any backtick run inside it", () => {
     expect(fenced("a ``` b\n")).toBe("````text\na ``` b\n````")
   })

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import type { UIMessage } from "ai"
 import { createTestDb } from "./db/client"
 import { user } from "./db/schema"
-import { getOrCreateThread, loadMessages, saveMessages } from "./store"
+import { getOrCreateThread, loadMessages, saveMessages, saveReply } from "./store"
 
 async function setup() {
   const db = await createTestDb()
@@ -113,5 +113,42 @@ describe("chat threads", () => {
     const loaded = await loadMessages(db, "a", t.id)
     expect(loaded).toHaveLength(1)
     expect(loaded[0].parts[0]).toMatchObject({ text: "two" })
+  })
+})
+
+describe("saveReply (the end-of-reply save)", () => {
+  const ids = (ms: UIMessage[]) => ms.map((m) => m.id)
+
+  it("keeps every message when a stopped reply finishes after the next message was sent", async () => {
+    const db = await setup()
+    const t = await getOrCreateThread(db, "a", "m1")
+    const h = text("h", "assistant", "earlier")
+    const u1 = text("u1", "user", "first")
+    const u2 = text("u2", "user", "second")
+    const a1 = text("a1", "assistant", "reply to first")
+    const a2 = text("a2", "assistant", "reply to second")
+
+    await saveMessages(db, "a", t.id, [h, u1]) // run 1 pre-save
+    await saveMessages(db, "a", t.id, [h, u1, u2]) // learner stopped, sent u2: run 2 pre-save
+    await saveReply(db, "a", t.id, [h, u1, a1]) // run 1 finishes on the server
+    expect(ids(await loadMessages(db, "a", t.id))).toEqual(["h", "u1", "a1", "u2"])
+    await saveReply(db, "a", t.id, [h, u1, u2, a2]) // run 2 finishes
+    expect(ids(await loadMessages(db, "a", t.id))).toEqual(["h", "u1", "a1", "u2", "a2"])
+  })
+
+  it("updates a message it knows in place and appends a new reply", async () => {
+    const db = await setup()
+    const t = await getOrCreateThread(db, "a", "m1")
+    await saveMessages(db, "a", t.id, [text("u1", "user", "hi"), text("a1", "assistant", "draft")])
+    await saveReply(db, "a", t.id, [text("u1", "user", "hi"), text("a1", "assistant", "final"), text("a2", "assistant", "more")])
+    const loaded = await loadMessages(db, "a", t.id)
+    expect(ids(loaded)).toEqual(["u1", "a1", "a2"])
+    expect(loaded[1].parts[0]).toMatchObject({ text: "final" })
+  })
+
+  it("does not let another user write a thread", async () => {
+    const db = await setup()
+    const t = await getOrCreateThread(db, "a", "m1")
+    await expect(saveReply(db, "b", t.id, [text("x", "assistant", "evil")])).rejects.toThrow()
   })
 })
