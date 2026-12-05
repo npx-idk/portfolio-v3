@@ -1,0 +1,121 @@
+track: Rust Foundations
+modules:
+  - id: getting-started
+    number: 1
+    title: Getting started
+    prerequisites: []
+    concepts:
+      - { id: toolchain-rustup, title: Toolchain and rustup }
+      - { id: cargo-basics, title: Cargo projects and commands }
+      - { id: hello-world, title: Hello, world and println! }
+      - { id: reading-compiler-errors, title: Reading compiler errors }
+    boss:
+      title: Hello, Cargo
+      brief: Create a Cargo project, print a formatted greeting from a function, and fix one deliberate compiler error.
+  - id: values-types
+    number: 2
+    title: Values and types
+    prerequisites: [getting-started]
+    concepts:
+      - { id: variables-mutability, title: Variables and mutability }
+      - { id: scalar-types, title: Integers, floats, bools and chars }
+      - { id: compound-types, title: Tuples and arrays }
+      - { id: shadowing-constants, title: Shadowing and constants }
+    boss:
+      title: Unit converter
+      brief: Build a small converter between units using typed values, tuples and shadowing, with tests.
+  - id: control-flow-functions
+    number: 3
+    title: Control flow and functions
+    prerequisites: [values-types]
+    concepts:
+      - { id: functions-returns, title: Functions and return values }
+      - { id: if-expressions, title: if and expressions }
+      - { id: loops, title: loop, while and for }
+      - { id: match-basics, title: match basics }
+    boss:
+      title: FizzBuzz and friends
+      brief: Implement a handful of small algorithms using functions, loops and match, each covered by tests.
+  - id: ownership-borrowing
+    number: 4
+    title: Ownership and borrowing
+    prerequisites: [control-flow-functions]
+    concepts:
+      - { id: ownership-move, title: Ownership and moves }
+      - { id: borrowing-refs, title: Borrowing and references }
+      - { id: mutable-borrows, title: Mutable borrows and the aliasing rule }
+      - { id: slices, title: Slices }
+      - { id: string-vs-str, title: String versus &str }
+    boss:
+      title: Ownership gauntlet
+      brief: Fix and then write a set of functions that pass, borrow and slice data without cloning, with the borrow checker as judge.
+  - id: structs-enums
+    number: 5
+    title: Structs and enums
+    prerequisites: [ownership-borrowing]
+    concepts:
+      - { id: structs, title: Structs and methods }
+      - { id: enums, title: Enums with data }
+      - { id: option-type, title: Option }
+      - { id: pattern-matching, title: Pattern matching with match and if let }
+    boss:
+      title: Inventory model
+      brief: Model an inventory with structs and enums, with methods and exhaustive matching, and tests for each.
+  - id: error-handling
+    number: 6
+    title: Error handling
+    prerequisites: [structs-enums]
+    concepts:
+      - { id: result-type, title: Result }
+      - { id: question-mark, title: The ? operator }
+      - { id: custom-errors, title: Custom error types }
+      - { id: panic-vs-result, title: When to panic and when to return an error }
+    boss:
+      title: Config parser
+      brief: Parse a small config format and report every failure as a typed error, using ? throughout and no unwrap.
+  - id: collections
+    number: 7
+    title: Collections
+    prerequisites: [error-handling]
+    concepts:
+      - { id: vec, title: Vec }
+      - { id: hashmap, title: HashMap }
+      - { id: iterators, title: Iterators and closures }
+      - { id: strings-utf8, title: Strings and UTF-8 }
+    boss:
+      title: Build rf, a command-line tool
+      brief: Write rf, a small CLI that reads files, runs a process with std::process::Command, parses JSON and makes an HTTP request, using collections and typed errors.
+  - id: traits-generics
+    number: 8
+    title: Traits and generics
+    prerequisites: [collections]
+    concepts:
+      - { id: generics, title: Generic functions and types }
+      - { id: traits, title: Defining and implementing traits }
+      - { id: trait-bounds, title: Trait bounds and impl Trait }
+      - { id: derive-std-traits, title: Derive and common std traits }
+    boss:
+      title: Generic toolkit
+      brief: Build a small generic library with trait bounds and a custom trait, implemented for several types.
+  - id: lifetimes
+    number: 9
+    title: Lifetimes
+    prerequisites: [traits-generics]
+    concepts:
+      - { id: lifetime-annotations, title: Lifetime annotations }
+      - { id: lifetime-elision, title: Lifetime elision rules }
+      - { id: structs-with-refs, title: Structs that hold references }
+    boss:
+      title: Borrowing parser
+      brief: Write a zero-copy tokenizer whose tokens borrow from the input, with the lifetimes spelled out.
+  - id: final-project
+    number: 10
+    title: Final project
+    prerequisites: [lifetimes]
+    concepts:
+      - { id: cli-args, title: Command-line arguments }
+      - { id: file-io, title: Reading files and streams }
+      - { id: testing, title: Tests and clippy }
+    boss:
+      title: Mini grep
+      brief: Build a mini grep with search, a case-insensitive flag and file input, with tests and a clean clippy run.

@@ -38,3 +38,6 @@ next-env.d.ts
 
 # sealed hello letters (local dev store)
 .letters/
+
+# rustly local data
+.rustly/
