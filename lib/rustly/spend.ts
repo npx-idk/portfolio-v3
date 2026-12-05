@@ -15,6 +15,10 @@ export const PRICES: Record<
 > = {
   "anthropic/claude-sonnet-5-5": { input: 2, output: 10, cachedInput: 0.1 },
   "anthropic/claude-haiku-5-5": { input: 0.1, output: 0.5, cachedInput: 0.01 },
+  // Checked 2026-12-06 at https://ai.google.dev/gemini-api/docs/pricing (paid
+  // tier). These are the prices from 2027-01-01; until then they're half this,
+  // so the cap errs on the safe side. A free-tier key isn't charged at all.
+  "google/gemini-3.8-flash": { input: 1.5, output: 7.5, cachedInput: 0.15 },
 }
 
 const DEFAULT_CAP_USD = 1

@@ -1,3 +1,4 @@
+import { google } from "@ai-sdk/google"
 import { isStepCount, ToolLoopAgent, type InferUITools, type LanguageModel, type UIMessage } from "ai"
 import type { CargoResult } from "../cargo-output"
 import { loadBackbone } from "../backbone"
@@ -8,11 +9,26 @@ export type { TutorContext } from "./tools"
 
 export const TEACH_MODEL = "anthropic/claude-sonnet-5-5"
 export const ERROR_MODEL = "anthropic/claude-haiku-5-5"
-export type TutorModelId = typeof TEACH_MODEL | typeof ERROR_MODEL
+/** Used for every turn when GOOGLE_GENERATIVE_AI_API_KEY is set. Flash, not
+ * Pro: a free Gemini key has no Pro quota. */
+export const GEMINI_MODEL = "google/gemini-3.8-flash"
+export type TutorModelId = typeof TEACH_MODEL | typeof ERROR_MODEL | typeof GEMINI_MODEL
 
-/** Haiku when the latest user message is pasted compiler, test or program output. */
-export function pickModel(lastUserText: string): TutorModelId {
+type ModelEnv = Record<string, string | undefined>
+
+/**
+ * With a Gemini key: Gemini Flash, called directly with that key. Otherwise
+ * Claude through the AI Gateway — Haiku when the latest user message is pasted
+ * compiler, test or program output, Sonnet for teaching.
+ */
+export function pickModel(lastUserText: string, env: ModelEnv = process.env): TutorModelId {
+  if (env.GOOGLE_GENERATIVE_AI_API_KEY?.trim()) return GEMINI_MODEL
   return looksLikeOutput(lastUserText) ? ERROR_MODEL : TEACH_MODEL
+}
+
+/** "google/…" ids go straight to Google; anything else is a gateway model string. */
+export function resolveModel(id: TutorModelId | string): string | LanguageModel {
+  return id.startsWith("google/") ? google(id.slice("google/".length)) : id
 }
 
 export const MAX_STEPS = 8

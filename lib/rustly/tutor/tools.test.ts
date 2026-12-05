@@ -5,7 +5,7 @@ import { loadBackbone } from "../backbone"
 import { createTestDb } from "../db/client"
 import { planVersion, user } from "../db/schema"
 import { savePlanVersion, type Plan } from "../plan"
-import { pickModel } from "./agent"
+import { pickModel, resolveModel } from "./agent"
 import { draftPlanApproval, tutorTools } from "./tools"
 
 const backbone = loadBackbone()
@@ -136,5 +136,24 @@ describe("pickModel", () => {
     expect(pickModel(moveError)).toBe("anthropic/claude-haiku-5-5")
     expect(pickModel("test result: FAILED. 1 passed; 2 failed")).toBe("anthropic/claude-haiku-5-5")
     expect(pickModel("what is a trait?")).toBe("anthropic/claude-sonnet-5-5")
+  })
+  it("uses Gemini Flash for everything when a Gemini key is set", () => {
+    const env = { GOOGLE_GENERATIVE_AI_API_KEY: "test-key" }
+    expect(pickModel("error[E0382]: borrow of moved value", env)).toBe("google/gemini-3.8-flash")
+    expect(pickModel("what is a trait?", env)).toBe("google/gemini-3.8-flash")
+  })
+  it("ignores a blank Gemini key", () => {
+    expect(pickModel("what is a trait?", { GOOGLE_GENERATIVE_AI_API_KEY: "  " })).toBe("anthropic/claude-sonnet-5-5")
+  })
+})
+
+describe("resolveModel", () => {
+  it("sends Claude ids through the gateway as strings", () => {
+    expect(resolveModel("anthropic/claude-sonnet-5-5")).toBe("anthropic/claude-sonnet-5-5")
+  })
+  it("builds a direct Google model for google/ ids", () => {
+    const m = resolveModel("google/gemini-3.8-flash")
+    expect(typeof m).toBe("object")
+    expect(m).toMatchObject({ provider: expect.stringContaining("google"), modelId: "gemini-3.8-flash" })
   })
 })

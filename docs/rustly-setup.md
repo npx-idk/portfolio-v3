@@ -13,6 +13,7 @@ Rustly is the Rust tutor at `/rustly`. It needs a Postgres database, GitHub sign
 | `GITHUB_CLIENT_SECRET` | yes | From the GitHub OAuth app. |
 | `RUSTLY_ALLOWED_EMAILS` | yes | Comma-separated list of emails allowed to sign in. Compared trimmed and lower-cased. |
 | `AI_GATEWAY_API_KEY` | locally | Vercel AI Gateway key. In production Vercel OIDC is used, so you can leave it unset. |
+| `GOOGLE_GENERATIVE_AI_API_KEY` | optional | A Gemini key (https://aistudio.google.com/apikey). When set, the tutor uses Gemini 3.8 Flash directly with this key for every turn instead of Claude through the AI Gateway. Remove it to go back to Claude. |
 | `RUSTLY_DAILY_CAP_USD` | no | Tutor spend cap per user per UTC day. Default `1.00`. A per-user override in the `settings` table wins over it. |
 
 Never commit these. Set them in Vercel (Project, Settings, Environment Variables) or in `.env.local`.

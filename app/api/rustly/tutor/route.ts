@@ -15,7 +15,7 @@ import { currentPosition, getCurrentPlan } from "@/lib/rustly/plan"
 import { CAP_MESSAGE, costUsd, overCap, recordSpend } from "@/lib/rustly/spend"
 import { parseCargoOutput, type CargoResult } from "@/lib/rustly/cargo-output"
 import { getOrCreateThread, listNotes, loadMessages, recentAttempts, saveAttempt, saveMessages } from "@/lib/rustly/store"
-import { createTutor, pickModel, type TutorUIMessage } from "@/lib/rustly/tutor/agent"
+import { createTutor, pickModel, resolveModel, type TutorUIMessage } from "@/lib/rustly/tutor/agent"
 import { mergeIncoming, resolveOrphanedToolCalls } from "@/lib/rustly/tutor/history"
 import {
   compactResult,
@@ -206,7 +206,7 @@ export async function POST(req: Request): Promise<Response> {
     })
     const lastUser = history.findLast((m) => m.role === "user")
     const model = pickModel(sent.role === "user" ? sentText : textOf(lastUser))
-    const agent = createTutor(ctx, { model, system })
+    const agent = createTutor(ctx, { model: resolveModel(model), system })
     const uiMessages = history.map((m) => forModel(m, m.id === sent.id ? parsed : undefined))
 
     const steps: { usage: LanguageModelUsage; providerMetadata: ProviderMetadata | undefined }[] = []

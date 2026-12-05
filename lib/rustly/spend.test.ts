@@ -40,6 +40,10 @@ describe("costUsd", () => {
     const cached = costUsd(SONNET, { inputTokens: 1000, cachedInputTokens: 1000 })
     expect(cached).toBeLessThan(plain)
   })
+  it("prices Gemini 3.8 Flash at the 2027 list price", () => {
+    const c = costUsd("google/gemini-3.8-flash", { inputTokens: 1_000_000, outputTokens: 1_000_000 })
+    expect(c).toBeCloseTo(1.5 + 7.5, 6)
+  })
   it("throws for an unknown model", () => {
     expect(() => costUsd("x/unknown", { inputTokens: 1 })).toThrow()
   })
