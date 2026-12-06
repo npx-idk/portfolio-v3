@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm"
+import { and, eq, gt, inArray, like } from "drizzle-orm"
 import { loadBackbone, type Backbone } from "./backbone"
 import type { Db } from "./db/client"
 import { exercise, reviewEvent, xpEvent } from "./db/schema"
@@ -208,4 +208,19 @@ export function moduleMastery(map: Map<string, ConceptMastery>, backbone: Backbo
       m.concepts.length ? m.concepts.reduce((sum, c) => sum + masteryOf(map, c.id).mastery, 0) / m.concepts.length : 0,
     ]),
   )
+}
+
+/**
+ * The backbone module ids the learner has unlocked, in backbone order. Module 1
+ * is always unlocked; module N is unlocked once an xp_event with ref
+ * boss:<module N-1 id> and amount > 0 exists (a shown boss solution earns 0
+ * and doesn't unlock).
+ */
+export async function unlockedModules(db: Db, userId: string, backbone: Backbone = loadBackbone()): Promise<string[]> {
+  const rows = await db
+    .select({ ref: xpEvent.ref })
+    .from(xpEvent)
+    .where(and(eq(xpEvent.userId, userId), like(xpEvent.ref, "boss:%"), gt(xpEvent.amount, 0)))
+  const beaten = new Set(rows.map((r) => r.ref.slice("boss:".length)))
+  return backbone.modules.filter((m, i) => i === 0 || beaten.has(backbone.modules[i - 1].id)).map((m) => m.id)
 }

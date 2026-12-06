@@ -9,6 +9,7 @@ const data: RailData = {
   over: false,
   notes: [],
   xp: { total: 170, level: 2, name: "Cargo Cadet", floor: 100, next: 240 },
+  reviewDue: false,
 }
 const noop = async () => {}
 
@@ -44,5 +45,39 @@ describe("Rail XP", () => {
     expect(html).toContain("Cargo Cadet")
     expect(html).toContain("170 / 240 XP")
     expect(html).toContain('role="meter"')
+  })
+})
+
+describe("Rail review", () => {
+  it("offers Start a review only when something is due", () => {
+    const due = renderToStaticMarkup(
+      <Rail
+        mascot="idle"
+        data={{ ...data, reviewDue: true }}
+        deleteNote={noop}
+        moduleId="ownership-borrowing"
+        onStartLesson={() => {}}
+        onStartReview={() => {}}
+      />,
+    )
+    expect(due).toContain("Start a review")
+    const none = renderToStaticMarkup(
+      <Rail mascot="idle" data={data} deleteNote={noop} moduleId="getting-started" onStartLesson={() => {}} onStartReview={() => {}} />,
+    )
+    expect(none).not.toContain("Start a review")
+  })
+  it("disables it while the tutor is busy", () => {
+    const html = renderToStaticMarkup(
+      <Rail
+        mascot="idle"
+        data={{ ...data, reviewDue: true }}
+        deleteNote={noop}
+        moduleId="getting-started"
+        onStartLesson={() => {}}
+        onStartReview={() => {}}
+        startDisabled
+      />,
+    )
+    expect(html).toMatch(/<button[^>]*disabled[^>]*>Start a review/)
   })
 })

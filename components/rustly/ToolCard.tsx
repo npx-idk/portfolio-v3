@@ -26,6 +26,8 @@ const RUNNING: Record<string, string> = {
   completeLesson: "Marking the lesson done…",
   createExercise: "Writing an exercise and checking it on the Rust Playground…",
   recordResult: "Recording your result…",
+  startReview: "Picking concepts to review…",
+  recordReview: "Recording your review…",
 }
 
 const FAILED: Record<string, string> = {
@@ -39,6 +41,8 @@ const FAILED: Record<string, string> = {
   completeLesson: "Couldn't mark the lesson done",
   createExercise: "Couldn't create the exercise",
   recordResult: "Couldn't record the result",
+  startReview: "Couldn't start a review",
+  recordReview: "Couldn't record the review",
 }
 
 /** What the server's parse of a pasted output says, as one short line. */
@@ -107,6 +111,22 @@ function summarize(part: TutorToolPart): { tone: Tone; text: string; detail?: st
         return { tone: "plain", text: `+${out.xp} XP · ${what}`, detail: `${out.total} XP · ${out.level.name}` }
       }
       return { tone: "plain", text: `No XP: ${out.reason ?? "nothing to record"}` }
+    }
+    case "tool-startReview": {
+      const n = part.output.concepts.length
+      return n
+        ? {
+            tone: "plain",
+            text: `Review set · ${n} concept${n === 1 ? "" : "s"}`,
+            detail: part.output.concepts.map((c) => `${c.title} ${c.mastery}%`).join(" · "),
+          }
+        : { tone: "plain", text: "Nothing is due for review" }
+    }
+    case "tool-recordReview": {
+      const out = part.output
+      if ("error" in out) return { tone: "plain", text: "Couldn't record the review", detail: out.error }
+      const what = `${part.input.conceptId} at ${out.mastery}%`
+      return { tone: "plain", text: out.counted ? `Review recorded · ${what}` : `Already reviewed today · ${what}` }
     }
     default:
       return null

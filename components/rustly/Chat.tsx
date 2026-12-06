@@ -304,6 +304,7 @@ export default function Chat({
             onStartLesson={() => {
               if (rail.lesson) send(`Let's start the lesson "${rail.lesson.title}".`)
             }}
+            onStartReview={() => send("Let's do a review.")}
           />
         </div>
       </div>

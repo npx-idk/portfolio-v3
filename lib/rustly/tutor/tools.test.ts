@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm"
 import { describe, expect, it, vi } from "vitest"
 import { loadBackbone } from "../backbone"
 import { createTestDb } from "../db/client"
-import { exercise, planProposal, planVersion, user } from "../db/schema"
+import { exercise, planProposal, planVersion, reviewEvent, user, xpEvent } from "../db/schema"
 import { exerciseInput, SECRET_SOLUTION } from "../__fixtures__/exercise"
 import { completeLesson, getCurrentPlan, savePlanVersion, type Plan } from "../plan"
 import { changeKey, diffPlans, recordDeclined } from "../plan-change"
@@ -418,5 +418,39 @@ describe("createExercise", () => {
     const tools = tutorTools({ db: undefined as never, userId: "u1", moduleId: "getting-started" }, backbone)
     expect(tools.createExercise).toBeDefined()
     expect((tools.createExercise as { needsApproval?: unknown }).needsApproval).toBeUndefined()
+  })
+})
+
+describe("review tools", () => {
+  const NOW = new Date("2026-12-06T12:00:00Z")
+  const m1 = backbone.modules[0]
+
+  it("startReview says nothing is due without evidence; lists fading concepts lowest first", async () => {
+    const { db, ctx } = await setup()
+    const tools = tutorTools(ctx, backbone, { now: () => NOW })
+    expect(await run(tools.startReview, {})).toEqual({ concepts: [], message: "Nothing is due for review." })
+    await db.insert(xpEvent).values({
+      id: "x1",
+      userId: "u1",
+      amount: 150,
+      reason: "boss",
+      ref: `boss:${m1.id}`,
+      detail: "first-try",
+      createdAt: new Date(NOW.getTime() - 14 * 86_400_000),
+    })
+    const out = (await run(tools.startReview, {})) as { concepts: { conceptId: string; mastery: number }[] }
+    expect(out.concepts).toHaveLength(4)
+    expect(out.concepts[0]).toEqual({ conceptId: m1.concepts[0].id, title: m1.concepts[0].title, moduleId: m1.id, mastery: 25 })
+    expect(out).not.toHaveProperty("message")
+  })
+
+  it("recordReview stores the review and reports counted and mastery; refuses unknown concepts", async () => {
+    const { db, ctx } = await setup()
+    const tools = tutorTools(ctx, backbone, { now: () => NOW })
+    const conceptId = m1.concepts[0].id
+    expect(await run(tools.recordReview, { conceptId, correct: true })).toEqual({ counted: true, mastery: 60 })
+    expect(await run(tools.recordReview, { conceptId, correct: true })).toEqual({ counted: false, mastery: 60 })
+    expect(await db.select().from(reviewEvent)).toHaveLength(2)
+    expect(await run(tools.recordReview, { conceptId: "nope", correct: true })).toHaveProperty("error")
   })
 })

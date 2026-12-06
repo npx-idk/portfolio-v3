@@ -247,6 +247,19 @@ describe("buildSystemPrompt", () => {
     expect(text).toContain(`point the learner to the module ${current.number} — ${current.title} (values-types) thread`)
   })
 
+  it("has a Review & quiz mode: startReview, one question per concept, recordReview, no answer first", () => {
+    const text = buildSystemPrompt({
+      backbone: loadBackbone(),
+      moduleId: "getting-started",
+      plan: null,
+      position: null,
+      notes: [],
+      recent: [],
+    })
+    expect(text).toMatch(/- Review & quiz:[^\n]*call startReview[^\n]*one short question per concept[^\n]*recordReview/)
+    expect(text).toMatch(/- Review & quiz:[^\n]*Don't give the answer before the learner tries/)
+  })
+
   it("records results for XP through recordResult and never promises XP itself", () => {
     const text = buildSystemPrompt({
       backbone: loadBackbone(),

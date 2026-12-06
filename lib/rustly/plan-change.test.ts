@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest"
 import { loadBackbone } from "./backbone"
 import type { CargoResult } from "./cargo-output"
 import { createTestDb } from "./db/client"
-import { attempt, planProposal, user } from "./db/schema"
-import { completeLesson, validatePlan, type Lesson, type Plan } from "./plan"
+import { attempt, planProposal, user, xpEvent } from "./db/schema"
+import { completeLesson, savePlanVersion, validatePlan, type Lesson, type Plan } from "./plan"
 import {
   changeKey,
   diffPlans,
@@ -328,5 +328,46 @@ describe("planSignals", () => {
     await seedAttempt(db, "u1", "y", result("fail"), new Date(t + 2000))
     await seedAttempt(db, "u1", "y", result("pass"), new Date(t + 3000))
     expect(await planSignals(db, "u1")).toEqual([])
+  })
+})
+
+describe("planSignals: fading concepts", () => {
+  const NOW = new Date()
+  const ago = (days: number) => new Date(NOW.getTime() - days * DAY)
+  const [c1, ...rest] = m1.concepts.map((c) => c.id)
+
+  async function bossBeaten(db: Awaited<ReturnType<typeof setup>>, daysAgo: number) {
+    await db.insert(xpEvent).values({
+      id: randomUUID(),
+      userId: "u1",
+      amount: 150,
+      reason: "boss",
+      ref: `boss:${m1.id}`,
+      detail: "first-try",
+      createdAt: ago(daysAgo),
+    })
+  }
+
+  it("names a fading concept under 50% that a planned, not-done lesson depends on", async () => {
+    const db = await setup()
+    await savePlanVersion(db, "u1", makePlan(), "first", backbone)
+    await bossBeaten(db, 10) // 0.5^(10/7): 37%
+    const all = [c1, ...rest].map((id) => `concept "${id}" has faded to 37%`)
+    expect(await planSignals(db, "u1", NOW)).toEqual(all)
+    await completeLesson(db, "u1", `${m1.id}-a`)
+    expect(await planSignals(db, "u1", NOW)).toEqual(all.slice(1))
+    await completeLesson(db, "u1", `${m1.id}-b`)
+    expect(await planSignals(db, "u1", NOW)).toEqual([])
+    expect(await planSignals(db, "u2", NOW)).toEqual([])
+  })
+
+  it("is silent without a plan, and for a fading concept still at 50% or more", async () => {
+    const db = await setup()
+    await bossBeaten(db, 10)
+    expect(await planSignals(db, "u1", NOW)).toEqual([])
+    const db2 = await setup()
+    await savePlanVersion(db2, "u1", makePlan(), "first", backbone)
+    await bossBeaten(db2, 5) // 61%: fading, not under 50
+    expect(await planSignals(db2, "u1", NOW)).toEqual([])
   })
 })

@@ -25,6 +25,7 @@ import {
   type PlanDiffItem,
 } from "../plan-change"
 import { verifySolution } from "../playground"
+import { NOTHING_DUE, recordReview, reviewSet } from "../review"
 import { addNote, getProgress, listNotes } from "../store"
 import { recordResult, RecordResultInputSchema } from "../xp"
 
@@ -284,6 +285,26 @@ export function tutorTools(ctx: TutorContext, backbone: Backbone = loadBackbone(
         "Record a result for XP. For an exercise or boss: call after the learner pastes passing cargo output, with its exerciseId; the server reads the pasted output, so passed and firstTry are ignored. For a check question: call when the learner answers, with the lessonId and passed (max 3 XP-earning checks per lesson). Returns xp, awarded (with a reason when not), total, level and streak.",
       inputSchema: RecordResultInputSchema,
       execute: async (input) => recordResult(db, userId, input, opts.now?.() ?? new Date()),
+    }),
+
+    startReview: tool({
+      description:
+        "Start a review set: up to 5 concepts from unlocked modules that are started or fading below 80%, most faded first. Returns concepts (conceptId, title, moduleId, mastery), or none with a message when nothing is due.",
+      inputSchema: z.object({}),
+      execute: async () => {
+        const concepts = await reviewSet(db, userId, opts.now?.() ?? new Date(), backbone)
+        return concepts.length ? { concepts } : { concepts, message: NOTHING_DUE }
+      },
+    }),
+
+    recordReview: tool({
+      description:
+        "Record the learner's answer to one review question, with a conceptId from startReview and whether the answer was right. Only the first review of a concept each UTC day counts toward mastery. Returns counted and the concept's mastery, or an error.",
+      inputSchema: z.object({
+        conceptId: z.string().min(1).describe("A conceptId from startReview"),
+        correct: z.boolean().describe("Whether the learner's answer was right"),
+      }),
+      execute: async (input) => recordReview(db, userId, input, opts.now?.() ?? new Date(), backbone),
     }),
 
     completeLesson: tool({

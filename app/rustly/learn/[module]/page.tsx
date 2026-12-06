@@ -7,6 +7,7 @@ import { loadBackbone, type Backbone, type Module } from "@/lib/rustly/backbone"
 import { getDb } from "@/lib/rustly/db/client"
 import { chatMessage } from "@/lib/rustly/db/schema"
 import { currentPosition, getCurrentPlan } from "@/lib/rustly/plan"
+import { reviewSet } from "@/lib/rustly/review"
 import { overCap } from "@/lib/rustly/spend"
 import { getOrCreateThread, listNotes, loadMessages } from "@/lib/rustly/store"
 import type { TutorUIMessage } from "@/lib/rustly/tutor/agent"
@@ -37,7 +38,7 @@ export default async function LearnPage({ params }: { params: Promise<{ module: 
 async function LearnChat({ user, mod, backbone }: { user: RustlyUser; mod: Module; backbone: Backbone }) {
   const db = await getDb()
   const thread = await getOrCreateThread(db, user.id, mod.id)
-  const [messages, plan, position, budget, notes, xpTotal, [latest]] = await Promise.all([
+  const [messages, plan, position, budget, notes, xpTotal, [latest], due] = await Promise.all([
     loadMessages(db, user.id, thread.id),
     getCurrentPlan(db, user.id),
     currentPosition(db, user.id),
@@ -48,6 +49,7 @@ async function LearnChat({ user, mod, backbone }: { user: RustlyUser; mod: Modul
       .select({ at: max(chatMessage.createdAt) })
       .from(chatMessage)
       .where(and(eq(chatMessage.threadId, thread.id), eq(chatMessage.userId, user.id))),
+    reviewSet(db, user.id, new Date(), backbone),
   ])
   const positionModule = position
     ? backbone.modules.find((m) => m.id === position.moduleId)
@@ -79,6 +81,7 @@ async function LearnChat({ user, mod, backbone }: { user: RustlyUser; mod: Modul
         over: budget.over,
         notes,
         xp: { total: xpTotal, ...levelFor(xpTotal) },
+        reviewDue: due.length > 0,
       }}
       deleteNote={deleteNoteAction}
     />

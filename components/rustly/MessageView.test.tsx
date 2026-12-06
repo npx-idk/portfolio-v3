@@ -251,6 +251,26 @@ describe("MessageView", () => {
     expect(html).toContain("explainErrorCode")
   })
 
+  it("shows review tools as friendly lines", () => {
+    const part = (type: string, input: Record<string, unknown>, output: Record<string, unknown>) =>
+      ({ type, toolCallId: `call-${type}`, state: "output-available", input, output }) as Part
+    expect(render(assistant([part("tool-startReview", {}, { concepts: [], message: "Nothing is due for review." })]))).toContain(
+      "Nothing is due for review",
+    )
+    const two = { concepts: [{ conceptId: "a", title: "A", moduleId: "m", mastery: 40 }, { conceptId: "b", title: "B", moduleId: "m", mastery: 60 }] }
+    expect(render(assistant([part("tool-startReview", {}, two)]))).toContain("Review set · 2 concepts")
+    const input = { conceptId: "slices", correct: true }
+    expect(render(assistant([part("tool-recordReview", input, { counted: true, mastery: 72 })]))).toContain(
+      "Review recorded · slices at 72%",
+    )
+    expect(render(assistant([part("tool-recordReview", input, { counted: false, mastery: 72 })]))).toContain(
+      "Already reviewed today · slices at 72%",
+    )
+    expect(render(assistant([part("tool-recordReview", input, { error: "That concept's module isn't unlocked yet." })]))).toContain(
+      "Couldn&#x27;t record the review",
+    )
+  })
+
   it("shows a recordResult award as a friendly XP line", () => {
     const part = (output: Record<string, unknown>) =>
       ({

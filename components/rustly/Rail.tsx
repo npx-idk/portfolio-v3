@@ -12,6 +12,8 @@ export type RailData = {
   over: boolean
   notes: { id: string; text: string }[]
   xp: { total: number; level: number; name: string; floor: number; next: number | null }
+  /** An unlocked concept is due for review. */
+  reviewDue?: boolean
 }
 
 const usd = (n: number) => `$${n.toFixed(2)}`
@@ -23,6 +25,7 @@ export default function Rail({
   deleteNote,
   moduleId,
   onStartLesson,
+  onStartReview,
   startDisabled = false,
 }: {
   mascot: MascotState
@@ -32,6 +35,8 @@ export default function Rail({
   moduleId: string
   /** Asks the tutor to teach the current lesson (only offered on its own module's page). */
   onStartLesson: () => void
+  /** Asks the tutor for a review set (offered when something is due). */
+  onStartReview?: () => void
   startDisabled?: boolean
 }) {
   const [notes, removeNote] = useOptimistic(data.notes, (list, id: string) =>
@@ -92,6 +97,23 @@ export default function Rail({
           <span className="r-muted text-sm">No plan yet — the tutor drafts one with you.</span>
         )}
       </section>
+
+      {data.reviewDue && onStartReview && (
+        <section className="flex flex-col gap-1.5">
+          <h2 className="r-label">Review</h2>
+          <span className="r-muted text-sm">Some concepts are fading. A short quiz brings them back.</span>
+          <div className="pt-2">
+            <button
+              type="button"
+              className="r-btn r-btn-ghost px-3 py-1.5"
+              disabled={startDisabled}
+              onClick={onStartReview}
+            >
+              Start a review
+            </button>
+          </div>
+        </section>
+      )}
 
       <section className="flex flex-col gap-2">
         <div className="flex items-baseline justify-between">

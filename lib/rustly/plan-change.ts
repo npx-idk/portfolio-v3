@@ -4,7 +4,8 @@ import type { Backbone } from "./backbone"
 import type { CargoResult } from "./cargo-output"
 import type { Db } from "./db/client"
 import { attempt, lessonProgress, planProposal } from "./db/schema"
-import { validatePlan, type Plan } from "./plan"
+import { conceptMastery } from "./mastery"
+import { getCurrentPlan, validatePlan, type Plan } from "./plan"
 import { changeKey, diffPlans, type PlanDiffItem } from "./plan-diff"
 
 export { changeKey, diffPlans, type PlanDiffItem }
@@ -19,6 +20,8 @@ const DAY_MS = 24 * 60 * 60 * 1000
 const SIGNAL_WINDOW = 500
 const REPEATED_ERROR = 3
 const CLEAN_PASSES = 2
+/** A fading concept below this mastery percent raises a signal. */
+const FADED_BELOW = 50
 
 export type PlanChangePayload = { key: string; diff: PlanDiffItem[] }
 
@@ -146,9 +149,11 @@ async function lastProposalAt(db: Db, userId: string, trigger: PlanChangeTrigger
  * - Clean first-try passes: the latest-attempted lessons (by attempt time),
  *   2+ in a row, each passed on its first attempt. Only lessons attempted
  *   after the last clean-passes proposal count.
+ * - Fading: a concept in state "fading" below 50% that a lesson of the
+ *   current plan lists in its concepts and that isn't done yet.
  */
-export async function planSignals(db: Db, userId: string): Promise<string[]> {
-  const [newestFirst, completed, errorReset, cleanReset] = await Promise.all([
+export async function planSignals(db: Db, userId: string, now: Date = new Date()): Promise<string[]> {
+  const [newestFirst, completed, errorReset, cleanReset, current, mastery] = await Promise.all([
     db
       .select({ lessonId: attempt.lessonId, status: attempt.status, summary: attempt.summary, at: attempt.createdAt })
       .from(attempt)
@@ -158,6 +163,8 @@ export async function planSignals(db: Db, userId: string): Promise<string[]> {
     completedLessonIds(db, userId),
     lastProposalAt(db, userId, "repeated-error"),
     lastProposalAt(db, userId, "clean-passes"),
+    getCurrentPlan(db, userId),
+    conceptMastery(db, userId, now),
   ])
   const done = new Set(completed)
 
@@ -197,6 +204,20 @@ export async function planSignals(db: Db, userId: string): Promise<string[]> {
     signals.push(
       `${clean.length} clean first-try passes in a row (lessons ${clean.map((l) => `"${l}"`).join(", ")})`,
     )
+  }
+
+  const faded = new Set<string>()
+  for (const m of current?.plan.modules ?? []) {
+    for (const l of m.lessons) {
+      if (done.has(l.id)) continue
+      for (const id of l.concepts) {
+        const c = mastery.get(id)
+        if (c && c.state === "fading" && c.mastery < FADED_BELOW && !faded.has(id)) {
+          faded.add(id)
+          signals.push(`concept "${id}" has faded to ${c.mastery}%`)
+        }
+      }
+    }
   }
   return signals
 }
