@@ -14,7 +14,7 @@ import RecentExercises from "@/components/rustly/RecentExercises"
 import StreakChip from "@/components/rustly/StreakChip"
 import XpBar from "@/components/rustly/XpBar"
 import { badges as loadBadges } from "@/lib/rustly/badges"
-import { conceptMastery, moduleMastery } from "@/lib/rustly/mastery"
+import { conceptMastery, moduleMastery, unlockedModules } from "@/lib/rustly/mastery"
 import { recentExercises } from "@/lib/rustly/exercises"
 import { computeStreak } from "@/lib/rustly/streak"
 import { levelFor, passDays, totalXp } from "@/lib/rustly/xp"
@@ -39,7 +39,7 @@ export default async function RustlyPage({
 async function RustlyDashboard({ user }: { user: RustlyUser }) {
   const db = await getDb()
   const backbone = loadBackbone()
-  const [current, position, budget, xpTotal, days, recent, earned, mastery] = await Promise.all([
+  const [current, position, budget, xpTotal, days, recent, earned, mastery, unlocked] = await Promise.all([
     getCurrentPlan(db, user.id),
     currentPosition(db, user.id),
     overCap(db, user.id),
@@ -48,7 +48,9 @@ async function RustlyDashboard({ user }: { user: RustlyUser }) {
     recentExercises(db, user.id, 5),
     loadBadges(db, user.id),
     conceptMastery(db, user.id),
+    unlockedModules(db, user.id, backbone),
   ])
+  const open = new Set(unlocked)
   const byModule = moduleMastery(mastery, backbone)
   const streak = computeStreak(days, new Date().toISOString().slice(0, 10))
   const level = levelFor(xpTotal)
@@ -92,7 +94,8 @@ async function RustlyDashboard({ user }: { user: RustlyUser }) {
       boss: `Boss: ${m.boss.title}`,
       done: lessons.filter((l) => done.has(l.id)).length,
       total: lessons.length,
-      mastery: byModule.get(m.id) ?? 0,
+      mastery: open.has(m.id) ? (byModule.get(m.id) ?? 0) : undefined,
+      locked: !open.has(m.id),
     }
   })
   const lastModule = backbone.modules[backbone.modules.length - 1]

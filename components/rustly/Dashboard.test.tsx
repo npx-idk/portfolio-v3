@@ -57,6 +57,21 @@ describe("ModuleList", () => {
   })
 })
 
+describe("ModuleList mastery", () => {
+  it("shows a percent, or Locked for a locked module", () => {
+    const html = renderToStaticMarkup(
+      <ModuleList
+        modules={[
+          { id: "m1", number: 1, title: "Basics", boss: "Boss: Guess", done: 1, total: 2, mastery: 64.4 },
+          { id: "m2", number: 2, title: "Ownership", boss: "Boss: Moves", done: 0, total: 0, locked: true },
+        ]}
+      />,
+    )
+    expect(html).toContain("64%")
+    expect(html).toContain("Locked")
+  })
+})
+
 describe("RecentExercises", () => {
   it("lists number, title, verification and a download link", () => {
     const html = renderToStaticMarkup(

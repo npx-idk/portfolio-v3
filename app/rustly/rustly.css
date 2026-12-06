@@ -761,7 +761,7 @@
 
 .rustly .r-node-pct {
   font-size: 11px;
-  opacity: 0.75;
+  opacity: 0.85;
 }
 
 .rustly .r-node-mastered {
@@ -769,8 +769,11 @@
   color: var(--r-on-accent);
 }
 
+/* Text sits on a 25% fill (7:1 or better in both modes); the 50% accent is a left bar. */
 .rustly .r-node-fading {
-  background: color-mix(in srgb, var(--r-accent) 50%, transparent);
+  background: color-mix(in srgb, var(--r-accent) 25%, transparent);
+  box-shadow: inset 5px 0 0 color-mix(in srgb, var(--r-accent) 50%, transparent);
+  padding-left: 0.95rem;
   color: var(--r-ink);
 }
 
