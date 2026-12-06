@@ -251,6 +251,25 @@ describe("MessageView", () => {
     expect(html).toContain("explainErrorCode")
   })
 
+  it("shows a recordResult award as a friendly XP line", () => {
+    const part = (output: Record<string, unknown>) =>
+      ({
+        type: "tool-recordResult",
+        toolCallId: "call-xp",
+        state: "output-available",
+        input: { kind: "exercise", passed: true, firstTry: true, exerciseId: "e1", evidence: "5/5", solutionShown: false },
+        output,
+      }) as Part
+    const streak = { current: 1, best: 1, freezes: 0, usedFreezeOn: [] }
+    const level = { level: 1, name: "Rookie Crab", floor: 0, next: 100 }
+    const won = { awarded: true, xp: 35, kind: "exercise", firstTry: true, finalHintUsed: false, total: 35, level, streak }
+    expect(render(assistant([part(won)]))).toContain("+35 XP · exercise passed first try")
+    const none = { awarded: false, xp: 0, reason: "No passing cargo output pasted since this exercise was created." }
+    expect(render(assistant([part(none)]))).toContain(
+      "No XP: No passing cargo output pasted since this exercise was created.",
+    )
+  })
+
   it("shows an unanswered (orphaned) plan neutrally, not as the learner's request", () => {
     const html = render(
       assistant([planPart({ state: "output-denied", approval: { id: "ap-1", approved: false, reason: UNANSWERED } })]),

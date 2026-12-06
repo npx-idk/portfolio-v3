@@ -247,6 +247,20 @@ describe("buildSystemPrompt", () => {
     expect(text).toContain(`point the learner to the module ${current.number} — ${current.title} (values-types) thread`)
   })
 
+  it("records results for XP through recordResult and never promises XP itself", () => {
+    const text = buildSystemPrompt({
+      backbone: loadBackbone(),
+      moduleId: "getting-started",
+      plan: null,
+      position: null,
+      notes: [],
+      recent: [],
+    })
+    expect(text).toContain("After the learner pastes passing output for an exercise, call recordResult")
+    expect(text).toContain("For check questions, call it when the learner answers")
+    expect(text).toContain("Never promise XP the tool didn't award")
+  })
+
   it("has an Exercise mode: one verified cargo exercise per lesson, std only, 3 hints, solution kept back", () => {
     const text = buildSystemPrompt({
       backbone: loadBackbone(),

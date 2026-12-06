@@ -229,3 +229,18 @@ export const hintEvent = pgTable(
   },
   (t) => [unique("hint_event_exercise_level_unique").on(t.exerciseId, t.level)],
 )
+
+// XP from results. ref names what earned it ("exercise:<id>", "boss:<id>",
+// "check:<lessonId>:<n>"); the unique index awards each ref once per user.
+export const xpEvent = pgTable(
+  "xp_event",
+  {
+    id: text("id").primaryKey(),
+    userId: userId(),
+    amount: integer("amount").notNull(),
+    reason: text("reason").notNull(),
+    ref: text("ref").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [unique("xp_event_user_ref_unique").on(t.userId, t.ref)],
+)

@@ -43,6 +43,13 @@
       "when": 1796532573912,
       "tag": "0005_sad_alex_power",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796534000252,
+      "tag": "0006_round_albert_cleary",
+      "breakpoints": true
     }
   ]
 }

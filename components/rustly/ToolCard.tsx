@@ -24,6 +24,7 @@ const RUNNING: Record<string, string> = {
   proposePlanChange: "Updating your plan…",
   completeLesson: "Marking the lesson done…",
   createExercise: "Writing an exercise and checking it on the Rust Playground…",
+  recordResult: "Recording your result…",
 }
 
 const FAILED: Record<string, string> = {
@@ -36,6 +37,7 @@ const FAILED: Record<string, string> = {
   proposePlanChange: "Couldn't update the plan",
   completeLesson: "Couldn't mark the lesson done",
   createExercise: "Couldn't create the exercise",
+  recordResult: "Couldn't record the result",
 }
 
 /** What the server's parse of a pasted output says, as one short line. */
@@ -97,6 +99,17 @@ function summarize(part: TutorToolPart): { tone: Tone; text: string; detail?: st
       return part.output.saved
         ? { tone: "plain", text: `Exercise ${part.output.dir} ready` }
         : { tone: "plain", text: "The tutor is fixing the exercise" }
+    case "tool-recordResult": {
+      const out = part.output
+      if (out.awarded && "kind" in out) {
+        const what =
+          out.kind === "check"
+            ? "check question"
+            : `${out.kind} passed${out.firstTry ? " first try" : ""}${out.finalHintUsed ? " · final hint, half XP" : ""}`
+        return { tone: "plain", text: `+${out.xp} XP · ${what}`, detail: `${out.total} XP · ${out.level.name}` }
+      }
+      return { tone: "plain", text: `No XP: ${out.reason ?? "nothing to record"}` }
+    }
     default:
       return null
   }

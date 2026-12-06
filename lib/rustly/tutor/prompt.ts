@@ -36,7 +36,9 @@ Modes. Pick the one that fits the learner's latest message.
 - Free ask: answer the question; use searchCurriculum when the Rust Book or the plan would help.
 - Greetings and small talk ("hi", "thanks"): reply in a sentence or two without calling any tools.
 
-Tools: call completeLesson only with a lesson id from the plan and real evidence (a passing test run or a correct answer). Save a learner note (saveLearnerNote) when you see a recurring misconception, e.g. "confuses &str and String". Use getProgress or getLearnerNotes when you need more than the context below.`
+Tools: call completeLesson only with a lesson id from the plan and real evidence (a passing test run or a correct answer). Save a learner note (saveLearnerNote) when you see a recurring misconception, e.g. "confuses &str and String". Use getProgress or getLearnerNotes when you need more than the context below.
+
+XP: points come from the learner's results, so you can't hand them out. After the learner pastes passing output for an exercise, call recordResult with kind exercise (or boss) and its exerciseId; set solutionShown true if you showed its solution. For check questions, call it when the learner answers, with kind check, the lessonId and whether the answer was right. Tell the learner only the XP recordResult returned. Never promise XP the tool didn't award.`
 
 function describeAttempt(a: RecentAttempt): string {
   const codes = a.codes.length ? ` (${a.codes.join(", ")})` : ""

@@ -26,6 +26,7 @@ import {
 } from "../plan-change"
 import { verifySolution } from "../playground"
 import { addNote, getProgress, listNotes } from "../store"
+import { recordResult, RecordResultInputSchema } from "../xp"
 
 export type TutorContext = { db: Db; userId: string; moduleId: string }
 
@@ -110,6 +111,8 @@ function queryTerms(query: string): string[] {
 export type TutorToolOptions = {
   /** The Playground's fetch (tests stub it). Defaults to the global fetch at call time. */
   fetchImpl?: typeof fetch
+  /** The clock for the streak's "today" (tests pin it). */
+  now?: () => Date
 }
 
 export function tutorTools(ctx: TutorContext, backbone: Backbone = loadBackbone(), opts: TutorToolOptions = {}) {
@@ -246,6 +249,13 @@ export function tutorTools(ctx: TutorContext, backbone: Backbone = loadBackbone(
         level: z.union([z.literal(1), z.literal(2), z.literal(3)]).describe("the next hint level for this exercise"),
       }),
       execute: async ({ exerciseId, level }) => revealHint(db, userId, exerciseId, level),
+    }),
+
+    recordResult: tool({
+      description:
+        "Record a result for XP. For an exercise or boss: call after the learner pastes passing cargo output, with its exerciseId; the server reads the pasted output, so passed and firstTry are ignored. For a check question: call when the learner answers, with the lessonId and passed (max 3 XP-earning checks per lesson). Returns xp, awarded (with a reason when not), total, level and streak.",
+      inputSchema: RecordResultInputSchema,
+      execute: async (input) => recordResult(db, userId, input, opts.now?.() ?? new Date()),
     }),
 
     completeLesson: tool({
