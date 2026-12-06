@@ -259,6 +259,7 @@ describe("buildSystemPrompt", () => {
     expect(text).toContain("After the learner pastes passing output for an exercise, call recordResult")
     expect(text).toContain("For check questions, call it when the learner answers")
     expect(text).toContain("Never promise XP the tool didn't award")
+    expect(text).toContain("the moment you show the solution, call recordResult with solutionShown true")
   })
 
   it("has an Exercise mode: one verified cargo exercise per lesson, std only, 3 hints, solution kept back", () => {

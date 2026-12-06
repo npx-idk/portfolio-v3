@@ -18,7 +18,8 @@ function dayString(n: number): string {
  * is one (the streak carries on and the missed day is listed in
  * usedFreezeOn); any other gap starts a new streak. Each 7th day of a streak
  * earns a freeze, holding at most 2; freezes survive a reset (they were
- * earned). `current` is the streak ending today or yesterday, else 0.
+ * earned). `current` is the streak ending today or yesterday (or the day
+ * before yesterday while a freeze is held, since a pass today saves it), else 0.
  */
 export function computeStreak(days: string[], today: string): Streak {
   const sorted = [...new Set(days.map(dayNumber))].sort((a, b) => a - b)
@@ -43,6 +44,9 @@ export function computeStreak(days: string[], today: string): Streak {
     best = Math.max(best, streak)
     prev = d
   }
-  const live = prev !== null && dayNumber(today) - prev <= 1
+  // Live through today or yesterday; also the day after a missed day while a
+  // freeze could still bridge it (it is only spent by the pass that uses it).
+  const since = prev === null ? Infinity : dayNumber(today) - prev
+  const live = since <= 1 || (since === 2 && freezes > 0)
   return { current: live ? streak : 0, best, freezes, usedFreezeOn: live ? usedFreezeOn : [] }
 }

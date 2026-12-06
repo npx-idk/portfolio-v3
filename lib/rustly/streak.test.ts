@@ -52,6 +52,20 @@ describe("computeStreak", () => {
     })
   })
 
+  it("stays live the day after a missed day while a freeze can still save it, without spending it", () => {
+    const days = run("2026-11-01", 7) // last pass Nov 7, Nov 8 missed, today Nov 9
+    expect(computeStreak(days, "2026-11-09")).toEqual({ current: 7, best: 7, freezes: 1, usedFreezeOn: [] })
+    expect(computeStreak(run("2026-11-01", 6), "2026-11-08")).toMatchObject({ current: 0 })
+    expect(computeStreak(days, "2026-11-10")).toMatchObject({ current: 0 })
+  })
+
+  it("UTC boundary plus a freeze: 23:59 and 00:01 are consecutive, and a later missed day is bridged", () => {
+    const utc = (iso: string) => new Date(iso).toISOString().slice(0, 10)
+    // Nov 1..6, then Nov 6 23:59 and Nov 7 00:01 (7 days -> a freeze), miss Nov 8, pass Nov 9 00:01.
+    const days = [...run("2026-11-01", 5), utc("2026-11-06T23:59:00Z"), utc("2026-11-07T00:01:00Z"), utc("2026-11-09T00:01:00Z")]
+    expect(computeStreak(days, "2026-11-09")).toEqual({ current: 8, best: 8, freezes: 0, usedFreezeOn: ["2026-11-08"] })
+  })
+
   it("resets on a one-day gap without a freeze", () => {
     const days = [...run("2026-11-01", 6), "2026-11-08", "2026-11-09"]
     expect(computeStreak(days, "2026-11-09")).toEqual({ current: 2, best: 6, freezes: 0, usedFreezeOn: [] })

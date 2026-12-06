@@ -1,6 +1,7 @@
 import { Tool, ToolContent, ToolHeader, ToolInput, ToolOutput } from "@/components/ai-elements/tool"
 import type { CargoResult, Diagnostic } from "@/lib/rustly/cargo-output"
 import type { TutorUIMessage } from "@/lib/rustly/tutor/agent"
+import { resultLabel } from "@/lib/rustly/xp-label"
 
 type Part = TutorUIMessage["parts"][number]
 export type TutorToolPart = Extract<Part, { type: `tool-${string}` }>
@@ -102,10 +103,7 @@ function summarize(part: TutorToolPart): { tone: Tone; text: string; detail?: st
     case "tool-recordResult": {
       const out = part.output
       if (out.awarded && "kind" in out) {
-        const what =
-          out.kind === "check"
-            ? "check question"
-            : `${out.kind} passed${out.firstTry ? " first try" : ""}${out.finalHintUsed ? " · final hint, half XP" : ""}`
+        const what = resultLabel(out.kind, out.firstTry, out.finalHintUsed)
         return { tone: "plain", text: `+${out.xp} XP · ${what}`, detail: `${out.total} XP · ${out.level.name}` }
       }
       return { tone: "plain", text: `No XP: ${out.reason ?? "nothing to record"}` }

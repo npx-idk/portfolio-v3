@@ -38,7 +38,7 @@ Modes. Pick the one that fits the learner's latest message.
 
 Tools: call completeLesson only with a lesson id from the plan and real evidence (a passing test run or a correct answer). Save a learner note (saveLearnerNote) when you see a recurring misconception, e.g. "confuses &str and String". Use getProgress or getLearnerNotes when you need more than the context below.
 
-XP: points come from the learner's results, so you can't hand them out. After the learner pastes passing output for an exercise, call recordResult with kind exercise (or boss) and its exerciseId; set solutionShown true if you showed its solution. For check questions, call it when the learner answers, with kind check, the lessonId and whether the answer was right. Tell the learner only the XP recordResult returned. Never promise XP the tool didn't award.`
+XP: points come from the learner's results, so you can't hand them out. After the learner pastes passing output for an exercise, call recordResult with kind exercise (or boss) and its exerciseId. If the learner types "show me the solution", the moment you show the solution, call recordResult with solutionShown true for that exercise (it earns no XP after that). For check questions, call it when the learner answers, with kind check, the lessonId and whether the answer was right. Tell the learner only the XP recordResult returned. Never promise XP the tool didn't award.`
 
 function describeAttempt(a: RecentAttempt): string {
   const codes = a.codes.length ? ` (${a.codes.join(", ")})` : ""

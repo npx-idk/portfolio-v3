@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm"
 import { describe, expect, it } from "vitest"
 import { loadBackbone } from "./backbone"
 import { createTestDb } from "./db/client"
@@ -137,13 +138,29 @@ const NOW = new Date("2026-12-06T12:00:00Z")
 async function toolSetup() {
   const db = await setup()
   const tools = tutorTools({ db, userId: "u1", moduleId: "getting-started" }, backbone, { now: () => NOW })
-  const { id } = await saveExercise(db, "u1", exerciseInput(), "verified")
-  await db.update(exercise).set({ createdAt: new Date("2026-12-06T10:00:00Z") })
+  const id = await makeExercise(db, "2026-12-06T10:00:00Z")
   return { db, tools, id }
 }
 
-async function paste(db: Awaited<ReturnType<typeof setup>>, status: "pass" | "fail" | "compile_error", at: string, userId = "u1") {
-  await db.insert(attempt).values({ id: `${userId}-${at}`, userId, status, createdAt: new Date(at) })
+/** An exercise of u1's created at `at` (fixed, so evidence windows are deterministic). */
+async function makeExercise(
+  db: Awaited<ReturnType<typeof setup>>,
+  at: string,
+  extra: Parameters<typeof exerciseInput>[0] = {},
+): Promise<string> {
+  const { id } = await saveExercise(db, "u1", exerciseInput(extra), "verified")
+  await db.update(exercise).set({ createdAt: new Date(at) }).where(eq(exercise.id, id))
+  return id
+}
+
+async function paste(
+  db: Awaited<ReturnType<typeof setup>>,
+  status: "pass" | "fail" | "compile_error",
+  at: string,
+  userId = "u1",
+  lessonId: string | null = null,
+) {
+  await db.insert(attempt).values({ id: `${userId}-${at}`, userId, status, lessonId, createdAt: new Date(at) })
 }
 
 const exerciseCall = (exerciseId: string, extra: Record<string, unknown> = {}) => ({
@@ -228,7 +245,7 @@ describe("recordResult", () => {
 
   it("a boss exercise gets boss XP and a boss: ref", async () => {
     const { db, tools } = await toolSetup()
-    const { id } = await saveExercise(db, "u1", exerciseInput({ kind: "boss" }), "verified")
+    const id = await makeExercise(db, "2026-12-06T12:00:00Z", { kind: "boss" })
     await paste(db, "pass", "2026-12-06T13:00:00Z")
     expect(await run(tools.recordResult, exerciseCall(id, { kind: "boss" }))).toMatchObject({ xp: 160, kind: "boss" })
     expect((await db.select().from(xpEvent))[0].ref).toBe(`boss:${id}`)
@@ -248,6 +265,61 @@ describe("recordResult", () => {
     expect(rows[0]).toMatchObject({ amount: 0, ref: `exercise:${id}` })
     expect(await run(tools.recordResult, exerciseCall(id))).toMatchObject({ awarded: false, xp: 0 })
     expect(await totalXp(db, "u1")).toBe(0)
+  })
+
+  it("a solution shown before any pass blocks XP for that exercise for good", async () => {
+    const { db, tools, id } = await toolSetup()
+    expect(await run(tools.recordResult, exerciseCall(id, { solutionShown: true }))).toMatchObject({
+      awarded: false,
+      xp: 0,
+      reason: "The solution was shown, so this exercise earns no XP.",
+    })
+    expect(await db.select().from(xpEvent)).toEqual([expect.objectContaining({ amount: 0, ref: `exercise:${id}` })])
+    await paste(db, "pass", "2026-12-06T11:00:00Z")
+    expect(await run(tools.recordResult, exerciseCall(id))).toMatchObject({ awarded: false, xp: 0 })
+    expect(await totalXp(db, "u1")).toBe(0)
+  })
+
+  it("a pass made after a newer exercise exists doesn't award the older one", async () => {
+    const { db, tools, id } = await toolSetup()
+    const newer = await makeExercise(db, "2026-12-06T11:00:00Z")
+    await paste(db, "pass", "2026-12-06T11:30:00Z")
+    expect(await run(tools.recordResult, exerciseCall(id))).toEqual({ awarded: false, xp: 0, reason: NO_PASS })
+    expect(await run(tools.recordResult, exerciseCall(newer))).toMatchObject({ awarded: true, xp: 35 })
+  })
+
+  it("an older exercise still pays for a pass inside its own window", async () => {
+    const { db, tools, id } = await toolSetup()
+    await paste(db, "pass", "2026-12-06T10:30:00Z")
+    await makeExercise(db, "2026-12-06T11:00:00Z")
+    await paste(db, "fail", "2026-12-06T11:30:00Z")
+    expect(await run(tools.recordResult, exerciseCall(id))).toMatchObject({ awarded: true, xp: 35, firstTry: true })
+  })
+
+  it("firstTry ignores a failure on another lesson inside the window", async () => {
+    const { db, tools, id } = await toolSetup()
+    await paste(db, "fail", "2026-12-06T10:15:00Z", "u1", "some-other-lesson")
+    await paste(db, "pass", "2026-12-06T10:30:00Z", "u1", "ownership-1")
+    expect(await run(tools.recordResult, exerciseCall(id))).toMatchObject({ awarded: true, xp: 35, firstTry: true })
+  })
+
+  it("an attempt on a different lesson doesn't count", async () => {
+    const { db, tools, id } = await toolSetup()
+    await paste(db, "pass", "2026-12-06T11:00:00Z", "u1", "some-other-lesson")
+    expect(await run(tools.recordResult, exerciseCall(id))).toEqual({ awarded: false, xp: 0, reason: NO_PASS })
+    await paste(db, "pass", "2026-12-06T11:30:00Z", "u1", "ownership-1")
+    expect(await run(tools.recordResult, exerciseCall(id))).toMatchObject({ awarded: true, xp: 35, firstTry: true })
+  })
+
+  it("firstTry ignores failures that belong to the newer exercise", async () => {
+    const { db, tools, id } = await toolSetup()
+    await paste(db, "pass", "2026-12-06T10:30:00Z")
+    const newer = await makeExercise(db, "2026-12-06T11:00:00Z")
+    await paste(db, "fail", "2026-12-06T11:15:00Z")
+    await paste(db, "pass", "2026-12-06T11:30:00Z")
+    // The 11:15 failure is the newer exercise's: the older one stays first try, the newer one isn't.
+    expect(await run(tools.recordResult, exerciseCall(id))).toMatchObject({ awarded: true, xp: 35, firstTry: true })
+    expect(await run(tools.recordResult, exerciseCall(newer))).toMatchObject({ awarded: true, xp: 25, firstTry: false })
   })
 
   it("refuses an unknown, missing or another user's exercise", async () => {

@@ -1,11 +1,14 @@
 import { randomUUID } from "node:crypto"
-import { and, asc, eq, gt, gte, or, sql } from "drizzle-orm"
+import { and, asc, eq, gt, gte, isNull, lt, or, sql } from "drizzle-orm"
 import { z } from "zod"
 import type { Db } from "./db/client"
-import { attempt, hintEvent, xpEvent } from "./db/schema"
+import { attempt, exercise, hintEvent, xpEvent } from "./db/schema"
 import { getExercise } from "./exercises"
 import { getCurrentPlan } from "./plan"
 import { computeStreak, type Streak } from "./streak"
+import { resultLabel, type ResultKind } from "./xp-label"
+
+export { resultLabel, type ResultKind }
 
 export const LEVELS: string[] = [
   "Rookie Crab",
@@ -39,8 +42,6 @@ export function levelFor(totalXp: number): Level {
   while (i + 1 < LEVEL_FLOORS.length && totalXp >= LEVEL_FLOORS[i + 1]) i++
   return { level: i + 1, name: LEVELS[i], floor: LEVEL_FLOORS[i], next: LEVEL_FLOORS[i + 1] ?? null }
 }
-
-export type ResultKind = "check" | "exercise" | "boss"
 
 const BASE_XP: Record<ResultKind, number> = { check: 10, exercise: 25, boss: 150 }
 const FIRST_TRY_BONUS = 10
@@ -132,21 +133,30 @@ export const MAX_CHECKS_PER_LESSON = 3
 
 const no = (reason: string) => ({ awarded: false as const, xp: 0 as const, reason })
 
-/** "exercise passed first try" */
-export function resultLabel(kind: ResultKind, firstTry: boolean, finalHintUsed: boolean): string {
-  if (kind === "check") return "check question"
-  return [`${kind} passed${firstTry ? " first try" : ""}`, finalHintUsed ? "final hint (half XP)" : null]
-    .filter(Boolean)
-    .join(" · ")
+export const SOLUTION_SHOWN = "The solution was shown, so this exercise earns no XP."
+
+/** Total, level and streak after a write. */
+async function standing(db: Db, userId: string, now: Date) {
+  const total = await totalXp(db, userId)
+  return {
+    total,
+    level: levelFor(total),
+    streak: computeStreak(await passDays(db, userId), now.toISOString().slice(0, 10)),
+  }
 }
 
 /**
  * XP comes from evidence, not the model's word. For an exercise or boss the
- * server reads the attempt table: the learner's attempts created at or after
- * the exercise, oldest first; passed = the latest passed, firstTry = the first
- * passed. Limitation: attempts are matched by time only (not by exercise or
- * lesson), which holds because one exercise is active at a time; a pass
- * pasted for something else after this exercise was created would count.
+ * server reads the attempt table and ignores the model's passed/firstTry.
+ * The evidence window is the learner's attempts from this exercise's
+ * created_at up to (not including) the created_at of their next exercise, of
+ * any lesson; when both the attempt and the exercise carry a lessonId, they
+ * must match. Oldest first: passed = the latest passed, firstTry = the first
+ * passed. Limitation: within the window, attempts are matched by time (and
+ * lesson, when both are known), not by exercise: this holds because one
+ * exercise is active at a time, and a newer exercise closes the older one's
+ * window. A shown solution records a 0-XP row under the exercise's ref at
+ * once, so no later call can pay for it.
  * The exercise row decides exercise vs boss. Checks are judged by the model
  * but capped at 3 per lesson (refs check:<lessonId>:1..3).
  */
@@ -156,69 +166,79 @@ export async function recordResult(
   input: RecordResultInput,
   now: Date = new Date(),
 ): Promise<RecordResultOutput> {
-  let kind: ResultKind
-  let ref: string
-  let passed: boolean
-  let firstTry: boolean
-  let finalHintUsed = false
-  let reason: string
+  if (input.kind === "check") return recordCheck(db, userId, input, now)
 
-  if (input.kind === "check") {
-    if (!input.lessonId) return no("A check needs the lessonId from the plan.")
-    const current = await getCurrentPlan(db, userId)
-    const inPlan = current?.plan.modules.some((m) => m.lessons.some((l) => l.id === input.lessonId))
-    if (!inPlan) return no(`Lesson "${input.lessonId}" is not in the learner's current plan.`)
-    if (!input.passed) return no("The answer wasn't right yet.")
-    const prefix = `check:${input.lessonId}:`
-    const [row] = await db
-      .select({ n: sql<number>`count(*)::int` })
-      .from(xpEvent)
-      .where(and(eq(xpEvent.userId, userId), sql`left(${xpEvent.ref}, ${prefix.length}) = ${prefix}`))
-    const n = Number(row?.n ?? 0) + 1
-    if (n > MAX_CHECKS_PER_LESSON) return no(CHECK_LIMIT)
-    kind = "check"
-    ref = `${prefix}${n}`
-    passed = true
-    firstTry = input.firstTry
-    reason = `check question · ${input.evidence.slice(0, 200)}`
-  } else {
-    if (!input.exerciseId) return no("An exercise result needs the exerciseId from createExercise.")
-    const ex = await getExercise(db, userId, input.exerciseId)
-    if (!ex) return no("No such exercise for this learner.")
-    kind = ex.kind === "boss" ? "boss" : "exercise"
-    const attempts = await db
-      .select({ status: attempt.status })
-      .from(attempt)
-      .where(and(eq(attempt.userId, userId), gte(attempt.createdAt, ex.createdAt)))
-      .orderBy(asc(attempt.createdAt), asc(attempt.id))
-    if (attempts.length === 0 || attempts[attempts.length - 1].status !== "pass") return no(NO_PASSING_OUTPUT)
-    passed = true
-    firstTry = attempts[0].status === "pass"
-    const [final] = await db
-      .select({ id: hintEvent.id })
-      .from(hintEvent)
-      .where(and(eq(hintEvent.userId, userId), eq(hintEvent.exerciseId, ex.id), eq(hintEvent.level, 3)))
-      .limit(1)
-    finalHintUsed = !!final
-    ref = `${kind}:${ex.id}`
-    reason = input.solutionShown ? `${kind} · solution shown` : resultLabel(kind, firstTry, finalHintUsed)
+  if (!input.exerciseId) return no("An exercise result needs the exerciseId from createExercise.")
+  const ex = await getExercise(db, userId, input.exerciseId)
+  if (!ex) return no("No such exercise for this learner.")
+  const kind: ResultKind = ex.kind === "boss" ? "boss" : "exercise"
+  const ref = `${kind}:${ex.id}`
+
+  if (input.solutionShown) {
+    await awardXp(db, userId, { amount: 0, reason: `${kind} · solution shown`, ref })
+    return {
+      awarded: false,
+      xp: 0,
+      reason: SOLUTION_SHOWN,
+      kind,
+      firstTry: false,
+      finalHintUsed: false,
+      ...(await standing(db, userId, now)),
+    }
   }
 
-  const amount = xpFor({ kind, passed, firstTry, finalHintUsed, solutionShown: kind !== "check" && input.solutionShown })
-  // A shown solution still records a 0-XP row under the ref: no later award for this exercise.
-  const { awarded } = await awardXp(db, userId, { amount, reason, ref })
-  const total = await totalXp(db, userId)
-  const base = {
-    kind,
-    firstTry,
-    finalHintUsed,
-    total,
-    level: levelFor(total),
-    streak: computeStreak(await passDays(db, userId), now.toISOString().slice(0, 10)),
-  }
-  if (!awarded) {
-    return { ...base, awarded: false, xp: 0, reason: kind === "check" ? "That check was just recorded." : "XP for this exercise was already recorded." }
-  }
-  if (amount === 0) return { ...base, awarded: false, xp: 0, reason: "The solution was shown, so this exercise earns no XP." }
-  return { ...base, awarded: true, xp: amount }
+  const [next] = await db
+    .select({ createdAt: exercise.createdAt })
+    .from(exercise)
+    .where(and(eq(exercise.userId, userId), gt(exercise.createdAt, ex.createdAt)))
+    .orderBy(asc(exercise.createdAt))
+    .limit(1)
+  const attempts = await db
+    .select({ status: attempt.status })
+    .from(attempt)
+    .where(
+      and(
+        eq(attempt.userId, userId),
+        gte(attempt.createdAt, ex.createdAt),
+        next ? lt(attempt.createdAt, next.createdAt) : undefined,
+        ex.lessonId ? or(isNull(attempt.lessonId), eq(attempt.lessonId, ex.lessonId)) : undefined,
+      ),
+    )
+    .orderBy(asc(attempt.createdAt), asc(attempt.id))
+  if (attempts.length === 0 || attempts[attempts.length - 1].status !== "pass") return no(NO_PASSING_OUTPUT)
+  const firstTry = attempts[0].status === "pass"
+  const [final] = await db
+    .select({ id: hintEvent.id })
+    .from(hintEvent)
+    .where(and(eq(hintEvent.userId, userId), eq(hintEvent.exerciseId, ex.id), eq(hintEvent.level, 3)))
+    .limit(1)
+  const finalHintUsed = !!final
+  const amount = xpFor({ kind, passed: true, firstTry, finalHintUsed, solutionShown: false })
+  const { awarded } = await awardXp(db, userId, { amount, reason: resultLabel(kind, firstTry, finalHintUsed), ref })
+  const after = { kind, firstTry, finalHintUsed, ...(await standing(db, userId, now)) }
+  return awarded
+    ? { ...after, awarded: true, xp: amount }
+    : { ...after, awarded: false, xp: 0, reason: "XP for this exercise was already recorded." }
+}
+
+async function recordCheck(db: Db, userId: string, input: RecordResultInput, now: Date): Promise<RecordResultOutput> {
+  if (!input.lessonId) return no("A check needs the lessonId from the plan.")
+  const current = await getCurrentPlan(db, userId)
+  const inPlan = current?.plan.modules.some((m) => m.lessons.some((l) => l.id === input.lessonId))
+  if (!inPlan) return no(`Lesson "${input.lessonId}" is not in the learner's current plan.`)
+  if (!input.passed) return no("The answer wasn't right yet.")
+  const prefix = `check:${input.lessonId}:`
+  const [row] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(xpEvent)
+    .where(and(eq(xpEvent.userId, userId), sql`left(${xpEvent.ref}, ${prefix.length}) = ${prefix}`))
+  const n = Number(row?.n ?? 0) + 1
+  if (n > MAX_CHECKS_PER_LESSON) return no(CHECK_LIMIT)
+  const amount = xpFor({ kind: "check", passed: true, firstTry: input.firstTry, finalHintUsed: false, solutionShown: false })
+  const reason = `${resultLabel("check", input.firstTry, false)} · ${input.evidence.slice(0, 200)}`
+  const { awarded } = await awardXp(db, userId, { amount, reason, ref: `${prefix}${n}` })
+  const after = { kind: "check" as const, firstTry: input.firstTry, finalHintUsed: false, ...(await standing(db, userId, now)) }
+  return awarded
+    ? { ...after, awarded: true, xp: amount }
+    : { ...after, awarded: false, xp: 0, reason: "That check was just recorded." }
 }
