@@ -151,6 +151,43 @@ function redactPart(part: Part): Part {
   return out as unknown as Part
 }
 
+const CODE_REVIEW = "recordCodeReview"
+
+/** What saved messages and the model history keep of a code review's code. */
+export const codePlaceholder = (code: string) => {
+  const n = code.split("\n").length
+  return `[${n} ${n === 1 ? "line" : "lines"} of code]`
+}
+
+/** A recordCodeReview input with its code replaced by a line count. */
+function redactCodeInput(input: unknown): unknown {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return input
+  const { code } = input as { code?: unknown }
+  return typeof code === "string" ? { ...input, code: codePlaceholder(code) } : input
+}
+
+const codeOf = (input: unknown) => {
+  const code = (input as { code?: unknown } | null | undefined)?.code
+  return typeof code === "string" && code.length > 0 ? [code] : []
+}
+
+/**
+ * recordCodeReview keeps only counts, so its code doesn't stay in the chat
+ * either: saved messages and the model's history carry "[N lines of code]".
+ * (The live stream is left alone: the learner pasted it themselves.)
+ */
+function redactCodeReviewPart(part: Part): Part {
+  if (part.type !== `tool-${CODE_REVIEW}`) return part
+  const p = part as Part & { input?: unknown; rawInput?: unknown; errorText?: unknown }
+  const out: Record<string, unknown> = { ...p }
+  if ("input" in p) out.input = redactCodeInput(p.input)
+  if ("rawInput" in p) out.rawInput = redactCodeInput(p.rawInput)
+  if (typeof p.errorText === "string") {
+    out.errorText = scrubError(p.errorText, [...codeOf(p.input), ...codeOf(p.rawInput)])
+  }
+  return out as unknown as Part
+}
+
 const isReasoning = (p: Part) => p.type === "reasoning" || p.type === "reasoning-file"
 
 /**
@@ -169,11 +206,14 @@ function dropExerciseReasoning(parts: Part[]): Part[] {
 /**
  * The same for saved or loaded messages: createExercise parts get "[hidden]"
  * for the solution and hints, and the reasoning of their step is dropped.
+ * recordCodeReview parts get "[N lines of code]" in place of the code.
  */
 export function redactExerciseParts(messages: TutorUIMessage[]): TutorUIMessage[] {
-  return messages.map((m) =>
-    m.parts.some((p) => p.type === `tool-${TOOL}`)
-      ? { ...m, parts: dropExerciseReasoning(m.parts).map(redactPart) }
-      : m,
-  )
+  return messages.map((m) => {
+    const exercise = m.parts.some((p) => p.type === `tool-${TOOL}`)
+    const review = m.parts.some((p) => p.type === `tool-${CODE_REVIEW}`)
+    if (!exercise && !review) return m
+    const parts = exercise ? dropExerciseReasoning(m.parts).map(redactPart) : m.parts
+    return { ...m, parts: review ? parts.map(redactCodeReviewPart) : parts }
+  })
 }

@@ -489,4 +489,13 @@ describe("recordCodeReview", () => {
     })
     expect(await db.select().from(codeReview)).toHaveLength(0)
   })
+
+  it("its input schema caps code at 20,000 characters", async () => {
+    const { ctx } = await setup()
+    const schema = tutorTools(ctx, backbone).recordCodeReview.inputSchema as unknown as {
+      safeParse: (v: unknown) => { success: boolean }
+    }
+    expect(schema.safeParse({ code: "a".repeat(20_000) }).success).toBe(true)
+    expect(schema.safeParse({ code: "a".repeat(20_001) }).success).toBe(false)
+  })
 })

@@ -313,7 +313,7 @@ export function tutorTools(ctx: TutorContext, backbone: Backbone = loadBackbone(
         "Call first in Code review mode, when the learner pastes Rust code and asks for a review. Pass their code as pasted and, if it is for an exercise, its exerciseId from createExercise. The server counts .clone() and .unwrap() calls and non-empty lines and keeps only those counts (never the code). Returns clones, unwraps and lines, or an error.",
       inputSchema: z.object({
         exerciseId: z.string().min(1).optional().describe("The exercise this code is for, from createExercise's result"),
-        code: z.string().describe("The learner's Rust code exactly as pasted, at most 20,000 characters"),
+        code: z.string().max(20_000).describe("The learner's Rust code exactly as pasted, at most 20,000 characters"),
       }),
       execute: async ({ exerciseId, code }) => {
         try {

@@ -303,3 +303,35 @@ describe("reasoning in a createExercise step", () => {
     expect(out[1]).toBe(messages[1])
   })
 })
+
+describe("redactExerciseParts: recordCodeReview code (fix 6)", () => {
+  const code = "fn secret_marker() {\n    let y = x.clone();\n\n    y\n}"
+  const message = (state: string, extra: Record<string, unknown> = {}): TutorUIMessage =>
+    ({
+      id: "a1",
+      role: "assistant",
+      parts: [
+        { type: "step-start" },
+        { type: "tool-recordCodeReview", toolCallId: "cr1", state, input: { exerciseId: "e1", code }, ...extra },
+        { type: "text", text: "One clone to drop." },
+      ],
+    }) as unknown as TutorUIMessage
+
+  it("replaces the code with a line count and keeps the rest", () => {
+    const [out] = redactExerciseParts([message("output-available", { output: { clones: 1, unwraps: 0, lines: 4 } })])
+    expect(JSON.stringify(out)).not.toContain("secret_marker")
+    expect(out.parts[1]).toMatchObject({
+      type: "tool-recordCodeReview",
+      input: { exerciseId: "e1", code: "[5 lines of code]" },
+      output: { clones: 1, unwraps: 0, lines: 4 },
+    })
+    expect(out.parts[2]).toEqual({ type: "text", text: "One clone to drop." })
+  })
+
+  it("also for an input error: rawInput and the error text that quotes it", () => {
+    const errorText = `Invalid input for tool recordCodeReview: Type validation failed: Value: ${JSON.stringify({ code })}.\nError message: too long`
+    const [out] = redactExerciseParts([message("output-error", { input: undefined, rawInput: { code }, errorText })])
+    expect(JSON.stringify(out)).not.toContain("secret_marker")
+    expect(out.parts[1]).toMatchObject({ rawInput: { code: "[5 lines of code]" } })
+  })
+})

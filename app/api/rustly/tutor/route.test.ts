@@ -750,3 +750,90 @@ describe("POST /api/rustly/tutor — createExercise", () => {
     expect(JSON.stringify(await stored())).not.toContain("SECRET-HINT")
   })
 })
+
+describe("POST /api/rustly/tutor — recordCodeReview (fix 6)", () => {
+  const CODE = "fn review_secret_marker() {\n    let y = x.clone();\n    y\n}"
+  const finish = (reason: "tool-calls" | "stop") => ({
+    type: "finish" as const,
+    finishReason: { unified: reason, raw: undefined },
+    usage: {
+      inputTokens: { total: 10, noCache: 10, cacheRead: undefined, cacheWrite: undefined },
+      outputTokens: { total: 5, text: 5, reasoning: undefined },
+    },
+  })
+
+  function reviewModel() {
+    let call = 0
+    return new MockLanguageModelV4({
+      doStream: async () => {
+        call += 1
+        if (call === 1) {
+          return {
+            stream: simulateReadableStream({
+              chunks: [
+                { type: "tool-call", toolCallId: "call-cr", toolName: "recordCodeReview", input: JSON.stringify({ code: CODE }) },
+                finish("tool-calls"),
+              ],
+            }),
+          }
+        }
+        return {
+          stream: simulateReadableStream({
+            chunks: [
+              { type: "text-start", id: "t1" },
+              { type: "text-delta", id: "t1", delta: "One clone you can drop." },
+              { type: "text-end", id: "t1" },
+              finish("stop"),
+            ],
+          }),
+        }
+      },
+    })
+  }
+
+  it("keeps the reviewed code out of the saved message and the next turn's model history", async () => {
+    state.model = reviewModel()
+    const res = await post({ moduleId: "getting-started", message: userMessage("review this please") })
+    expect(res.status).toBe(200)
+    // The live stream is left as is (the ruling: only saved messages and model history change).
+    expect(await res.text()).toContain("review_secret_marker")
+    await vi.waitFor(async () => {
+      const saved = await stored()
+      expect(saved.map((m) => m.role)).toEqual(["user", "assistant"])
+      expect(JSON.stringify(saved[1])).toContain("tool-recordCodeReview")
+    })
+    expect(JSON.stringify(await state.db.select().from(chatMessage))).not.toContain("review_secret_marker")
+    expect(JSON.stringify(await stored())).toContain("[4 lines of code]")
+
+    state.model = streamingModel()
+    const next = await post({ moduleId: "getting-started", message: userMessage("thanks", "m2") })
+    await next.text()
+    const prompt = JSON.stringify((state.model as MockLanguageModelV4).doStreamCalls[0].prompt)
+    expect(prompt).toContain("recordCodeReview")
+    expect(prompt).not.toContain("review_secret_marker")
+  })
+
+  it("redacts code found in loaded history before the model sees it", async () => {
+    await seed([
+      userMessage("review this", "m0"),
+      {
+        id: "a0",
+        role: "assistant",
+        parts: [
+          { type: "step-start" },
+          {
+            type: "tool-recordCodeReview",
+            toolCallId: "call-old",
+            state: "output-available",
+            input: { code: CODE },
+            output: { clones: 1, unwraps: 0, lines: 4 },
+          },
+        ],
+      } as UIMessage,
+    ])
+    const res = await post({ moduleId: "getting-started", message: userMessage("next", "m1") })
+    await res.text()
+    const prompt = JSON.stringify((state.model as MockLanguageModelV4).doStreamCalls[0].prompt)
+    expect(prompt).not.toContain("review_secret_marker")
+  })
+})
