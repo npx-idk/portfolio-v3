@@ -113,6 +113,13 @@ describe("GET /api/rustly/exercises/[id]/command", () => {
     expect((await download(exId, token)).status).toBe(200)
   })
 
+  it("500s for a base URL that would break the shell quoting", async () => {
+    vi.stubEnv("BETTER_AUTH_URL", "https://rustly.test/'; rm -rf ~; echo '")
+    const res = await command(exId)
+    expect(res.status).toBe(500)
+    expect(JSON.stringify(await res.json())).not.toContain("rm -rf")
+  })
+
   it("401s signed out and 404s another user's exercise", async () => {
     state.userId = null
     expect((await command(exId)).status).toBe(401)

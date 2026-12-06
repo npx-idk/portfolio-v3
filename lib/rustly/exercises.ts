@@ -94,13 +94,14 @@ export function shellCommand(dir: string, url: string): string {
 
 const DOWNLOAD_TTL_MS = 60 * 60 * 1000
 
-function secret(): string {
+/** A key for download links only, derived from BETTER_AUTH_SECRET (never the secret itself). */
+function secret(): Buffer {
   const s = process.env.BETTER_AUTH_SECRET
   if (!s) throw new Error("BETTER_AUTH_SECRET is not set: signed exercise downloads are off")
-  return s
+  return createHmac("sha256", s).update("rustly-exercise-download").digest()
 }
 
-const mac = (payload: string, key: string) => createHmac("sha256", key).update(payload).digest("base64url")
+const mac = (payload: string, key: Buffer) => createHmac("sha256", key).update(payload).digest("base64url")
 
 /** A download token for one exercise and user, valid for an hour. */
 export function signDownload(id: string, userId: string, now = Date.now()): string {

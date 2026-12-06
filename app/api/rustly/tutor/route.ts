@@ -46,7 +46,8 @@ import { redactExerciseParts, redactExerciseStream } from "@/lib/rustly/tutor/re
 import { tutorTools } from "@/lib/rustly/tutor/tools"
 
 export const runtime = "nodejs"
-export const maxDuration = 60
+// An exercise turn: a large tool input, a Playground run (up to 20 s, twice) and a final text step.
+export const maxDuration = 300
 
 const error = (status: number, message: string) => Response.json({ error: message }, { status })
 

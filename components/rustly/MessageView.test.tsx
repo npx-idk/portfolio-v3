@@ -310,7 +310,7 @@ describe("exercise card", () => {
         readme: "# Moves\n\nMake `add` work. <img src=x onerror=alert(1)>",
         starter: "",
         tests: "",
-        hints: ["a", "b", "c"],
+        hints: ["Use SECRET-HINT-1", "Try SECRET-HINT-2", "Nearly SECRET-HINT-3"],
         solution: "[hidden]",
       },
       output: {
@@ -345,5 +345,11 @@ describe("exercise card", () => {
   it("never shows the solution placeholder or hints", () => {
     const html = render(assistant([exercisePart("verified")]))
     expect(html).not.toContain("[hidden]")
+    expect(html).not.toContain("SECRET-HINT")
+  })
+
+  it("never shows hints on a tool call still being written or fixed", () => {
+    const part = { ...(exercisePart("verified") as object), state: "input-available", output: undefined } as Part
+    expect(render(assistant([part]))).not.toContain("SECRET-HINT")
   })
 })

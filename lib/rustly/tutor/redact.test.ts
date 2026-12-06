@@ -41,8 +41,12 @@ describe("redactExerciseStream", () => {
       "finish",
     ])
     expect(JSON.stringify(out)).not.toContain("SECRET-SOLUTION")
-    const available = out.find((c) => c.type === "tool-input-available") as { input: { solution: string; title: string } }
+    expect(JSON.stringify(out)).not.toContain("SECRET-HINT")
+    const available = out.find((c) => c.type === "tool-input-available") as {
+      input: { solution: string; hints: string[]; title: string }
+    }
     expect(available.input.solution).toBe(HIDDEN)
+    expect(available.input.hints).toEqual([HIDDEN, HIDDEN, HIDDEN])
     expect(available.input.title).toBe(input.title)
   })
 
@@ -68,6 +72,7 @@ describe("redactExerciseStream", () => {
       { type: "tool-output-error", toolCallId: "c3", errorText: `Failed query: insert … params: ${SECRET_SOLUTION}` },
     ])
     expect(JSON.stringify(out)).not.toContain("SECRET-SOLUTION")
+    expect(JSON.stringify(out)).not.toContain("SECRET-HINT")
     const first = out[1] as { errorText: string }
     expect(first.errorText).toContain("slug: kebab-case")
   })
@@ -128,8 +133,10 @@ describe("redactExerciseParts", () => {
     ]
     const out = redactExerciseParts(messages)
     expect(JSON.stringify(out)).not.toContain("SECRET-SOLUTION")
-    const part = out[1].parts[1] as { input: { solution: string; readme: string } }
+    expect(JSON.stringify(out)).not.toContain("SECRET-HINT")
+    const part = out[1].parts[1] as { input: { solution: string; hints: string[]; readme: string } }
     expect(part.input.solution).toBe(HIDDEN)
+    expect(part.input.hints).toEqual([HIDDEN, HIDDEN, HIDDEN])
     expect(part.input.readme).toBe(exerciseInput().readme)
     expect(out[0]).toBe(messages[0])
     expect(out[1].parts[2]).toEqual({ type: "text", text: "Here you go." })
@@ -172,5 +179,6 @@ describe("redactExerciseParts errors", () => {
       },
     ] as unknown as TutorUIMessage[]
     expect(JSON.stringify(redactExerciseParts(messages))).not.toContain("SECRET-SOLUTION")
+    expect(JSON.stringify(redactExerciseParts(messages))).not.toContain("SECRET-HINT")
   })
 })

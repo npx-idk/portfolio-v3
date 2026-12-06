@@ -24,7 +24,8 @@ function cap(text: string): string {
 /**
  * Runs the exercise's tests against its solution on the Rust Playground.
  * "unverified" when the Playground can't be reached (network error, 20 s
- * timeout, 5xx); "failed" when it ran and the tests didn't pass.
+ * timeout, 5xx); "failed" when it ran and the tests didn't pass, or it
+ * refused the request (4xx).
  */
 export async function verifySolution(
   solution: string,
@@ -50,6 +51,11 @@ export async function verifySolution(
       }),
       signal: controller.signal,
     })
+    // A 4xx is about the request (e.g. code too long): the model can fix it.
+    if (res.status >= 400 && res.status < 500) {
+      const text = await res.text().catch(() => "")
+      return { status: "failed", output: cap(`The Playground refused the code (HTTP ${res.status}): ${text.slice(0, 500)}`) }
+    }
     if (!res.ok) return { status: "unverified" }
     data = await res.json()
   } catch {

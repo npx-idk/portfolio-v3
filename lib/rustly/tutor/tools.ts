@@ -29,6 +29,9 @@ import { addNote, getProgress, listNotes } from "../store"
 export type TutorContext = { db: Db; userId: string; moduleId: string }
 
 const MAX_LESSON_HITS = 5
+const MAX_EXERCISE_CALLS = 2
+export const TOO_MANY_EXERCISE_CALLS =
+  "Too many attempts this turn; explain the exercise idea and try again next turn."
 
 const draftPlanInput = z.object({
   plan: PlanSchema,
@@ -98,6 +101,8 @@ export type TutorToolOptions = {
 
 export function tutorTools(ctx: TutorContext, backbone: Backbone = loadBackbone(), opts: TutorToolOptions = {}) {
   const { db, userId } = ctx
+  // One tutorTools per run: createExercise gets 2 tries (each up to a 20 s Playground run).
+  let exerciseCalls = 0
   return {
     getProgress: tool({
       description:
@@ -201,6 +206,8 @@ export function tutorTools(ctx: TutorContext, backbone: Backbone = loadBackbone(
         "Create one exercise for the current lesson as a small cargo project (std only) the learner downloads and runs with `cargo test`. The solution is checked on the Rust Playground first and never shown to the learner. Returns problem (the Playground output) if the solution doesn't pass: fix the exercise and call it again. Otherwise the learner sees the exercise card.",
       inputSchema: ExerciseInputSchema,
       execute: async (input) => {
+        exerciseCalls += 1
+        if (exerciseCalls > MAX_EXERCISE_CALLS) return { saved: false as const, problem: TOO_MANY_EXERCISE_CALLS }
         const check = await verifySolution(input.solution, input.tests, opts.fetchImpl)
         if (check.status === "failed") return { saved: false as const, problem: check.output ?? "The tests did not pass." }
         const verification = check.status === "verified" ? ("verified" as const) : ("unverified" as const)

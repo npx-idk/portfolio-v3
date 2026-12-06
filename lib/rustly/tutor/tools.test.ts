@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { eq } from "drizzle-orm"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import { loadBackbone } from "../backbone"
 import { createTestDb } from "../db/client"
 import { exercise, planProposal, planVersion, user } from "../db/schema"
@@ -303,6 +303,23 @@ describe("createExercise", () => {
     const down = (async () => new Response("busy", { status: 503 })) as unknown as typeof fetch
     const out = await run(tutorTools(ctx, backbone, { fetchImpl: down }).createExercise, exerciseInput())
     expect(out).toMatchObject({ saved: true, verification: "unverified" })
+  })
+
+  it("stops after 2 calls in one run without calling the Playground again", async () => {
+    const { db, ctx } = await setup()
+    const failing = vi.fn(async () =>
+      new Response(JSON.stringify({ success: false, stdout: "", stderr: "error" }), { status: 200 }),
+    )
+    const tools = tutorTools(ctx, backbone, { fetchImpl: failing as unknown as typeof fetch })
+    await run(tools.createExercise, exerciseInput())
+    await run(tools.createExercise, exerciseInput())
+    const third = await run(tools.createExercise, exerciseInput())
+    expect(third).toEqual({
+      saved: false,
+      problem: "Too many attempts this turn; explain the exercise idea and try again next turn.",
+    })
+    expect(failing).toHaveBeenCalledTimes(2)
+    expect(await db.select().from(exercise)).toHaveLength(0)
   })
 
   it("is not gated by an approval", () => {

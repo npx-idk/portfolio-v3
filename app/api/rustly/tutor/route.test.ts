@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { loadBackbone } from "@/lib/rustly/backbone"
 import { createTestDb, type Db } from "@/lib/rustly/db/client"
 import { attempt, chatMessage, exercise, planProposal, planVersion, user } from "@/lib/rustly/db/schema"
-import { exerciseInput, SECRET_SOLUTION } from "@/lib/rustly/__fixtures__/exercise"
+import { exerciseInput, SECRET_HINTS, SECRET_SOLUTION } from "@/lib/rustly/__fixtures__/exercise"
 import { savePlanVersion, type Plan } from "@/lib/rustly/plan"
 import { CAP_MESSAGE, recordSpend, spentToday } from "@/lib/rustly/spend"
 import { getOrCreateThread, loadMessages, recentAttempts, saveMessages } from "@/lib/rustly/store"
@@ -38,7 +38,7 @@ vi.mock("@/lib/rustly/tutor/agent", async (importOriginal) => {
   }
 })
 
-const { POST } = await import("./route")
+const { POST, maxDuration } = await import("./route")
 
 function streamingModel(chunkDelayInMs?: number) {
   return new MockLanguageModelV4({
@@ -679,6 +679,10 @@ describe("POST /api/rustly/tutor — createExercise", () => {
     vi.unstubAllGlobals()
   })
 
+  it("gives exercise turns a 300 s budget", () => {
+    expect(maxDuration).toBe(300)
+  })
+
   it("never streams or saves the hidden solution, nor shows it to the model again", async () => {
     vi.stubGlobal(
       "fetch",
@@ -692,6 +696,7 @@ describe("POST /api/rustly/tutor — createExercise", () => {
     expect(body).toContain("Run cargo test")
     expect(body).toContain("01-ownership-moves")
     expect(body).not.toContain("SECRET-SOLUTION")
+    expect(body).not.toContain("SECRET-HINT")
 
     await vi.waitFor(async () => {
       const saved = await stored()
@@ -700,10 +705,12 @@ describe("POST /api/rustly/tutor — createExercise", () => {
     })
     expect(JSON.stringify(await stored())).not.toContain("SECRET-SOLUTION")
     expect(JSON.stringify(await state.db.select().from(chatMessage))).not.toContain("SECRET-SOLUTION")
+    expect(JSON.stringify(await state.db.select().from(chatMessage))).not.toContain("SECRET-HINT")
     // The solution is kept only in the exercise row.
     const rows = await state.db.select().from(exercise)
     expect(rows).toHaveLength(1)
     expect(rows[0].solution).toBe(SECRET_SOLUTION)
+    expect(rows[0].hints).toEqual(SECRET_HINTS)
 
     // Next turn: the history sent to the model has the solution hidden.
     state.model = streamingModel()
@@ -712,6 +719,7 @@ describe("POST /api/rustly/tutor — createExercise", () => {
     const prompt = JSON.stringify((state.model as MockLanguageModelV4).doStreamCalls[0].prompt)
     expect(prompt).toContain("createExercise")
     expect(prompt).not.toContain("SECRET-SOLUTION")
+    expect(prompt).not.toContain("SECRET-HINT")
   })
 
   it("redacts a solution found in loaded history", async () => {
@@ -736,7 +744,9 @@ describe("POST /api/rustly/tutor — createExercise", () => {
     await res.text()
     const prompt = JSON.stringify((state.model as MockLanguageModelV4).doStreamCalls[0].prompt)
     expect(prompt).not.toContain("SECRET-SOLUTION")
+    expect(prompt).not.toContain("SECRET-HINT")
     await vi.waitFor(async () => expect((await stored()).map((m) => m.role)).toEqual(["user", "assistant", "user", "assistant"]))
     expect(JSON.stringify(await stored())).not.toContain("SECRET-SOLUTION")
+    expect(JSON.stringify(await stored())).not.toContain("SECRET-HINT")
   })
 })

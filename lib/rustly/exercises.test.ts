@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto"
 import { unzipSync, strFromU8 } from "fflate"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { createTestDb } from "./db/client"
@@ -72,6 +73,15 @@ describe("signDownload / verifyDownload", () => {
     const token = signDownload("ex1", "u1", now)
     expect(verifyDownload("ex1", token, now + 3_600_000 - 1)).toEqual({ userId: "u1" })
     expect(verifyDownload("ex1", token, now + 3_600_001)).toBeNull()
+  })
+
+  it("signs with a key derived from the secret, not the secret itself", () => {
+    const token = signDownload("ex1", "u1", now)
+    const [payload, sig] = token.split(".")
+    const secret = "test-secret-test-secret-test-secret"
+    const key = createHmac("sha256", secret).update("rustly-exercise-download").digest()
+    expect(sig).toBe(createHmac("sha256", key).update(payload).digest("base64url"))
+    expect(sig).not.toBe(createHmac("sha256", secret).update(payload).digest("base64url"))
   })
 
   it("throws without BETTER_AUTH_SECRET", () => {

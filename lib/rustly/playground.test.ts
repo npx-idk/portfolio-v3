@@ -99,6 +99,15 @@ describe("verifySolution", () => {
     }
   })
 
+  it("is failed with the status and a short body on a 4xx, so the model fixes the exercise", async () => {
+    const fetchImpl = async () => new Response("code too long " + "y".repeat(5000), { status: 413 })
+    const result = await verifySolution(solution, tests, fetchImpl as unknown as typeof fetch)
+    expect(result.status).toBe("failed")
+    expect(result.output).toContain("413")
+    expect(result.output).toContain("code too long")
+    expect(result.output!.length).toBeLessThanOrEqual(2000)
+  })
+
   it("is unverified on a 503", async () => {
     const fetchImpl = async () => new Response("busy", { status: 503 })
     expect((await verifySolution(solution, tests, fetchImpl as unknown as typeof fetch)).status).toBe("unverified")
