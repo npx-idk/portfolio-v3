@@ -10,8 +10,9 @@ import {
 } from "ai"
 import { getUser } from "@/lib/rustly/auth"
 import { loadBackbone } from "@/lib/rustly/backbone"
-import { getDb } from "@/lib/rustly/db/client"
-import { currentPosition, getCurrentPlan } from "@/lib/rustly/plan"
+import { getDb, type Db } from "@/lib/rustly/db/client"
+import { currentPosition, getCurrentPlan, type Plan } from "@/lib/rustly/plan"
+import { changeKey, diffPlans, planSignals, recordDeclined } from "@/lib/rustly/plan-change"
 import { CAP_MESSAGE, costUsd, overCap, recordSpend } from "@/lib/rustly/spend"
 import { parseCargoOutput, type CargoResult } from "@/lib/rustly/cargo-output"
 import {
@@ -101,6 +102,37 @@ function insertAfterStart<T extends { type: string }>(chunk: T) {
   })
 }
 
+type ChangeInput = { plan: Plan; reason: string; trigger: string }
+
+/**
+ * Records each plan change the learner declined in `sent` (the client's
+ * answers), using the server's copy of the proposal. Idempotent per tool
+ * call, so a resent answer is recorded once.
+ */
+async function recordDeclines(db: Db, userId: string, sent: TutorUIMessage, stored: TutorUIMessage | undefined) {
+  if (sent.role !== "assistant" || stored?.id !== sent.id) return
+  const declined = sent.parts.filter(
+    (p) => p.type === "tool-proposePlanChange" && "approval" in p && p.approval?.approved === false,
+  )
+  if (declined.length === 0) return
+  const current = await getCurrentPlan(db, userId)
+  if (!current) return
+  for (const p of declined) {
+    if (p.type !== "tool-proposePlanChange") continue
+    const ours = stored.parts.find((s) => s.type === "tool-proposePlanChange" && s.toolCallId === p.toolCallId)
+    const input = ours && "input" in ours ? (ours.input as ChangeInput | undefined) : undefined
+    if (!input?.plan) continue
+    const diff = diffPlans(current.plan, input.plan)
+    await recordDeclined(db, userId, {
+      key: changeKey(diff),
+      diff,
+      reason: input.reason,
+      trigger: input.trigger,
+      toolCallId: p.toolCallId,
+    })
+  }
+}
+
 /** AI Gateway reports the step's cost (USD) in providerMetadata.gateway.cost, as a string or number. */
 function gatewayCost(meta: ProviderMetadata | undefined): number | undefined {
   const raw = meta?.gateway?.cost
@@ -175,6 +207,9 @@ export async function POST(req: Request): Promise<Response> {
   const history = resolveOrphanedToolCalls(merged.messages)
 
   try {
+    // The learner's "Keep my plan" answers: not re-proposed for 7 days.
+    await recordDeclines(db, user.id, sent, history.at(-1))
+
     const budget = await overCap(db, user.id)
     if (budget.over) {
       const { reply, response } = capReply(budget.cap)
@@ -207,6 +242,9 @@ export async function POST(req: Request): Promise<Response> {
     }
     const cargo = parsed ? compactResult(parsed.result) : null
 
+    // Read after this message's attempt is saved, so a paste can raise a signal.
+    const signals = current ? await planSignals(db, user.id) : []
+
     const system = buildSystemPrompt({
       backbone,
       moduleId,
@@ -214,6 +252,7 @@ export async function POST(req: Request): Promise<Response> {
       position,
       notes: notes.map((n) => n.text),
       recent,
+      signals,
     })
     const lastUser = history.findLast((m) => m.role === "user")
     const model = pickModel(sent.role === "user" ? sentText : textOf(lastUser))

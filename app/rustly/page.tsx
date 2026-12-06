@@ -105,7 +105,9 @@ async function RustlyDashboard({ user }: { user: RustlyUser }) {
       <section className="flex flex-col gap-3">
         <div className="flex items-baseline justify-between">
           <h2 className="r-label">Course · {backbone.track}</h2>
-          <span className="r-label">Plan v{current.version}</span>
+          <Link href="/rustly/plan" className="r-label hover:underline">
+            Plan v{current.version} · Plan history
+          </Link>
         </div>
         <ol className="border-t border-[var(--r-rule)]">
           {backbone.modules.map((m) => {

@@ -11,9 +11,11 @@ import {
 } from "@/components/ai-elements/confirmation"
 import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message"
 import Mascot from "@/components/mascot/Mascot"
+import type { Plan } from "@/lib/rustly/plan"
 import type { TutorUIMessage } from "@/lib/rustly/tutor/agent"
 import { NOT_RUN } from "@/lib/rustly/tutor/history"
 import { LEARNER_CHANGE_REASON, PlanDiff, type ModuleInfo } from "./PlanCard"
+import { PlanChangeApproval } from "./PlanChangeCard"
 import { CargoCard, TutorTool, type TutorToolPart } from "./ToolCard"
 import TutorReasoning from "./TutorReasoning"
 
@@ -191,13 +193,16 @@ function PlanApproval({
 export default function MessageView({
   message,
   modules,
+  currentPlan = null,
   busy,
   onApproval,
 }: {
   message: TutorUIMessage
   modules: ModuleInfo[]
+  /** The learner's saved plan: a waiting plan-change card shows its diff against it. */
+  currentPlan?: Plan | null
   busy: boolean
-  onApproval: (approvalId: string, approved: boolean) => void
+  onApproval: (approvalId: string, approved: boolean, reason?: string) => void
 }) {
   if (message.role === "user") {
     const text = message.parts.map((p) => (p.type === "text" ? p.text : "")).join("\n\n")
@@ -238,6 +243,19 @@ export default function MessageView({
                 key={part.toolCallId}
                 part={part}
                 modules={modules}
+                busy={busy}
+                onApproval={onApproval}
+              />
+            )
+          }
+          // Likewise a plan change that broke a rule or was declined recently.
+          if (part.type === "tool-proposePlanChange" && part.approval) {
+            return (
+              <PlanChangeApproval
+                key={part.toolCallId}
+                part={part}
+                modules={modules}
+                currentPlan={currentPlan}
                 busy={busy}
                 onApproval={onApproval}
               />

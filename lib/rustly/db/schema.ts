@@ -101,16 +101,21 @@ export const planVersion = pgTable(
   (t) => [unique("plan_version_user_version").on(t.userId, t.version)],
 )
 
-export const planProposal = pgTable("plan_proposal", {
-  id: text("id").primaryKey(),
-  userId: userId(),
-  kind: text("kind").notNull(),
-  payload: jsonb("payload").notNull(),
-  reason: text("reason"),
-  trigger: text("trigger"),
-  status: text("status").notNull().default("pending"),
-  createdAt: createdAt(),
-})
+export const planProposal = pgTable(
+  "plan_proposal",
+  {
+    id: text("id").primaryKey(),
+    userId: userId(),
+    kind: text("kind").notNull(),
+    payload: jsonb("payload").notNull(),
+    reason: text("reason"),
+    trigger: text("trigger"),
+    status: text("status").notNull().default("pending"),
+    createdAt: createdAt(),
+  },
+  // recentlyDeclined looks up a user's declined proposals.
+  (t) => [index("plan_proposal_user_status_idx").on(t.userId, t.status)],
+)
 
 export const lessonProgress = pgTable(
   "lesson_progress",

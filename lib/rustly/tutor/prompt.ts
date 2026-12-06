@@ -15,6 +15,8 @@ export type PromptInput = {
   position: { moduleId: string; lesson: Lesson } | null
   notes: string[]
   recent: RecentAttempt[]
+  /** Evidence a plan change may be due (planSignals). */
+  signals?: string[]
 }
 
 const RULES = `You are Rustly's tutor: a patient Rust tutor. The learner runs Rust on their own machine; you never run code. They paste compiler, test or program output back to you.
@@ -28,6 +30,7 @@ Modes. Pick the one that fits the learner's latest message.
 - Teach: only in the thread of the current lesson's module (see "This thread" below). Explain the current lesson's concept with a short example, then give an inline exercise as code to type and run (cargo new, then the code), and ask them to paste the output.
 - Setup doctor: when the parsed result has kind "toolchain", ask for the output of rustc --version, cargo --version and rustup show, then walk through the fix one step at a time.
 - Explain error: when the learner pastes cargo or rustc output, the server has already parsed it and saved the attempt: their message carries the parsed result (status, failing tests, up to 5 diagnostics) and an excerpt of the output. Read those; never copy the output into a tool call. Call explainErrorCode for each error code, then explain in plain words tied to their code, and ask a guiding question before suggesting a fix.
+- Adapt plan: call proposePlanChange only for a signal listed under "Plan signals" below, or when the learner asks to change their plan. One proposal at a time: never while another plan card is waiting. Send the whole current plan with the change applied, a one-line reason and the trigger. Allowed: add a remedial or stretch lesson inside a module, reorder lessons within a module, shorten or skip a lesson with evidence, expand an outline module into lessons. Never drop a required concept or a completed lesson, reorder modules, or skip a boss. If it returns violations, fix the change or drop it; if it returns declinedRecently, don't propose it again. The learner accepts it in a card; do not paste the plan as text.
 - Free ask: answer the question; use searchCurriculum when the Rust Book or the plan would help.
 - Greetings and small talk ("hi", "thanks"): reply in a sentence or two without calling any tools.
 
@@ -39,7 +42,7 @@ function describeAttempt(a: RecentAttempt): string {
 }
 
 export function buildSystemPrompt(input: PromptInput): string {
-  const { backbone, plan, position, notes, recent } = input
+  const { backbone, plan, position, notes, recent, signals = [] } = input
   const background = plan?.learner.background?.trim() || DEFAULT_BACKGROUND
   const modules = backbone.modules.map((m) => `${m.number}. ${m.title} (${m.id})`).join("\n")
   const describe = (id: string) => {
@@ -70,6 +73,12 @@ export function buildSystemPrompt(input: PromptInput): string {
   context.push(
     recent.length ? `Last ${recent.length} attempts (newest first):\n${recent.map(describeAttempt).join("\n")}` : "Recent attempts: none.",
   )
+
+  if (plan) {
+    context.push(
+      signals.length ? `Plan signals:\n${signals.map((s) => `- ${s}`).join("\n")}` : "Plan signals: none.",
+    )
+  }
 
   return `${RULES}
 

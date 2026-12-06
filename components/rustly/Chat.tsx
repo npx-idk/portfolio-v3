@@ -9,6 +9,7 @@ import type { StickToBottomContext } from "use-stick-to-bottom"
 import { Conversation, ConversationContent, ConversationScrollButton } from "@/components/ai-elements/conversation"
 import { Shimmer } from "@/components/ai-elements/shimmer"
 import Mascot, { type MascotState } from "@/components/mascot/Mascot"
+import type { Plan } from "@/lib/rustly/plan"
 import type { TutorUIMessage } from "@/lib/rustly/tutor/agent"
 import { awaitingReply, dropEmptyReplies, retryKind, visibleMessages } from "@/lib/rustly/tutor/history"
 import MessageView from "./MessageView"
@@ -79,6 +80,7 @@ export default function Chat({
   moduleNumber,
   moduleTitle,
   hasPlan,
+  currentPlan = null,
   initialMessages,
   away,
   modules,
@@ -89,6 +91,8 @@ export default function Chat({
   moduleNumber: number
   moduleTitle: string
   hasPlan: boolean
+  /** The saved plan, for the diff on a plan-change card. */
+  currentPlan?: Plan | null
   initialMessages: TutorUIMessage[]
   away: boolean
   modules: ModuleInfo[]
@@ -214,14 +218,15 @@ export default function Chat({
                 key={m.id}
                 message={m}
                 modules={modules}
+                currentPlan={currentPlan}
                 busy={busy}
-                onApproval={(id, approved) => {
+                onApproval={(id, approved, reason) => {
                   setAwake(true)
                   toLatest()
                   void addToolApprovalResponse({
                     id,
                     approved,
-                    reason: approved ? undefined : LEARNER_CHANGE_REASON,
+                    reason: approved ? undefined : (reason ?? LEARNER_CHANGE_REASON),
                   })
                 }}
               />

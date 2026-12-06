@@ -6,6 +6,7 @@ import type { TutorUIMessage } from "@/lib/rustly/tutor/agent"
 import { NOT_RUN, UNANSWERED } from "@/lib/rustly/tutor/history"
 import MessageView, { TutorResponse } from "./MessageView"
 import { LEARNER_CHANGE_REASON, type ModuleInfo } from "./PlanCard"
+import { KEEP_PLAN_REASON } from "./PlanChangeCard"
 
 function assistant(parts: TutorUIMessage["parts"]): TutorUIMessage {
   return { id: "a1", role: "assistant", parts }
@@ -50,6 +51,76 @@ function planPart(extra: Record<string, unknown>): Part {
 function render(message: TutorUIMessage): string {
   return renderToStaticMarkup(<MessageView message={message} modules={modules} busy={false} onApproval={() => {}} />)
 }
+
+const changed: Plan = structuredClone(plan)
+changed.modules[1].lessons.unshift({
+  id: "own-0",
+  title: "Moves, slowly",
+  goal: "g",
+  concepts: [],
+  exercise: "e",
+  minutes: 20,
+  kind: "remedial",
+})
+
+function changePart(extra: Record<string, unknown>): Part {
+  return {
+    type: "tool-proposePlanChange",
+    toolCallId: "call-change",
+    input: { plan: changed, reason: "E0382 came up three times.", trigger: "repeated-error" },
+    ...extra,
+  } as Part
+}
+
+function renderWithPlan(message: TutorUIMessage): string {
+  return renderToStaticMarkup(
+    <MessageView message={message} modules={modules} currentPlan={plan} busy={false} onApproval={() => {}} />,
+  )
+}
+
+describe("MessageView plan change card", () => {
+  it("shows the reason, the diff grouped by module, and both actions while waiting", () => {
+    const html = renderWithPlan(
+      assistant([changePart({ state: "approval-requested", approval: { id: "ap-1" } })]),
+    )
+    expect(html).toContain("E0382 came up three times.")
+    expect(html).toContain("Ownership and borrowing")
+    expect(html).toContain("Moves, slowly")
+    expect(html).toContain("Accept change")
+    expect(html).toContain("Keep my plan")
+    expect(html).not.toContain("Approve plan")
+  })
+
+  it("accepted: one line with the new version", () => {
+    const html = renderWithPlan(
+      assistant([
+        changePart({
+          state: "output-available",
+          approval: { id: "ap-1", approved: true },
+          output: { saved: true, version: 3, diff: [] },
+        }),
+      ]),
+    )
+    expect(html).toContain("Plan updated · version 3")
+    expect(html).not.toContain("Moves, slowly")
+  })
+
+  it("declined: says the plan was kept", () => {
+    const html = renderWithPlan(
+      assistant([
+        changePart({ state: "output-denied", approval: { id: "ap-1", approved: false, reason: KEEP_PLAN_REASON } }),
+      ]),
+    )
+    expect(html).toContain("Kept your plan")
+  })
+
+  it("a change that ran without asking (rule broken) shows as a tool call, not a card", () => {
+    const html = renderWithPlan(
+      assistant([changePart({ state: "output-available", output: { saved: false, violations: ["x"] } })]),
+    )
+    expect(html).not.toContain("Accept change")
+  })
+})
 
 describe("MessageView", () => {
   it("renders raw HTML in model text as text, not as an element", () => {

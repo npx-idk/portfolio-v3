@@ -21,6 +21,7 @@ const RUNNING: Record<string, string> = {
   searchCurriculum: "Searching the course…",
   explainErrorCode: "Looking up the error…",
   draftPlan: "Drafting your plan…",
+  proposePlanChange: "Updating your plan…",
   completeLesson: "Marking the lesson done…",
 }
 
@@ -31,6 +32,7 @@ const FAILED: Record<string, string> = {
   searchCurriculum: "Couldn't search the course",
   explainErrorCode: "Couldn't look up the error",
   draftPlan: "Couldn't save the plan",
+  proposePlanChange: "Couldn't update the plan",
   completeLesson: "Couldn't mark the lesson done",
 }
 
@@ -84,6 +86,11 @@ function summarize(part: TutorToolPart): { tone: Tone; text: string; detail?: st
       return part.output.saved
         ? { tone: "plain", text: `Plan saved · version ${part.output.version}` }
         : { tone: "plain", text: "The tutor is fixing the plan" }
+    case "tool-proposePlanChange":
+      if (part.output.saved) return { tone: "plain", text: `Plan updated · version ${part.output.version}` }
+      return "declinedRecently" in part.output
+        ? { tone: "plain", text: "You kept your plan recently · not asking again yet" }
+        : { tone: "plain", text: "The tutor is reworking a plan change" }
     default:
       return null
   }

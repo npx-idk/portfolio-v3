@@ -1,12 +1,14 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
+import { eq } from "drizzle-orm"
 import { describe, expect, it } from "vitest"
 import { loadBackbone } from "../backbone"
 import { createTestDb } from "../db/client"
-import { planVersion, user } from "../db/schema"
-import { savePlanVersion, type Plan } from "../plan"
+import { planProposal, planVersion, user } from "../db/schema"
+import { getCurrentPlan, savePlanVersion, type Plan } from "../plan"
+import { changeKey, diffPlans, recordDeclined } from "../plan-change"
 import { pickModel, resolveModel } from "./agent"
-import { draftPlanApproval, tutorTools } from "./tools"
+import { draftPlanApproval, planChangeApproval, tutorTools } from "./tools"
 
 const backbone = loadBackbone()
 const moveError = readFileSync(join(__dirname, "..", "__fixtures__", "move-error.txt"), "utf8")
@@ -127,6 +129,82 @@ describe("tutor tools", () => {
     expect(await run(tools.saveLearnerNote, { text: "   " })).toMatchObject({ ok: false })
     expect(await run(tools.getLearnerNotes, {})).toEqual({ notes: ["confuses &str and String"] })
     expect(await run(tools.getProgress, {})).toMatchObject({ position: null, lessonsDone: 0 })
+  })
+})
+
+/** makePlan plus a remedial lesson in module 1. */
+function planWithRemedial(): Plan {
+  const plan = makePlan()
+  const m = backbone.modules[0]
+  plan.modules[0].lessons.push({
+    id: `${m.id}-r`,
+    title: "More cargo practice",
+    goal: "Use cargo without looking it up",
+    concepts: [m.concepts[1].id],
+    exercise: "Build and run three small projects",
+    minutes: 20,
+    kind: "remedial",
+  })
+  return plan
+}
+
+describe("proposePlanChange", () => {
+  const change = (plan: Plan) => ({ plan, reason: "E0382 keeps coming up", trigger: "repeated-error" as const })
+
+  it("approval: no plan, a broken rule or a recently declined change skip the card; a valid change asks", async () => {
+    const { db, ctx } = await setup()
+    const approve = planChangeApproval(ctx, backbone)
+    expect(await approve(change(planWithRemedial()))).toBeUndefined()
+    await savePlanVersion(db, "u1", makePlan(), "first plan", backbone)
+    expect(await approve(change(planMissingModule()))).toBeUndefined()
+    expect(await approve(change(makePlan()))).toBeUndefined()
+    expect(await approve(change(planWithRemedial()))).toBe("user-approval")
+
+    const diff = diffPlans(makePlan(), planWithRemedial())
+    await recordDeclined(db, "u1", { key: changeKey(diff), diff, reason: "x", trigger: "repeated-error" })
+    expect(await approve(change(planWithRemedial()))).toBeUndefined()
+  })
+
+  it("execute: a broken rule returns violations and saves nothing", async () => {
+    const { db, ctx } = await setup()
+    await savePlanVersion(db, "u1", makePlan(), "first plan", backbone)
+    const out = await run(tutorTools(ctx).proposePlanChange, change(planMissingModule()))
+    expect(out).toMatchObject({ saved: false })
+    expect((out as { violations: string[] }).violations.length).toBeGreaterThan(0)
+    expect(await db.select().from(planVersion)).toHaveLength(1)
+    expect(await db.select().from(planProposal)).toHaveLength(0)
+  })
+
+  it("execute: a recently declined change is not saved", async () => {
+    const { db, ctx } = await setup()
+    await savePlanVersion(db, "u1", makePlan(), "first plan", backbone)
+    const diff = diffPlans(makePlan(), planWithRemedial())
+    await recordDeclined(db, "u1", { key: changeKey(diff), diff, reason: "x", trigger: "repeated-error" })
+    const out = await run(tutorTools(ctx).proposePlanChange, change(planWithRemedial()))
+    expect(out).toEqual({ saved: false, declinedRecently: true })
+    expect(await db.select().from(planVersion)).toHaveLength(1)
+  })
+
+  it("execute: saves the next version and an accepted proposal", async () => {
+    const { db, ctx } = await setup()
+    await savePlanVersion(db, "u1", makePlan(), "first plan", backbone)
+    const out = await run(tutorTools(ctx).proposePlanChange, change(planWithRemedial()))
+    const diff = diffPlans(makePlan(), planWithRemedial())
+    expect(out).toEqual({ saved: true, version: 2, diff })
+    const current = await getCurrentPlan(db, "u1")
+    expect(current?.version).toBe(2)
+    expect(current?.plan).toEqual(planWithRemedial())
+    const [row] = await db.select().from(planVersion).where(eq(planVersion.version, 2))
+    expect(row.reason).toBe("E0382 keeps coming up")
+    const proposals = await db.select().from(planProposal)
+    expect(proposals).toHaveLength(1)
+    expect(proposals[0]).toMatchObject({
+      userId: "u1",
+      status: "accepted",
+      trigger: "repeated-error",
+      reason: "E0382 keeps coming up",
+      payload: { key: changeKey(diff), diff },
+    })
   })
 })
 

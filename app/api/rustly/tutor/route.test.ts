@@ -5,8 +5,8 @@ import { MockLanguageModelV4 } from "ai/test"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { loadBackbone } from "@/lib/rustly/backbone"
 import { createTestDb, type Db } from "@/lib/rustly/db/client"
-import { chatMessage, planVersion, user } from "@/lib/rustly/db/schema"
-import type { Plan } from "@/lib/rustly/plan"
+import { attempt, chatMessage, planProposal, planVersion, user } from "@/lib/rustly/db/schema"
+import { savePlanVersion, type Plan } from "@/lib/rustly/plan"
 import { CAP_MESSAGE, recordSpend, spentToday } from "@/lib/rustly/spend"
 import { getOrCreateThread, loadMessages, recentAttempts, saveMessages } from "@/lib/rustly/store"
 
@@ -170,6 +170,56 @@ function planAnswered(approved: boolean, id = "a1"): UIMessage {
   return {
     ...m,
     parts: [m.parts[0], { ...part, state: "approval-responded", approval: { id: "approval-1", approved } } as typeof part],
+  }
+}
+
+/** validPlan plus a remedial lesson in module 1. */
+function changedPlan(): Plan {
+  const plan = validPlan()
+  const m = loadBackbone().modules[0]
+  plan.modules[0].lessons.push({
+    id: `${m.id}-r`,
+    title: "More practice",
+    goal: "g",
+    concepts: [m.concepts[0].id],
+    exercise: "e",
+    minutes: 15,
+    kind: "remedial",
+  })
+  return plan
+}
+
+/** An assistant message holding a proposePlanChange call waiting for its card. */
+function changeRequest(id = "a1"): UIMessage {
+  return {
+    id,
+    role: "assistant",
+    parts: [
+      { type: "step-start" },
+      {
+        type: "tool-proposePlanChange",
+        toolCallId: "call-change",
+        state: "approval-requested",
+        input: { plan: changedPlan(), reason: "more practice", trigger: "repeated-error" },
+        approval: { id: "approval-change" },
+      },
+    ],
+  } as UIMessage
+}
+
+function changeAnswered(approved: boolean, id = "a1"): UIMessage {
+  const m = changeRequest(id)
+  const part = m.parts[1] as Extract<UIMessage["parts"][number], { type: `tool-${string}` }>
+  return {
+    ...m,
+    parts: [
+      m.parts[0],
+      {
+        ...part,
+        state: "approval-responded",
+        approval: { id: "approval-change", approved, reason: approved ? undefined : "keep" },
+      } as typeof part,
+    ],
   }
 }
 
@@ -431,6 +481,55 @@ describe("POST /api/rustly/tutor", () => {
         expect.objectContaining({ type: "tool-draftPlan", state: "output-available" }),
       )
     })
+  })
+
+  it("a declined plan change is recorded once, however often the answer arrives", async () => {
+    await savePlanVersion(state.db, "u1", validPlan(), "first plan")
+    await seed([userMessage("too hard", "u-1"), changeRequest()])
+    const first = await post({ moduleId: "getting-started", message: changeAnswered(false) })
+    expect(first.status).toBe(200)
+    await first.text()
+    await vi.waitFor(async () => {
+      const saved = await stored()
+      expect(saved[1].parts).toContainEqual(
+        expect.objectContaining({ type: "tool-proposePlanChange", state: "output-denied" }),
+      )
+    })
+    const second = await post({ moduleId: "getting-started", message: changeAnswered(false) })
+    await second.text()
+    const rows = await state.db.select().from(planProposal)
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ userId: "u1", status: "declined", trigger: "repeated-error", reason: "more practice" })
+    expect((rows[0].payload as { diff: unknown[] }).diff).toHaveLength(1)
+    expect(await state.db.select().from(planVersion)).toHaveLength(1)
+  })
+
+  it("an accepted plan change records no decline", async () => {
+    await savePlanVersion(state.db, "u1", validPlan(), "first plan")
+    await seed([userMessage("too hard", "u-1"), changeRequest()])
+    const res = await post({ moduleId: "getting-started", message: changeAnswered(true) })
+    await res.text()
+    await vi.waitFor(async () => expect(await state.db.select().from(planVersion)).toHaveLength(2))
+    const rows = await state.db.select().from(planProposal)
+    expect(rows.map((r) => r.status)).toEqual(["accepted"])
+  })
+
+  it("puts plan signals from the learner's attempts into the system prompt", async () => {
+    await savePlanVersion(state.db, "u1", validPlan(), "first plan")
+    for (let i = 0; i < 3; i++) {
+      await state.db.insert(attempt).values({
+        id: `att-${i}`,
+        userId: "u1",
+        lessonId: "ownership-2",
+        status: "compile_error",
+        summary: { diagnostics: [{ level: "error", code: "E0382", message: "moved" }] },
+      })
+    }
+    const res = await post({ moduleId: "getting-started", message: userMessage("hi") })
+    await res.text()
+    const model = state.model as MockLanguageModelV4
+    const system = model.doStreamCalls[0].prompt.find((m) => m.role === "system")
+    expect(JSON.stringify(system)).toContain('E0382 seen 3 times on lesson \\"ownership-2\\"')
   })
 
   it("an unanswered plan card followed by a new message: still answers, and closes the card off", async () => {

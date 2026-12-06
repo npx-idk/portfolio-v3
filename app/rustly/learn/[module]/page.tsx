@@ -58,6 +58,7 @@ async function LearnChat({ user, mod, backbone }: { user: RustlyUser; mod: Modul
       moduleNumber={mod.number}
       moduleTitle={mod.title}
       hasPlan={plan !== null}
+      currentPlan={plan?.plan ?? null}
       initialMessages={messages as TutorUIMessage[]}
       away={awayLong(latest?.at)}
       modules={backbone.modules.map((m) => ({ id: m.id, number: m.number, title: m.title }))}

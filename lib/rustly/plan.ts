@@ -35,8 +35,13 @@ export type Lesson = z.infer<typeof LessonSchema>
 export type PlanModule = z.infer<typeof PlanModuleSchema>
 export type Plan = z.infer<typeof PlanSchema>
 
-/** Returns human-readable violations; [] when the plan is valid. */
-export function validatePlan(plan: Plan, backbone: Backbone): string[] {
+/**
+ * Returns human-readable violations; [] when the plan is valid. `first`
+ * (default true): the learner's first plan, where modules 1-3 must be
+ * planned in detail. Later versions may keep any module as an outline.
+ */
+export function validatePlan(plan: Plan, backbone: Backbone, opts: { first?: boolean } = {}): string[] {
+  const first = opts.first ?? true
   const parsed = PlanSchema.safeParse(plan)
   if (!parsed.success) {
     return parsed.error.issues.map((i) => `${i.path.join(".") || "plan"}: ${i.message}`)
@@ -70,7 +75,7 @@ export function validatePlan(plan: Plan, backbone: Backbone): string[] {
     }
     if (pm.detail === "outline") {
       if (!pm.outline?.trim()) problems.push(`module "${pm.moduleId}" is an outline and needs a non-empty outline`)
-      if (bm.number <= 3) problems.push(`module "${pm.moduleId}" must be planned in detail ("lessons") in the first plan`)
+      if (first && bm.number <= 3) problems.push(`module "${pm.moduleId}" must be planned in detail ("lessons") in the first plan`)
       continue
     }
     if (pm.lessons.length === 0) problems.push(`module "${pm.moduleId}" has no lessons`)
@@ -89,7 +94,10 @@ export function validatePlan(plan: Plan, backbone: Backbone): string[] {
   return problems
 }
 
-/** Validates, then stores the plan as the user's next version. Returns the new version. */
+/**
+ * Validates, then stores the plan as the user's next version. Returns the new
+ * version. Version 1 is checked with the first-plan rules.
+ */
 export async function savePlanVersion(
   db: Db,
   userId: string,
@@ -97,8 +105,6 @@ export async function savePlanVersion(
   reason: string,
   backbone: Backbone = loadBackbone(),
 ): Promise<number> {
-  const problems = validatePlan(plan, backbone)
-  if (problems.length > 0) throw new Error(`Invalid plan:\n${problems.join("\n")}`)
   const [latest] = await db
     .select({ version: planVersion.version })
     .from(planVersion)
@@ -106,6 +112,8 @@ export async function savePlanVersion(
     .orderBy(desc(planVersion.version))
     .limit(1)
   const version = (latest?.version ?? 0) + 1
+  const problems = validatePlan(plan, backbone, { first: version === 1 })
+  if (problems.length > 0) throw new Error(`Invalid plan:\n${problems.join("\n")}`)
   // A concurrent writer picking the same version trips the unique constraint; let it throw.
   await db.insert(planVersion).values({ id: randomUUID(), userId, version, plan, reason })
   return version
@@ -122,6 +130,23 @@ export async function getCurrentPlan(
     .orderBy(desc(planVersion.version))
     .limit(1)
   return row ? { version: row.version, plan: row.plan as Plan } : null
+}
+
+export type PlanVersionRow = { version: number; plan: Plan; reason: string | null; createdAt: Date }
+
+/** Every saved version of the user's plan, newest first. */
+export async function listPlanVersions(db: Db, userId: string): Promise<PlanVersionRow[]> {
+  const rows = await db
+    .select({
+      version: planVersion.version,
+      plan: planVersion.plan,
+      reason: planVersion.reason,
+      createdAt: planVersion.createdAt,
+    })
+    .from(planVersion)
+    .where(eq(planVersion.userId, userId))
+    .orderBy(desc(planVersion.version))
+  return rows.map((r) => ({ ...r, plan: r.plan as Plan }))
 }
 
 /** First lesson, in plan order, not marked done. Null with no plan or when everything is done. */

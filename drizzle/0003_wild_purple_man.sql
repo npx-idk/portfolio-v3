@@ -1,0 +1,1 @@
+CREATE INDEX "plan_proposal_user_status_idx" ON "plan_proposal" USING btree ("user_id","status");

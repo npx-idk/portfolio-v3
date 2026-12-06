@@ -4,7 +4,7 @@ import { isStepCount, ToolLoopAgent, type InferUITools, type LanguageModel, type
 import type { CargoResult } from "../cargo-output"
 import { loadBackbone } from "../backbone"
 import { looksLikeOutput } from "./paste"
-import { draftPlanApproval, tutorTools, type TutorContext, type TutorTools } from "./tools"
+import { draftPlanApproval, planChangeApproval, tutorTools, type TutorContext, type TutorTools } from "./tools"
 
 export type { TutorContext } from "./tools"
 
@@ -59,7 +59,10 @@ export function createTutor(
     // reasoning. Other providers ignore the google key.
     providerOptions: { google: { thinkingConfig: { includeThoughts: true } } },
     tools: tutorTools(ctx, backbone),
-    toolApproval: { draftPlan: draftPlanApproval(backbone) },
+    toolApproval: {
+      draftPlan: draftPlanApproval(backbone),
+      proposePlanChange: planChangeApproval(ctx, backbone),
+    },
     stopWhen: isStepCount(MAX_STEPS),
     // One retry for a flaky network or a 5xx; quota and billing refusals fail
     // fast and the chat shows why.

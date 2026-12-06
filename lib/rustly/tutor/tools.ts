@@ -12,6 +12,16 @@ import {
   validatePlan,
   type Plan,
 } from "../plan"
+import {
+  changeKey,
+  completedLessonIds,
+  diffPlans,
+  PLAN_CHANGE_TRIGGERS,
+  recentlyDeclined,
+  recordAccepted,
+  validatePlanChange,
+  type PlanDiffItem,
+} from "../plan-change"
 import { addNote, getProgress, listNotes } from "../store"
 
 export type TutorContext = { db: Db; userId: string; moduleId: string }
@@ -32,6 +42,42 @@ const draftPlanInput = z.object({
 export function draftPlanApproval(backbone: Backbone = loadBackbone()) {
   return async ({ plan }: { plan: Plan; reason?: string }): Promise<ToolApprovalStatus> =>
     validatePlan(plan, backbone).length === 0 ? "user-approval" : undefined
+}
+
+const proposePlanChangeInput = z.object({
+  plan: PlanSchema.describe("The whole updated plan: the current plan with the change applied"),
+  reason: z.string().min(1).describe("One line on why, citing the signal or the learner's request"),
+  trigger: z.enum(PLAN_CHANGE_TRIGGERS).describe("What prompted the change"),
+})
+
+type PlanChangeCheck =
+  | { ok: false; violations: string[] }
+  | { ok: false; declinedRecently: true }
+  | { ok: true; diff: PlanDiffItem[]; key: string }
+
+/** The plan-change rules plus "not declined in the last 7 days", against the current plan. */
+async function checkPlanChange(ctx: TutorContext, backbone: Backbone, plan: Plan): Promise<PlanChangeCheck> {
+  const current = await getCurrentPlan(ctx.db, ctx.userId)
+  if (!current) return { ok: false, violations: ["The learner has no plan yet: use draftPlan."] }
+  const violations = validatePlanChange(current.plan, plan, {
+    backbone,
+    completedLessonIds: await completedLessonIds(ctx.db, ctx.userId),
+  })
+  if (violations.length > 0) return { ok: false, violations }
+  const diff = diffPlans(current.plan, plan)
+  const key = changeKey(diff)
+  if (await recentlyDeclined(ctx.db, ctx.userId, key)) return { ok: false, declinedRecently: true }
+  return { ok: true, diff, key }
+}
+
+/**
+ * Approval rule for proposePlanChange: a change that breaks a rule, or that
+ * the learner declined in the last 7 days, skips the card and runs, so
+ * execute can tell the model why; a valid change waits for the learner.
+ */
+export function planChangeApproval(ctx: TutorContext, backbone: Backbone = loadBackbone()) {
+  return async ({ plan }: { plan: Plan; reason?: string; trigger?: string }): Promise<ToolApprovalStatus> =>
+    (await checkPlanChange(ctx, backbone, plan)).ok ? "user-approval" : undefined
 }
 
 function queryTerms(query: string): string[] {
@@ -117,6 +163,23 @@ export function tutorTools(ctx: TutorContext, backbone: Backbone = loadBackbone(
         if (violations.length > 0) return { saved: false as const, violations }
         const version = await savePlanVersion(db, userId, plan, reason, backbone)
         return { saved: true as const, version }
+      },
+    }),
+
+    proposePlanChange: tool({
+      description:
+        "Propose a change to the learner's current plan: add a remedial or stretch lesson inside a module, reorder lessons within a module, shorten or skip a lesson with evidence, or expand an outline module into lessons. Never drop a required concept, a completed lesson or reorder modules. Send the whole updated plan. Returns violations or declinedRecently if it can't be shown; otherwise the learner accepts or keeps their plan.",
+      inputSchema: proposePlanChangeInput,
+      execute: async ({ plan, reason, trigger }) => {
+        const check = await checkPlanChange(ctx, backbone, plan)
+        if (!check.ok) {
+          return "violations" in check
+            ? { saved: false as const, violations: check.violations }
+            : { saved: false as const, declinedRecently: true as const }
+        }
+        const version = await savePlanVersion(db, userId, plan, reason, backbone)
+        await recordAccepted(db, userId, { key: check.key, diff: check.diff, reason, trigger })
+        return { saved: true as const, version, diff: check.diff }
       },
     }),
 

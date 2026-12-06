@@ -6,6 +6,7 @@ import {
   completeLesson,
   currentPosition,
   getCurrentPlan,
+  listPlanVersions,
   savePlanVersion,
   validatePlan,
   type Lesson,
@@ -118,6 +119,30 @@ describe("plan versions", () => {
     const cur = await getCurrentPlan(db, "u1")
     expect(cur?.version).toBe(2)
     expect(cur?.plan.learner.goals).toBe("Changed")
+  })
+
+  it("a later version may keep modules 1-3 as outlines; the first may not", async () => {
+    const db = await setup()
+    const outlined = makePlan()
+    outlined.modules[2] = { moduleId: outlined.modules[2].moduleId, detail: "outline", lessons: [], outline: "x" }
+    await expect(savePlanVersion(db, "u1", outlined, "first")).rejects.toThrow(/first plan/)
+    await savePlanVersion(db, "u1", makePlan(), "first")
+    expect(await savePlanVersion(db, "u1", outlined, "second")).toBe(2)
+  })
+
+  it("lists the user's versions newest first", async () => {
+    const db = await setup()
+    await db.insert(user).values({ id: "u2", name: "V", email: "v@example.com" })
+    await savePlanVersion(db, "u1", makePlan(), "first")
+    await savePlanVersion(db, "u1", makePlan(), "second")
+    await savePlanVersion(db, "u2", makePlan(), "other user")
+    const versions = await listPlanVersions(db, "u1")
+    expect(versions.map((v) => [v.version, v.reason])).toEqual([
+      [2, "second"],
+      [1, "first"],
+    ])
+    expect(versions[0].createdAt).toBeInstanceOf(Date)
+    expect(versions[0].plan.modules).toHaveLength(backbone.modules.length)
   })
 
   it("throws on an invalid plan and writes nothing", async () => {
