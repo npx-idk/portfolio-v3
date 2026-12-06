@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto"
-import { and, asc, eq, gt, gte, isNull, lt, or, sql } from "drizzle-orm"
+import { and, asc, eq, gt, or, sql } from "drizzle-orm"
 import { z } from "zod"
 import type { Db } from "./db/client"
 import { attempt, exercise, hintEvent, xpEvent } from "./db/schema"
@@ -150,13 +150,15 @@ async function standing(db: Db, userId: string, now: Date) {
  * server reads the attempt table and ignores the model's passed/firstTry.
  * The evidence window is the learner's attempts from this exercise's
  * created_at up to (not including) the created_at of their next exercise, of
- * any lesson; when both the attempt and the exercise carry a lessonId, they
- * must match. Oldest first: passed = the latest passed, firstTry = the first
- * passed. Limitation: within the window, attempts are matched by time (and
- * lesson, when both are known), not by exercise: this holds because one
- * exercise is active at a time, and a newer exercise closes the older one's
- * window. A shown solution records a 0-XP row under the exercise's ref at
- * once, so no later call can pay for it.
+ * any lesson; exercises with the same created_at are ordered by id, so
+ * windows never overlap. Both bounds are computed in SQL (Neon keeps
+ * microseconds; a JS Date would not). Oldest first: passed = the latest
+ * passed, firstTry = the first passed. Limitation: attempts are matched by
+ * time only, not by exercise or lesson: this holds because one exercise is
+ * active at a time, and a newer exercise closes the older one's window; an
+ * output pasted for something else inside the window counts. A shown
+ * solution records a 0-XP row under the exercise's ref at once, so no later
+ * call can pay for it.
  * The exercise row decides exercise vs boss. Checks are judged by the model
  * but capped at 3 per lesson (refs check:<lessonId>:1..3).
  */
@@ -187,21 +189,21 @@ export async function recordResult(
     }
   }
 
-  const [next] = await db
-    .select({ createdAt: exercise.createdAt })
-    .from(exercise)
-    .where(and(eq(exercise.userId, userId), gt(exercise.createdAt, ex.createdAt)))
-    .orderBy(asc(exercise.createdAt))
-    .limit(1)
+  // Both bounds stay in SQL: Neon stores microseconds, a JS Date keeps only
+  // milliseconds, so a round-tripped created_at would sort before its own row.
+  const start = sql`(select e.created_at from ${exercise} e where e.id = ${ex.id} and e.user_id = ${userId})`
+  const next = sql`(select n.created_at from ${exercise} n
+    where n.user_id = ${userId} and n.id <> ${ex.id}
+      and (n.created_at, n.id) > (select e.created_at, e.id from ${exercise} e where e.id = ${ex.id})
+    order by n.created_at, n.id limit 1)`
   const attempts = await db
     .select({ status: attempt.status })
     .from(attempt)
     .where(
       and(
         eq(attempt.userId, userId),
-        gte(attempt.createdAt, ex.createdAt),
-        next ? lt(attempt.createdAt, next.createdAt) : undefined,
-        ex.lessonId ? or(isNull(attempt.lessonId), eq(attempt.lessonId, ex.lessonId)) : undefined,
+        sql`${attempt.createdAt} >= ${start}`,
+        sql`${attempt.createdAt} < coalesce(${next}, 'infinity'::timestamptz)`,
       ),
     )
     .orderBy(asc(attempt.createdAt), asc(attempt.id))

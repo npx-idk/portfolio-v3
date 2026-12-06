@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm"
+import { eq, sql } from "drizzle-orm"
 import { describe, expect, it } from "vitest"
 import { loadBackbone } from "./backbone"
 import { createTestDb } from "./db/client"
@@ -296,18 +296,16 @@ describe("recordResult", () => {
     expect(await run(tools.recordResult, exerciseCall(id))).toMatchObject({ awarded: true, xp: 35, firstTry: true })
   })
 
-  it("firstTry ignores a failure on another lesson inside the window", async () => {
+  it("the window is time only: a failure tagged with another lesson inside it counts against firstTry", async () => {
     const { db, tools, id } = await toolSetup()
     await paste(db, "fail", "2026-12-06T10:15:00Z", "u1", "some-other-lesson")
     await paste(db, "pass", "2026-12-06T10:30:00Z", "u1", "ownership-1")
-    expect(await run(tools.recordResult, exerciseCall(id))).toMatchObject({ awarded: true, xp: 35, firstTry: true })
+    expect(await run(tools.recordResult, exerciseCall(id))).toMatchObject({ awarded: true, xp: 25, firstTry: false })
   })
 
-  it("an attempt on a different lesson doesn't count", async () => {
+  it("the window is time only: a pass tagged with another lesson inside it pays", async () => {
     const { db, tools, id } = await toolSetup()
     await paste(db, "pass", "2026-12-06T11:00:00Z", "u1", "some-other-lesson")
-    expect(await run(tools.recordResult, exerciseCall(id))).toEqual({ awarded: false, xp: 0, reason: NO_PASS })
-    await paste(db, "pass", "2026-12-06T11:30:00Z", "u1", "ownership-1")
     expect(await run(tools.recordResult, exerciseCall(id))).toMatchObject({ awarded: true, xp: 35, firstTry: true })
   })
 
@@ -320,6 +318,47 @@ describe("recordResult", () => {
     // The 11:15 failure is the newer exercise's: the older one stays first try, the newer one isn't.
     expect(await run(tools.recordResult, exerciseCall(id))).toMatchObject({ awarded: true, xp: 35, firstTry: true })
     expect(await run(tools.recordResult, exerciseCall(newer))).toMatchObject({ awarded: true, xp: 25, firstTry: false })
+  })
+
+  describe("microsecond timestamps (Neon's now())", () => {
+    /** Sets created_at with microseconds in SQL: a JS Date would keep only milliseconds. */
+    async function exerciseAt(db: Awaited<ReturnType<typeof setup>>, at: string): Promise<string> {
+      const { id } = await saveExercise(db, "u1", exerciseInput(), "verified")
+      await db.execute(sql`update exercise set created_at = ${at}::timestamptz where id = ${id}`)
+      return id
+    }
+    async function attemptAt(db: Awaited<ReturnType<typeof setup>>, status: "pass" | "fail", at: string) {
+      await db.execute(
+        sql`insert into attempt (id, user_id, status, created_at) values (${`a-${at}`}, 'u1', ${status}, ${at}::timestamptz)`,
+      )
+    }
+
+    it("a later pass pays: the exercise is not its own next exercise", async () => {
+      const db = await setup()
+      const tools = tutorTools({ db, userId: "u1", moduleId: "getting-started" }, backbone, { now: () => NOW })
+      const id = await exerciseAt(db, "2026-12-06T10:00:00.123456Z")
+      await attemptAt(db, "fail", "2026-12-06T10:00:00.123100Z") // same millisecond, but before the exercise
+      await attemptAt(db, "pass", "2026-12-06T10:00:00.123789Z") // same millisecond, after it
+      expect(await run(tools.recordResult, exerciseCall(id))).toMatchObject({ awarded: true, xp: 35, firstTry: true })
+    })
+
+    it("a pass well after the exercise pays", async () => {
+      const db = await setup()
+      const tools = tutorTools({ db, userId: "u1", moduleId: "getting-started" }, backbone, { now: () => NOW })
+      const id = await exerciseAt(db, "2026-12-06T10:00:00.123456Z")
+      await attemptAt(db, "pass", "2026-12-06T11:00:00.000001Z")
+      expect(await run(tools.recordResult, exerciseCall(id))).toMatchObject({ awarded: true, xp: 35 })
+    })
+
+    it("two exercises with the same created_at don't share a window: (created_at, id) breaks the tie", async () => {
+      const db = await setup()
+      const tools = tutorTools({ db, userId: "u1", moduleId: "getting-started" }, backbone, { now: () => NOW })
+      const at = "2026-12-06T10:00:00.123456Z"
+      const [first, second] = [await exerciseAt(db, at), await exerciseAt(db, at)].sort()
+      await attemptAt(db, "pass", "2026-12-06T10:30:00.000001Z")
+      expect(await run(tools.recordResult, exerciseCall(first))).toEqual({ awarded: false, xp: 0, reason: NO_PASS })
+      expect(await run(tools.recordResult, exerciseCall(second))).toMatchObject({ awarded: true, xp: 35 })
+    })
   })
 
   it("refuses an unknown, missing or another user's exercise", async () => {
