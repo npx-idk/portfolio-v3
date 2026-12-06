@@ -1,6 +1,7 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
+import { setWeeklyGoal } from "@/lib/rustly/activity"
 import { getUser } from "@/lib/rustly/auth"
 import { createToken, revokeToken, TOKEN_NAME_MAX } from "@/lib/rustly/cli-token"
 import { getDb } from "@/lib/rustly/db/client"
@@ -32,4 +33,18 @@ export async function revokeTokenAction(id: string): Promise<void> {
   if (typeof id !== "string" || id.length === 0 || id.length > 100) return
   await revokeToken(await getDb(), user.id, id)
   revalidatePath("/rustly/settings")
+}
+
+/** Saves the signed-in learner's weekly session goal (1 to 7). */
+export async function setWeeklyGoalAction(goal: number): Promise<{ ok: true } | { ok: false; error: string }> {
+  const user = await getUser()
+  if (!user) return { ok: false, error: "Sign in to save a goal." }
+  try {
+    await setWeeklyGoal(await getDb(), user.id, goal)
+    revalidatePath("/rustly/settings")
+    revalidatePath("/rustly")
+    return { ok: true }
+  } catch (e) {
+    return { ok: false, error: actionError(e, "saving the weekly goal") }
+  }
 }

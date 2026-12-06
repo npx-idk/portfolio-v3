@@ -190,6 +190,8 @@ export const settings = pgTable("settings", {
     .primaryKey()
     .references(() => user.id, { onDelete: "cascade" }),
   dailyCapUsd: numeric("daily_cap_usd"),
+  // Sessions per week the learner aims for; null means the default (5).
+  weeklyGoal: integer("weekly_goal"),
   createdAt: createdAt(),
 })
 

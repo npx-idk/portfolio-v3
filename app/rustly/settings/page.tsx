@@ -2,10 +2,12 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { redirect } from "next/navigation"
 import CliTokens from "@/components/rustly/CliTokens"
+import WeeklyGoal from "@/components/rustly/WeeklyGoal"
+import { getWeeklyGoal } from "@/lib/rustly/activity"
 import { listTokens, MAX_ACTIVE_TOKENS } from "@/lib/rustly/cli-token"
 import { getDb } from "@/lib/rustly/db/client"
 import { getViewer } from "@/lib/rustly/viewer"
-import { createTokenAction, revokeTokenAction } from "./actions"
+import { createTokenAction, revokeTokenAction, setWeeklyGoalAction } from "./actions"
 
 export const metadata: Metadata = { title: "Settings · Rustly" }
 
@@ -14,7 +16,8 @@ export default async function SettingsPage() {
   // Signed-in learners only: guests have no tokens.
   if (viewer?.kind !== "user") redirect("/rustly/signin")
 
-  const tokens = await listTokens(await getDb(), viewer.user.id)
+  const db = await getDb()
+  const [tokens, goal] = await Promise.all([listTokens(db, viewer.user.id), getWeeklyGoal(db, viewer.user.id)])
 
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-10 px-6 py-12">
@@ -24,6 +27,11 @@ export default async function SettingsPage() {
         </Link>
         <h1 className="r-display text-4xl sm:text-5xl">Settings</h1>
       </div>
+      <section className="flex flex-col gap-3">
+        <h2 className="r-label">Weekly goal</h2>
+        <p className="r-muted max-w-xl">How many days a week you want to study. The dashboard counts your sessions against it.</p>
+        <WeeklyGoal goal={goal} save={setWeeklyGoalAction} />
+      </section>
       <section className="flex flex-col gap-3">
         <h2 className="r-label">CLI tokens</h2>
         <p className="r-muted max-w-xl">
