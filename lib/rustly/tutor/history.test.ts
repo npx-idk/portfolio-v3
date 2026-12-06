@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { TutorUIMessage } from "./agent"
-import { mergeIncoming, resolveOrphanedToolCalls, UNANSWERED } from "./history"
+import { awaitingReply, dropEmptyReplies, mergeIncoming, resolveOrphanedToolCalls, UNANSWERED } from "./history"
 
 const text = (id: string, role: "user" | "assistant", t: string): TutorUIMessage => ({
   id,
@@ -66,5 +66,35 @@ describe("resolveOrphanedToolCalls", () => {
     })
     const last = [text("u1", "user", "plan me"), plan("approval-responded", true)]
     expect(resolveOrphanedToolCalls(last)).toEqual(last)
+  })
+})
+
+const u = (id: string, text = "hey"): TutorUIMessage => ({ id, role: "user", parts: [{ type: "text", text }] })
+const a = (id: string, parts: TutorUIMessage["parts"]): TutorUIMessage => ({ id, role: "assistant", parts })
+
+describe("dropEmptyReplies", () => {
+  it("drops assistant messages with nothing to show", () => {
+    const msgs = [u("u1"), a("a1", []), a("a2", [{ type: "step-start" }, { type: "text", text: "  " }])]
+    expect(dropEmptyReplies(msgs).map((m) => m.id)).toEqual(["u1"])
+  })
+  it("keeps replies with text, tools or data", () => {
+    const msgs = [
+      u("u1"),
+      a("a1", [{ type: "text", text: "Hi!" }]),
+      a("a2", [{ type: "data-cargo", id: "c", data: { status: "pass" } } as never]),
+      a("a3", [{ type: "tool-getProgress", toolCallId: "t", state: "output-available", input: {}, output: {} } as never]),
+    ]
+    expect(dropEmptyReplies(msgs).map((m) => m.id)).toEqual(["u1", "a1", "a2", "a3"])
+  })
+})
+
+describe("awaitingReply", () => {
+  it("is true when the last message is the learner's", () => {
+    expect(awaitingReply([u("u1")])).toBe(true)
+    expect(awaitingReply([u("u1"), a("a1", [])])).toBe(true)
+  })
+  it("is false after a real reply or with no messages", () => {
+    expect(awaitingReply([])).toBe(false)
+    expect(awaitingReply([u("u1"), a("a1", [{ type: "text", text: "Hi!" }])])).toBe(false)
   })
 })

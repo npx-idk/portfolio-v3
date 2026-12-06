@@ -61,6 +61,9 @@ export function createTutor(
     tools: tutorTools(ctx, backbone),
     toolApproval: { draftPlan: draftPlanApproval(backbone) },
     stopWhen: isStepCount(MAX_STEPS),
+    // One retry for a flaky network or a 5xx; quota and billing refusals fail
+    // fast and the chat shows why.
+    maxRetries: 1,
   })
 }
 

@@ -286,6 +286,56 @@ describe("POST /api/rustly/tutor", () => {
     )
   })
 
+  it("an empty model reply is not saved, and spend is still recorded", async () => {
+    state.model = new MockLanguageModelV4({
+      doStream: async () => ({
+        stream: simulateReadableStream({
+          chunks: [
+            { type: "text-start", id: "t1" },
+            { type: "text-end", id: "t1" },
+            {
+              type: "finish",
+              finishReason: { unified: "stop", raw: undefined },
+              usage: {
+                inputTokens: { total: 1000, noCache: 1000, cacheRead: undefined, cacheWrite: undefined },
+                outputTokens: { total: 4, text: 4, reasoning: undefined },
+              },
+              providerMetadata: { gateway: { cost: "0.001" } },
+            },
+          ],
+        }),
+      }),
+    })
+    const res = await post({ moduleId: "getting-started", message: userMessage("hey") })
+    await res.text()
+    await vi.waitFor(async () => expect(await spentToday(state.db, "u1")).toBeCloseTo(0.001, 6), {
+      timeout: 3000,
+      interval: 50,
+    })
+    expect((await stored()).map((m) => m.role)).toEqual(["user"])
+  })
+
+  it("an empty reply left in an older thread is dropped from the history", async () => {
+    await seed([userMessage("hey", "m0"), assistantMessage("", "a0")])
+    const res = await post({ moduleId: "getting-started", message: userMessage("hello again", "m1") })
+    await res.text()
+    await vi.waitFor(
+      async () => expect((await stored()).map((m) => m.id).filter((id) => id !== "m0" && id !== "m1")).toHaveLength(1),
+      { timeout: 3000, interval: 50 },
+    )
+    expect((await stored()).some((m) => m.id === "a0")).toBe(false)
+  })
+
+  it("a refused model call streams the provider's reason", async () => {
+    state.model = new MockLanguageModelV4({
+      doStream: async () => {
+        throw Object.assign(new Error("Free tier users do not have access to this model."), { statusCode: 403 })
+      },
+    })
+    const res = await post({ moduleId: "getting-started", message: userMessage("hey") })
+    expect(await res.text()).toContain("The AI provider refused the request: Free tier users")
+  })
+
   it("caps a long plain message at 30k head + 10k tail, keeping its end", async () => {
     const long = "a".repeat(30_000) + "b".repeat(20_000) + "THE END"
     const res = await post({ moduleId: "getting-started", message: userMessage(long) })

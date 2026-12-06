@@ -24,7 +24,8 @@ import {
   saveReply,
 } from "@/lib/rustly/store"
 import { createTutor, pickModel, resolveModel, type TutorUIMessage } from "@/lib/rustly/tutor/agent"
-import { mergeIncoming, resolveOrphanedToolCalls } from "@/lib/rustly/tutor/history"
+import { describeModelError } from "@/lib/rustly/tutor/errors"
+import { dropEmptyReplies, mergeIncoming, resolveOrphanedToolCalls } from "@/lib/rustly/tutor/history"
 import {
   compactResult,
   MESSAGE_HEAD,
@@ -163,7 +164,9 @@ export async function POST(req: Request): Promise<Response> {
   const incoming = sent.role === "user" ? capText(sent) : sent
 
   const thread = await getOrCreateThread(db, user.id, moduleId)
-  const merged = mergeIncoming((await loadMessages(db, user.id, thread.id)) as TutorUIMessage[], incoming, {
+  // Empty replies (a failed or blank model turn) are never part of the history.
+  const loaded = dropEmptyReplies((await loadMessages(db, user.id, thread.id)) as TutorUIMessage[])
+  const merged = mergeIncoming(loaded, incoming, {
     regenerate: body.trigger === "regenerate-message",
   })
   if (!merged.ok) return error(409, OUT_OF_DATE)
@@ -225,6 +228,8 @@ export async function POST(req: Request): Promise<Response> {
       uiMessages,
       originalMessages: history,
       generateMessageId: generateId,
+      // Provider refusals (billing, quota, key) are shown with their reason.
+      onError: describeModelError,
       onStepEnd: (step) => {
         steps.push({ usage: step.usage, providerMetadata: step.providerMetadata })
       },
@@ -235,8 +240,10 @@ export async function POST(req: Request): Promise<Response> {
           if (cargoPart && last?.role === "assistant" && !last.parts.some((p) => p.type === "data-cargo")) {
             final = [...final.slice(0, -1), { ...last, parts: [cargoPart, ...last.parts] }]
           }
-          // Upsert only: a message sent after Stop (while this run kept going) stays.
-          await saveReply(db, user.id, thread.id, final)
+          // Upsert only: a message sent after Stop (while this run kept going)
+          // stays. An empty reply isn't saved: the learner's message stays last
+          // and the chat offers to try again.
+          await saveReply(db, user.id, thread.id, dropEmptyReplies(final))
         } catch (e) {
           console.error("rustly tutor: saving messages failed", e)
         }

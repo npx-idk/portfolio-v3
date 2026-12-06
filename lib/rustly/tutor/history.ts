@@ -113,3 +113,26 @@ export function resolveOrphanedToolCalls(messages: TutorUIMessage[]): TutorUIMes
     return changed ? { ...message, parts } : message
   })
 }
+
+/** An assistant message with nothing to show: no text, reasoning, tool call or data. */
+function isEmptyReply(m: TutorUIMessage): boolean {
+  if (m.role !== "assistant") return false
+  return !m.parts.some((p) => {
+    if (p.type === "text" || p.type === "reasoning") return p.text.trim() !== ""
+    return p.type.startsWith("tool-") || p.type.startsWith("data-")
+  })
+}
+
+/**
+ * Removes empty assistant messages. A failed or empty model reply must not be
+ * saved or shown as if the tutor had answered: the learner's message then
+ * stays last, and the chat offers to try again.
+ */
+export function dropEmptyReplies(messages: TutorUIMessage[]): TutorUIMessage[] {
+  return messages.filter((m) => !isEmptyReply(m))
+}
+
+/** The learner's latest message has no reply yet (e.g. after a failure and a reload). */
+export function awaitingReply(messages: TutorUIMessage[]): boolean {
+  return dropEmptyReplies(messages).at(-1)?.role === "user"
+}

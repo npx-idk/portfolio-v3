@@ -10,6 +10,7 @@ import { Conversation, ConversationContent, ConversationScrollButton } from "@/c
 import { Shimmer } from "@/components/ai-elements/shimmer"
 import Mascot, { type MascotState } from "@/components/mascot/Mascot"
 import type { TutorUIMessage } from "@/lib/rustly/tutor/agent"
+import { awaitingReply, dropEmptyReplies } from "@/lib/rustly/tutor/history"
 import MessageView from "./MessageView"
 import { LEARNER_CHANGE_REASON, type ModuleInfo } from "./PlanCard"
 import Rail, { type RailData } from "./Rail"
@@ -109,7 +110,8 @@ export default function Chat({
   const { messages, sendMessage, addToolApprovalResponse, status, error, regenerate, clearError, stop } =
     useChat<TutorUIMessage>({
       transport,
-      messages: initialMessages,
+      // An empty reply saved by an older version is not shown.
+      messages: dropEmptyReplies(initialMessages),
       // After the learner answers the plan card, send the answer straight back.
       sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
       // Spend, notes and the current lesson can change during a reply.
@@ -207,7 +209,7 @@ export default function Chat({
                 </p>
               </div>
             )}
-            {messages.map((m) => (
+            {(busy ? messages : dropEmptyReplies(messages)).map((m) => (
               <MessageView
                 key={m.id}
                 message={m}
@@ -228,6 +230,25 @@ export default function Chat({
               <Shimmer as="p" className="r-label r-shimmer self-start" duration={1.6}>
                 Tutor is thinking…
               </Shimmer>
+            )}
+            {!busy && !error && awaitingReply(messages) && (
+              <div role="status" className="r-card flex flex-col gap-2 p-4">
+                <p className="font-medium">The tutor hasn&apos;t replied to this yet.</p>
+                <p className="r-muted text-sm">The last reply didn&apos;t come through. Your message is saved.</p>
+                <div>
+                  <button
+                    type="button"
+                    className="r-btn r-btn-ghost px-3 py-1.5"
+                    onClick={() => {
+                      setAwake(true)
+                      toLatest()
+                      void regenerate()
+                    }}
+                  >
+                    Try again
+                  </button>
+                </div>
+              </div>
             )}
             {error && (
               <div role="alert" className="r-card flex flex-col gap-2 p-4">

@@ -21,7 +21,19 @@ async function openPglite(dataDir?: string): Promise<Db> {
   // PGlite creates its own folder but not missing parents (e.g. .rustly/).
   if (dataDir) mkdirSync(path.dirname(dataDir), { recursive: true })
   const db = drizzlePglite(new PGlite(dataDir), { schema })
-  await migrate(db, { migrationsFolder })
+  try {
+    await migrate(db, { migrationsFolder })
+  } catch (e) {
+    // PGlite's files can be left unreadable if the dev server is killed mid-write.
+    if (dataDir && String((e as { cause?: unknown })?.cause ?? e).includes("PGlite failed to initialize")) {
+      throw new Error(
+        `The local database at ${dataDir} can't be opened (it was probably left half-written when the dev server stopped). ` +
+          "Stop the dev server, move that folder aside (e.g. rename it to pglite-broken), and start again: a fresh database is created.",
+        { cause: e },
+      )
+    }
+    throw e
+  }
   return db
 }
 
