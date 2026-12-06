@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { badges } from "./badges"
 import { createTestDb } from "./db/client"
-import { attempt, user, xpEvent } from "./db/schema"
+import { attempt, codeReview, exercise, user, xpEvent } from "./db/schema"
 
 const NOW = new Date("2026-12-06T12:00:00Z")
 const DAY = 86_400_000
@@ -87,6 +87,99 @@ describe("badges", () => {
   it("zero clones is not earned until code review exists", async () => {
     const db = await setup()
     expect(byId(await badges(db, "u1", NOW), "zero-clones").earnedAt).toBeNull()
+  })
+
+  describe("zero clones", () => {
+    const ex = (id: string, userId: string, moduleId: string, kind: "fix" | "boss" = "fix") => ({
+      id,
+      userId,
+      moduleId,
+      slug: id,
+      title: id,
+      kind,
+      number: 1,
+      files: {},
+      solution: "s",
+      hints: [],
+      verification: "verified" as const,
+    })
+    const review = (id: string, userId: string, exerciseId: string | null, clones: number, at: string) => ({
+      id,
+      userId,
+      exerciseId,
+      clones,
+      unwraps: 0,
+      lines: 10,
+      createdAt: new Date(at),
+    })
+    const xp = (id: string, userId: string, ref: string, amount = 25) => ({ id, userId, amount, reason: "exercise", ref })
+    const zero = async (db: Awaited<ReturnType<typeof setup>>, userId = "u1") =>
+      byId(await badges(db, userId, NOW), "zero-clones").earnedAt
+
+    it("needs a module 4+ exercise: a module 3 exercise with XP and 0 clones doesn't count", async () => {
+      const db = await setup()
+      await db.insert(exercise).values(ex("e3", "u1", "control-flow-functions"))
+      await db.insert(xpEvent).values(xp("x1", "u1", "exercise:e3"))
+      await db.insert(codeReview).values(review("r1", "u1", "e3", 0, "2026-12-02T10:00:00Z"))
+      expect(await zero(db)).toBeNull()
+    })
+
+    it("needs a positive XP event for that exercise", async () => {
+      const db = await setup()
+      await db.insert(exercise).values([ex("e4", "u1", "ownership-borrowing"), ex("e5", "u1", "structs-enums")])
+      await db.insert(codeReview).values(review("r1", "u1", "e4", 0, "2026-12-02T10:00:00Z"))
+      expect(await zero(db)).toBeNull()
+      // XP for another exercise, or a 0-XP solution-shown row, doesn't count.
+      await db.insert(xpEvent).values([xp("x1", "u1", "exercise:e5"), xp("x2", "u1", "exercise:e4", 0)])
+      expect(await zero(db)).toBeNull()
+    })
+
+    it("needs 0 clones, and a review with no exercise doesn't count", async () => {
+      const db = await setup()
+      await db.insert(exercise).values(ex("e4", "u1", "ownership-borrowing"))
+      await db.insert(xpEvent).values(xp("x1", "u1", "exercise:e4"))
+      await db.insert(codeReview).values([
+        review("r1", "u1", "e4", 2, "2026-12-02T10:00:00Z"),
+        review("r2", "u1", null, 0, "2026-12-02T11:00:00Z"),
+      ])
+      expect(await zero(db)).toBeNull()
+    })
+
+    it("is earned at the earliest qualifying review", async () => {
+      const db = await setup()
+      await db.insert(exercise).values([ex("e4", "u1", "ownership-borrowing"), ex("e6", "u1", "error-handling")])
+      await db.insert(xpEvent).values([xp("x1", "u1", "exercise:e4"), xp("x2", "u1", "exercise:e6")])
+      await db.insert(codeReview).values([
+        review("r1", "u1", "e6", 0, "2026-12-04T10:00:00Z"),
+        review("r2", "u1", "e4", 0, "2026-12-03T10:00:00Z"),
+        review("r3", "u1", "e4", 1, "2026-12-01T10:00:00Z"),
+      ])
+      expect(await zero(db)).toEqual(new Date("2026-12-03T10:00:00Z"))
+    })
+
+    it("a boss exercise counts through its module's boss XP", async () => {
+      const db = await setup()
+      await db.insert(exercise).values([ex("b4", "u1", "ownership-borrowing", "boss"), ex("e4", "u1", "ownership-borrowing")])
+      await db.insert(xpEvent).values(xp("x1", "u1", "boss:ownership-borrowing", 150))
+      // A plain exercise in the same module doesn't ride on the boss's XP.
+      await db.insert(codeReview).values(review("r1", "u1", "e4", 0, "2026-12-02T10:00:00Z"))
+      expect(await zero(db)).toBeNull()
+      await db.insert(codeReview).values(review("r2", "u1", "b4", 0, "2026-12-03T10:00:00Z"))
+      expect(await zero(db)).toEqual(new Date("2026-12-03T10:00:00Z"))
+    })
+
+    it("is per user: another user's review, XP or exercise doesn't count", async () => {
+      const db = await setup()
+      await db.insert(exercise).values(ex("e4", "u2", "ownership-borrowing"))
+      await db.insert(xpEvent).values(xp("x1", "u2", "exercise:e4"))
+      await db.insert(codeReview).values(review("r1", "u2", "e4", 0, "2026-12-02T10:00:00Z"))
+      expect(await zero(db, "u1")).toBeNull()
+      expect(await zero(db, "u2")).toEqual(new Date("2026-12-02T10:00:00Z"))
+      // u1's review pointing at u2's exercise, with u1 XP under that ref, still doesn't count.
+      await db.insert(xpEvent).values(xp("x2", "u1", "exercise:e4"))
+      await db.insert(codeReview).values(review("r2", "u1", "e4", 0, "2026-12-02T10:00:00Z"))
+      expect(await zero(db, "u1")).toBeNull()
+    })
   })
 
   it("7-day streak: seven consecutive pass days, earned on the seventh day at UTC midnight", async () => {

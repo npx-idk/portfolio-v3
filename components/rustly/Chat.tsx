@@ -14,7 +14,7 @@ import type { TutorUIMessage } from "@/lib/rustly/tutor/agent"
 import { awaitingReply, dropEmptyReplies, retryKind, visibleMessages } from "@/lib/rustly/tutor/history"
 import MessageView from "./MessageView"
 import { LEARNER_CHANGE_REASON, type ModuleInfo } from "./PlanCard"
-import Rail, { type RailData } from "./Rail"
+import Rail, { PhoneRail, type AddNote, type RailData, type UpdateNote } from "./Rail"
 import TutorPrompt from "./TutorPrompt"
 
 const HAPPY_MS = 1200
@@ -86,6 +86,8 @@ export default function Chat({
   modules,
   rail,
   deleteNote,
+  addNote,
+  updateNote,
 }: {
   moduleId: string
   moduleNumber: number
@@ -98,6 +100,8 @@ export default function Chat({
   modules: ModuleInfo[]
   rail: RailData
   deleteNote: (id: string) => Promise<void>
+  addNote: AddNote
+  updateNote: UpdateNote
 }) {
   const router = useRouter()
   const [transport] = useState(
@@ -169,6 +173,20 @@ export default function Chat({
     if (next) setAwake(true)
   }
 
+  const railProps = {
+    mascot,
+    data: rail,
+    deleteNote,
+    addNote,
+    updateNote,
+    moduleId,
+    startDisabled: busy || pending,
+    onStartLesson: () => {
+      if (rail.lesson) send(`Let's start the lesson "${rail.lesson.title}".`)
+    },
+    onStartReview: () => send("Let's do a review."),
+  }
+
   const placeholder = pending
     ? "Answer the card above first"
     : busy
@@ -194,6 +212,11 @@ export default function Chat({
           </div>
           <Mascot state={mascot} size={40} className="lg:hidden" />
         </header>
+
+        {/* The rail's column is hidden below lg: its buttons and notes live here. */}
+        <div className="shrink-0 lg:hidden">
+          <PhoneRail {...railProps} />
+        </div>
 
         <Conversation
           contextRef={conversation}
@@ -295,17 +318,7 @@ export default function Chat({
 
       <div className="hidden min-h-0 overflow-y-auto lg:block">
         <div className="pt-6 pb-6">
-          <Rail
-            mascot={mascot}
-            data={rail}
-            deleteNote={deleteNote}
-            moduleId={moduleId}
-            startDisabled={busy || pending}
-            onStartLesson={() => {
-              if (rail.lesson) send(`Let's start the lesson "${rail.lesson.title}".`)
-            }}
-            onStartReview={() => send("Let's do a review.")}
-          />
+          <Rail {...railProps} />
         </div>
       </div>
     </main>

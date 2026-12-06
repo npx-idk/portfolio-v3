@@ -13,7 +13,7 @@ import { getOrCreateThread, listNotes, loadMessages } from "@/lib/rustly/store"
 import type { TutorUIMessage } from "@/lib/rustly/tutor/agent"
 import { levelFor, totalXp } from "@/lib/rustly/xp"
 import { getViewer } from "@/lib/rustly/viewer"
-import { deleteNoteAction } from "./actions"
+import { addNoteAction, deleteNoteAction, updateNoteAction } from "./actions"
 
 const AWAY_MS = 2 * 24 * 60 * 60 * 1000
 
@@ -84,6 +84,8 @@ async function LearnChat({ user, mod, backbone }: { user: RustlyUser; mod: Modul
         reviewDue: due.length > 0,
       }}
       deleteNote={deleteNoteAction}
+      addNote={addNoteAction}
+      updateNote={updateNoteAction}
     />
   )
 }

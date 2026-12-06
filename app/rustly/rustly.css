@@ -198,6 +198,46 @@
   background: var(--r-tint);
 }
 
+.r-input {
+  width: 100%;
+  min-width: 0;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--r-rule);
+  border-radius: 6px;
+  background: var(--r-raised);
+  color: var(--r-ink);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.r-input:focus {
+  outline: none;
+  border-color: var(--r-accent);
+}
+
+.r-input:disabled {
+  opacity: 0.6;
+}
+
+/* The rail's disclosure below lg: a quiet hairline row above the composer. */
+.r-phone-rail > summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+.r-phone-rail > summary::-webkit-details-marker {
+  display: none;
+}
+
+.r-phone-rail > summary::after {
+  content: "+";
+  float: right;
+}
+
+.r-phone-rail[open] > summary::after {
+  content: "−";
+}
+
 .r-link {
   color: inherit;
   text-decoration: underline;

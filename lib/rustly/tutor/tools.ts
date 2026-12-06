@@ -1,6 +1,7 @@
 import { tool, type ToolApprovalStatus } from "ai"
 import { z } from "zod"
 import { loadBackbone, type Backbone } from "../backbone"
+import { saveCodeReview } from "../code-review"
 import { lookupErrorCode, searchCorpus } from "../corpus"
 import type { Db } from "../db/client"
 import { revealHint } from "../hints"
@@ -305,6 +306,23 @@ export function tutorTools(ctx: TutorContext, backbone: Backbone = loadBackbone(
         correct: z.boolean().describe("Whether the learner's answer was right"),
       }),
       execute: async (input) => recordReview(db, userId, input, opts.now?.() ?? new Date(), backbone),
+    }),
+
+    recordCodeReview: tool({
+      description:
+        "Call first in Code review mode, when the learner pastes Rust code and asks for a review. Pass their code as pasted and, if it is for an exercise, its exerciseId from createExercise. The server counts .clone() and .unwrap() calls and non-empty lines and keeps only those counts (never the code). Returns clones, unwraps and lines, or an error.",
+      inputSchema: z.object({
+        exerciseId: z.string().min(1).optional().describe("The exercise this code is for, from createExercise's result"),
+        code: z.string().describe("The learner's Rust code exactly as pasted, at most 20,000 characters"),
+      }),
+      execute: async ({ exerciseId, code }) => {
+        try {
+          const { clones, unwraps, lines } = await saveCodeReview(db, userId, { exerciseId, code })
+          return { clones, unwraps, lines }
+        } catch (e) {
+          return { error: e instanceof Error ? e.message : String(e) }
+        }
+      },
     }),
 
     completeLesson: tool({

@@ -271,6 +271,20 @@ describe("MessageView", () => {
     )
   })
 
+  it("shows a code review as a friendly line, without the pasted code", () => {
+    const part = (input: Record<string, unknown>, output: Record<string, unknown>) =>
+      ({ type: "tool-recordCodeReview", toolCallId: "call-cr", state: "output-available", input, output }) as Part
+    const html = render(assistant([part({ code: "fn hidden_marker() {}" }, { clones: 0, unwraps: 1, lines: 42 })]))
+    expect(html).toContain("Reviewed 42 lines · 0 clones · 1 unwrap")
+    expect(html).not.toContain("hidden_marker")
+    expect(render(assistant([part({ code: "x" }, { clones: 1, unwraps: 2, lines: 1 })]))).toContain(
+      "Reviewed 1 line · 1 clone · 2 unwraps",
+    )
+    expect(render(assistant([part({ code: "x" }, { error: "Exercise not found." })]))).toContain(
+      "Couldn&#x27;t review the code",
+    )
+  })
+
   it("shows a recordResult award as a friendly XP line", () => {
     const part = (output: Record<string, unknown>) =>
       ({

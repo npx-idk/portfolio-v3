@@ -260,6 +260,28 @@ describe("buildSystemPrompt", () => {
     expect(text).toMatch(/- Review & quiz:[^\n]*Don't give the answer before the learner tries/)
   })
 
+  it("has a Code review mode: recordCodeReview first, at most 5 points, quotes only the lines it comments on", () => {
+    const text = buildSystemPrompt({
+      backbone: loadBackbone(),
+      moduleId: "getting-started",
+      plan: null,
+      position: null,
+      notes: [],
+      recent: [],
+    })
+    const line = text.split("\n").find((l) => l.startsWith("- Code review:"))
+    expect(line).toBeDefined()
+    expect(line).toMatch(/pastes Rust code and asks for a review[^\n]*call recordCodeReview/)
+    expect(line).toContain("idiom")
+    expect(line).toContain("ownership (unneeded clones)")
+    expect(line).toContain("error handling (unwraps)")
+    expect(line).toContain("naming")
+    expect(line).toContain("clippy-style issues")
+    expect(line).toContain("at most 5 points in order of importance")
+    expect(line).toContain("Never paste the learner's whole code back")
+    expect(line).toContain("quote only the lines you comment on")
+  })
+
   it("records results for XP through recordResult and never promises XP itself", () => {
     const text = buildSystemPrompt({
       backbone: loadBackbone(),

@@ -265,3 +265,19 @@ export const reviewEvent = pgTable(
   },
   (t) => [index("review_event_user_concept_idx").on(t.userId, t.conceptId)],
 )
+
+// One row per code review. Only the counts are kept: the learner's code is
+// never stored. exercise_id, when set, is one of the user's own exercises.
+export const codeReview = pgTable(
+  "code_review",
+  {
+    id: text("id").primaryKey(),
+    userId: userId(),
+    exerciseId: text("exercise_id").references(() => exercise.id, { onDelete: "set null" }),
+    clones: integer("clones").notNull(),
+    unwraps: integer("unwraps").notNull(),
+    lines: integer("lines").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("code_review_user_created_idx").on(t.userId, t.createdAt)],
+)

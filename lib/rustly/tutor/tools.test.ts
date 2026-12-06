@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm"
 import { describe, expect, it, vi } from "vitest"
 import { loadBackbone } from "../backbone"
 import { createTestDb } from "../db/client"
-import { exercise, planProposal, planVersion, reviewEvent, user, xpEvent } from "../db/schema"
+import { codeReview, exercise, planProposal, planVersion, reviewEvent, user, xpEvent } from "../db/schema"
 import { exerciseInput, SECRET_SOLUTION } from "../__fixtures__/exercise"
 import { completeLesson, getCurrentPlan, savePlanVersion, type Plan } from "../plan"
 import { changeKey, diffPlans, recordDeclined } from "../plan-change"
@@ -452,5 +452,41 @@ describe("review tools", () => {
     expect(await run(tools.recordReview, { conceptId, correct: true })).toEqual({ counted: false, mastery: 60 })
     expect(await db.select().from(reviewEvent)).toHaveLength(2)
     expect(await run(tools.recordReview, { conceptId: "nope", correct: true })).toHaveProperty("error")
+  })
+})
+
+describe("recordCodeReview", () => {
+  it("returns the analysis without echoing the code, and stores the counts", async () => {
+    const { db, ctx } = await setup()
+    const tools = tutorTools(ctx, backbone)
+    const code = "fn unique_marker() {\n    let y = x.clone();\n    y.unwrap();\n}\n"
+    const out = await run(tools.recordCodeReview, { code })
+    expect(out).toEqual({ clones: 1, unwraps: 1, lines: 4 })
+    expect(JSON.stringify(out)).not.toContain("unique_marker")
+    expect(await db.select().from(codeReview)).toHaveLength(1)
+  })
+
+  it("refuses another user's exercise and code over 20,000 characters with an error", async () => {
+    const { db, ctx } = await setup()
+    await db.insert(user).values({ id: "u2", name: "V", email: "v@example.com" })
+    const tools = tutorTools({ ...ctx, userId: "u2" }, backbone)
+    await db.insert(exercise).values({
+      id: "e1",
+      userId: "u1",
+      moduleId: "ownership-borrowing",
+      slug: "moves",
+      title: "Moves",
+      kind: "fix",
+      number: 1,
+      files: {},
+      solution: "s",
+      hints: [],
+      verification: "verified",
+    })
+    expect(await run(tools.recordCodeReview, { exerciseId: "e1", code: "fn f() {}" })).toEqual({ error: "Exercise not found." })
+    expect(await run(tools.recordCodeReview, { code: "a".repeat(20_001) })).toEqual({
+      error: "Paste at most 20,000 characters for a review.",
+    })
+    expect(await db.select().from(codeReview)).toHaveLength(0)
   })
 })

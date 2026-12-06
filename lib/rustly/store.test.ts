@@ -6,7 +6,7 @@ import { parseCargoOutput } from "./cargo-output"
 import { createTestDb } from "./db/client"
 import { user } from "./db/schema"
 import { completeLesson, savePlanVersion, type Plan } from "./plan"
-import { addNote, deleteNote, getProgress, listNotes, recentAttempts, saveAttempt } from "./store"
+import { addNote, deleteNote, getProgress, listNotes, recentAttempts, saveAttempt, updateNote } from "./store"
 
 const backbone = loadBackbone()
 const raw = readFileSync(join(__dirname, "__fixtures__", "move-error.txt"), "utf8")
@@ -83,6 +83,31 @@ describe("notes", () => {
     expect(await listNotes(db, "a")).toHaveLength(2)
     await deleteNote(db, "a", id1)
     expect(await listNotes(db, "a")).toHaveLength(1)
+  })
+
+  it("updateNote trims and saves 1-280 characters, scoped by user", async () => {
+    const db = await setup()
+    const id = await addNote(db, "a", "confuses move and borrow")
+    expect(await updateNote(db, "a", id, "  mixes up &str and String ")).toEqual({ ok: true })
+    expect(await listNotes(db, "a")).toEqual([{ id, text: "mixes up &str and String" }])
+    expect(await updateNote(db, "a", id, "x".repeat(280))).toEqual({ ok: true })
+  })
+
+  it("updateNote refuses empty or over 280 characters and leaves the note as it was", async () => {
+    const db = await setup()
+    const id = await addNote(db, "a", "keep me")
+    const long = await updateNote(db, "a", id, "x".repeat(281))
+    expect(long).toEqual({ ok: false, error: "Note is longer than 280 characters." })
+    expect(await updateNote(db, "a", id, "   ")).toEqual({ ok: false, error: "Note is empty." })
+    expect(await listNotes(db, "a")).toEqual([{ id, text: "keep me" }])
+  })
+
+  it("updateNote on another user's note says not found and changes nothing", async () => {
+    const db = await setup()
+    const id = await addNote(db, "a", "mine")
+    expect(await updateNote(db, "b", id, "theirs now")).toEqual({ ok: false, error: "Note not found." })
+    expect(await updateNote(db, "a", "missing", "x")).toEqual({ ok: false, error: "Note not found." })
+    expect(await listNotes(db, "a")).toEqual([{ id, text: "mine" }])
   })
 })
 

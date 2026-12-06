@@ -28,6 +28,7 @@ const RUNNING: Record<string, string> = {
   recordResult: "Recording your result…",
   startReview: "Picking concepts to review…",
   recordReview: "Recording your review…",
+  recordCodeReview: "Reading your code…",
 }
 
 const FAILED: Record<string, string> = {
@@ -43,7 +44,10 @@ const FAILED: Record<string, string> = {
   recordResult: "Couldn't record the result",
   startReview: "Couldn't start a review",
   recordReview: "Couldn't record the review",
+  recordCodeReview: "Couldn't review the code",
 }
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`
 
 /** What the server's parse of a pasted output says, as one short line. */
 export function summarizeCargo(r: CargoResult): { tone: Tone; text: string } {
@@ -128,6 +132,14 @@ function summarize(part: TutorToolPart): { tone: Tone; text: string; detail?: st
       const what = `${part.input.conceptId} at ${out.mastery}%`
       return { tone: "plain", text: out.counted ? `Review recorded · ${what}` : `Already reviewed today · ${what}` }
     }
+    case "tool-recordCodeReview": {
+      const out = part.output
+      if ("error" in out) return { tone: "plain", text: "Couldn't review the code", detail: out.error }
+      return {
+        tone: "plain",
+        text: `Reviewed ${plural(out.lines, "line")} · ${plural(out.clones, "clone")} · ${plural(out.unwraps, "unwrap")}`,
+      }
+    }
     default:
       return null
   }
@@ -179,8 +191,11 @@ export function TutorTool({ part }: { part: TutorToolPart }) {
       />
       <ToolContent>
         {detail && !errorText && <p className="r-muted px-4 pt-3 text-sm">{detail}</p>}
-        {/* An exercise's input holds its hints: not shown before the learner asks. */}
-        {name !== "createExercise" && hasInput(part.input) && <ToolInput input={part.input} />}
+        {/* An exercise's input holds its hints: not shown before the learner asks.
+            A code review's input is the learner's own paste: not repeated. */}
+        {name !== "createExercise" && name !== "recordCodeReview" && hasInput(part.input) && (
+          <ToolInput input={part.input} />
+        )}
         <ToolOutput output={output} errorText={errorText} />
       </ToolContent>
     </Tool>

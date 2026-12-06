@@ -78,6 +78,27 @@ export async function addNote(db: Db, userId: string, text: string): Promise<str
   return id
 }
 
+/**
+ * Replaces one of the user's notes with trimmed text of 1-280 characters.
+ * Another user's note id (or a missing one) is "Note not found." and changes nothing.
+ */
+export async function updateNote(
+  db: Db,
+  userId: string,
+  id: string,
+  text: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const trimmed = text.trim()
+  if (!trimmed) return { ok: false, error: "Note is empty." }
+  if (trimmed.length > NOTE_MAX) return { ok: false, error: `Note is longer than ${NOTE_MAX} characters.` }
+  const rows = await db
+    .update(learnerNote)
+    .set({ text: trimmed })
+    .where(and(eq(learnerNote.id, id), eq(learnerNote.userId, userId)))
+    .returning({ id: learnerNote.id })
+  return rows.length ? { ok: true } : { ok: false, error: "Note not found." }
+}
+
 export async function deleteNote(db: Db, userId: string, id: string): Promise<void> {
   await db.delete(learnerNote).where(and(eq(learnerNote.id, id), eq(learnerNote.userId, userId)))
 }
