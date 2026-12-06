@@ -151,6 +151,14 @@ describe("resolveModel", () => {
   it("sends Claude ids through the gateway as strings", () => {
     expect(resolveModel("anthropic/claude-sonnet-5-5")).toBe("anthropic/claude-sonnet-5-5")
   })
+  it("calls Claude directly when an Anthropic key is set", () => {
+    const m = resolveModel("anthropic/claude-sonnet-5-5", { ANTHROPIC_API_KEY: "test-key" })
+    expect(typeof m).toBe("object")
+    expect(m).toMatchObject({ provider: expect.stringContaining("anthropic"), modelId: "claude-sonnet-5-5" })
+  })
+  it("ignores a blank Anthropic key", () => {
+    expect(resolveModel("anthropic/claude-haiku-5-5", { ANTHROPIC_API_KEY: " " })).toBe("anthropic/claude-haiku-5-5")
+  })
   it("builds a direct Google model for google/ ids", () => {
     const m = resolveModel("google/gemini-3.8-flash")
     expect(typeof m).toBe("object")
