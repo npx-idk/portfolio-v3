@@ -1,4 +1,4 @@
-import { Markdown } from "@/components/rustly/MessageView"
+import { Markdown } from "@/components/rustly/Markdown"
 import { lookupForGuest } from "@/lib/rustly/guest"
 
 export default function ErrorLookup({ code }: { code?: string }) {

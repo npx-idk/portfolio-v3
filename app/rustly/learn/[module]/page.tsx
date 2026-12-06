@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation"
 import { and, eq, max } from "drizzle-orm"
-import Chat from "@/components/rustly/Chat"
+import Chat from "@/components/rustly/ChatLoader"
 import GuestModule from "@/components/rustly/guest/GuestModule"
 import type { RustlyUser } from "@/lib/rustly/auth"
 import { loadBackbone, type Backbone, type Module } from "@/lib/rustly/backbone"

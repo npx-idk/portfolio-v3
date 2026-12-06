@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { Markdown } from "@/components/rustly/MessageView"
+import { Markdown } from "@/components/rustly/Markdown"
 import type { Module } from "@/lib/rustly/backbone"
 import { moduleReadings } from "@/lib/rustly/guest"
 import TutorSignInCard from "./TutorSignInCard"

@@ -1,5 +1,4 @@
 import { memo, type ComponentProps, type ReactNode } from "react"
-import ReactMarkdown, { type Components } from "react-markdown"
 import remarkGfm from "remark-gfm"
 import type { BundledLanguage } from "shiki"
 import { defaultRehypePlugins, type Components as StreamdownComponents } from "streamdown"
@@ -18,24 +17,9 @@ import { LEARNER_CHANGE_REASON, PlanDiff, type ModuleInfo } from "./PlanCard"
 import { CargoCard, TutorTool, type TutorToolPart } from "./ToolCard"
 import TutorReasoning from "./TutorReasoning"
 
-const markdownComponents: Components = {
-  a: ({ href, title, children }) => (
-    <a href={href} title={title} target="_blank" rel="noopener noreferrer">
-      {children}
-    </a>
-  ),
-}
+import { Markdown } from "./Markdown"
 
-/** Markdown without raw HTML (react-markdown's default), GitHub flavour for tables and lists. */
-export const Markdown = memo(function Markdown({ text }: { text: string }) {
-  return (
-    <div className="r-prose">
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
-        {text}
-      </ReactMarkdown>
-    </div>
-  )
-})
+export { Markdown }
 
 type MdNode = { type: string; value?: string; children?: MdNode[] }
 

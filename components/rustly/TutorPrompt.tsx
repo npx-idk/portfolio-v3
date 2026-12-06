@@ -67,8 +67,9 @@ export default function TutorPrompt({
   const lines = pasted ? pasted.replace(/\s+$/, "").split("\n").length : 0
 
   return (
+    // maxFiles={0}: dropped files are rejected, since only text is sent.
     // PromptInput's Enter handling submits the form unless the submit button is disabled.
-    <PromptInput className="r-prompt" onSubmit={() => send()}>
+    <PromptInput className="r-prompt" maxFiles={0} onSubmit={() => send()}>
       {pasted && (
         <div className="r-paste self-stretch">
           <div className="flex items-center justify-between px-3 pt-2">
