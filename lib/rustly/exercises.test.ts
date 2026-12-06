@@ -7,6 +7,7 @@ import {
   buildFiles,
   EXERCISE_FILES,
   getExercise,
+  recentExercises,
   saveExercise,
   shellCommand,
   signDownload,
@@ -120,5 +121,21 @@ describe("saveExercise / getExercise", () => {
     })
     expect(await getExercise(db, "u2", first.id)).toBeNull()
     expect(await getExercise(db, "u1", "nope")).toBeNull()
+  })
+})
+
+describe("recentExercises", () => {
+  it("returns the user's newest exercises first, limited, without the solution", async () => {
+    const db = await createTestDb()
+    await db.insert(user).values([
+      { id: "u1", name: "U", email: "u@example.com" },
+      { id: "u2", name: "V", email: "v@example.com" },
+    ])
+    for (const slug of ["a", "b", "c"]) await saveExercise(db, "u1", exerciseInput({ slug }), "verified")
+    await saveExercise(db, "u2", exerciseInput({ slug: "z" }), "verified")
+    const rows = await recentExercises(db, "u1", 2)
+    expect(rows.map((r) => r.number)).toEqual([3, 2])
+    expect(rows[0]).toMatchObject({ title: exerciseInput().title, verification: "verified" })
+    expect(Object.keys(rows[0]).sort()).toEqual(["id", "kind", "number", "title", "verification"])
   })
 })

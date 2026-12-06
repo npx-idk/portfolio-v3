@@ -3,6 +3,7 @@
 import Link from "next/link"
 import { useOptimistic, useState, useTransition } from "react"
 import Mascot, { type MascotState } from "@/components/mascot/Mascot"
+import XpBar from "./XpBar"
 
 export type RailData = {
   lesson: { title: string; minutes: number; moduleId: string; moduleLabel: string } | null
@@ -10,6 +11,7 @@ export type RailData = {
   cap: number
   over: boolean
   notes: { id: string; text: string }[]
+  xp: { total: number; level: number; name: string; floor: number; next: number | null }
 }
 
 const usd = (n: number) => `$${n.toFixed(2)}`
@@ -56,6 +58,8 @@ export default function Rail({
       <div className="flex justify-center pt-8 pb-2">
         <Mascot state={mascot} size={128} />
       </div>
+
+      <XpBar total={data.xp.total} level={data.xp} />
 
       <section className="flex flex-col gap-1.5">
         <h2 className="r-label">Current lesson</h2>

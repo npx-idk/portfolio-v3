@@ -9,6 +9,13 @@ import { loadBackbone } from "@/lib/rustly/backbone"
 import { getDb } from "@/lib/rustly/db/client"
 import { lessonProgress } from "@/lib/rustly/db/schema"
 import { currentPosition, getCurrentPlan } from "@/lib/rustly/plan"
+import ModuleList from "@/components/rustly/ModuleList"
+import RecentExercises from "@/components/rustly/RecentExercises"
+import StreakChip from "@/components/rustly/StreakChip"
+import XpBar from "@/components/rustly/XpBar"
+import { recentExercises } from "@/lib/rustly/exercises"
+import { computeStreak } from "@/lib/rustly/streak"
+import { levelFor, passDays, totalXp } from "@/lib/rustly/xp"
 import { overCap } from "@/lib/rustly/spend"
 
 const usd = (n: number) => `$${n.toFixed(2)}`
@@ -30,11 +37,16 @@ export default async function RustlyPage({
 async function RustlyDashboard({ user }: { user: RustlyUser }) {
   const db = await getDb()
   const backbone = loadBackbone()
-  const [current, position, budget] = await Promise.all([
+  const [current, position, budget, xpTotal, days, recent] = await Promise.all([
     getCurrentPlan(db, user.id),
     currentPosition(db, user.id),
     overCap(db, user.id),
+    totalXp(db, user.id),
+    passDays(db, user.id),
+    recentExercises(db, user.id, 5),
   ])
+  const streak = computeStreak(days, new Date().toISOString().slice(0, 10))
+  const level = levelFor(xpTotal)
 
   if (!current) {
     return (
@@ -65,6 +77,18 @@ async function RustlyDashboard({ user }: { user: RustlyUser }) {
   const moduleTitle = (id: string) => backbone.modules.find((m) => m.id === id)
   const positionModule = position ? moduleTitle(position.moduleId) : undefined
   const spentShare = budget.cap > 0 ? Math.min(1, budget.spent / budget.cap) : 1
+  const rows = backbone.modules.map((m) => {
+    const pm = planned.get(m.id)
+    const lessons = pm?.detail === "lessons" ? pm.lessons : []
+    return {
+      id: m.id,
+      number: m.number,
+      title: m.title,
+      boss: `Boss: ${m.boss.title}`,
+      done: lessons.filter((l) => done.has(l.id)).length,
+      total: lessons.length,
+    }
+  })
   const lastModule = backbone.modules[backbone.modules.length - 1]
 
   return (
@@ -103,38 +127,23 @@ async function RustlyDashboard({ user }: { user: RustlyUser }) {
       </section>
 
       <section className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <StreakChip current={streak.current} freezes={streak.freezes} />
+        </div>
+        <XpBar total={xpTotal} level={level} />
+      </section>
+
+      <section className="flex flex-col gap-3">
         <div className="flex items-baseline justify-between">
           <h2 className="r-label">Course · {backbone.track}</h2>
           <Link href="/rustly/plan" className="r-label hover:underline">
             Plan v{current.version} · Plan history
           </Link>
         </div>
-        <ol className="border-t border-[var(--r-rule)]">
-          {backbone.modules.map((m) => {
-            const pm = planned.get(m.id)
-            const lessons = pm?.detail === "lessons" ? pm.lessons : []
-            const finished = lessons.filter((l) => done.has(l.id)).length
-            const isCurrent = position?.moduleId === m.id
-            return (
-              <li key={m.id} className="border-b border-[var(--r-rule)]">
-                <Link
-                  href={`/rustly/learn/${m.id}`}
-                  className="flex items-baseline gap-4 py-3 no-underline hover:bg-[var(--r-tint)]"
-                  aria-current={isCurrent ? "step" : undefined}
-                >
-                  <span className="r-mono r-muted w-6 shrink-0 text-right text-sm">
-                    {String(m.number).padStart(2, "0")}
-                  </span>
-                  <span className={`flex-1 ${isCurrent ? "font-semibold" : ""}`}>{m.title}</span>
-                  <span className="r-mono r-muted text-sm">
-                    {lessons.length > 0 ? `${finished} / ${lessons.length} lessons` : "Planned later"}
-                  </span>
-                </Link>
-              </li>
-            )
-          })}
-        </ol>
+        <ModuleList modules={rows} currentId={position?.moduleId} />
       </section>
+
+      <RecentExercises items={recent} />
 
       <section className="flex flex-col gap-2">
         <div className="flex items-baseline justify-between">

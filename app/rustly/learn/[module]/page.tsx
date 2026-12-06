@@ -10,6 +10,7 @@ import { currentPosition, getCurrentPlan } from "@/lib/rustly/plan"
 import { overCap } from "@/lib/rustly/spend"
 import { getOrCreateThread, listNotes, loadMessages } from "@/lib/rustly/store"
 import type { TutorUIMessage } from "@/lib/rustly/tutor/agent"
+import { levelFor, totalXp } from "@/lib/rustly/xp"
 import { getViewer } from "@/lib/rustly/viewer"
 import { deleteNoteAction } from "./actions"
 
@@ -36,12 +37,13 @@ export default async function LearnPage({ params }: { params: Promise<{ module: 
 async function LearnChat({ user, mod, backbone }: { user: RustlyUser; mod: Module; backbone: Backbone }) {
   const db = await getDb()
   const thread = await getOrCreateThread(db, user.id, mod.id)
-  const [messages, plan, position, budget, notes, [latest]] = await Promise.all([
+  const [messages, plan, position, budget, notes, xpTotal, [latest]] = await Promise.all([
     loadMessages(db, user.id, thread.id),
     getCurrentPlan(db, user.id),
     currentPosition(db, user.id),
     overCap(db, user.id),
     listNotes(db, user.id),
+    totalXp(db, user.id),
     db
       .select({ at: max(chatMessage.createdAt) })
       .from(chatMessage)
@@ -76,6 +78,7 @@ async function LearnChat({ user, mod, backbone }: { user: RustlyUser; mod: Modul
         cap: budget.cap,
         over: budget.over,
         notes,
+        xp: { total: xpTotal, ...levelFor(xpTotal) },
       }}
       deleteNote={deleteNoteAction}
     />

@@ -1,5 +1,5 @@
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto"
-import { and, eq, sql } from "drizzle-orm"
+import { and, desc, eq, sql } from "drizzle-orm"
 import { strToU8, zipSync } from "fflate"
 import { z } from "zod"
 import type { Db } from "./db/client"
@@ -80,6 +80,24 @@ export async function getExercise(db: Db, userId: string, id: string): Promise<E
     .from(exercise)
     .where(and(eq(exercise.id, id), eq(exercise.userId, userId)))
   return row ?? null
+}
+
+export type RecentExercise = Pick<ExerciseRow, "id" | "number" | "title" | "kind" | "verification">
+
+/** The user's newest exercises (never the solution or files). */
+export async function recentExercises(db: Db, userId: string, limit: number): Promise<RecentExercise[]> {
+  return db
+    .select({
+      id: exercise.id,
+      number: exercise.number,
+      title: exercise.title,
+      kind: exercise.kind,
+      verification: exercise.verification,
+    })
+    .from(exercise)
+    .where(eq(exercise.userId, userId))
+    .orderBy(desc(exercise.number))
+    .limit(limit)
 }
 
 /** The project files under "<dir>/", zipped. */

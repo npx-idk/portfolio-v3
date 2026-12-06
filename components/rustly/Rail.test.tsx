@@ -8,6 +8,7 @@ const data: RailData = {
   cap: 1,
   over: false,
   notes: [],
+  xp: { total: 170, level: 2, name: "Cargo Cadet", floor: 100, next: 240 },
 }
 const noop = async () => {}
 
@@ -32,5 +33,16 @@ describe("Rail current lesson", () => {
       <Rail mascot="idle" data={data} deleteNote={noop} moduleId="getting-started" onStartLesson={() => {}} startDisabled />,
     )
     expect(html).toMatch(/<button[^>]*disabled[^>]*>Start this lesson/)
+  })
+})
+
+describe("Rail XP", () => {
+  it("shows the level name and an XP meter", () => {
+    const html = renderToStaticMarkup(
+      <Rail mascot="idle" data={data} deleteNote={noop} moduleId="getting-started" onStartLesson={() => {}} />,
+    )
+    expect(html).toContain("Cargo Cadet")
+    expect(html).toContain("170 / 240 XP")
+    expect(html).toContain('role="meter"')
   })
 })
