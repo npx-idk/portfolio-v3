@@ -147,8 +147,9 @@ async function makeExercise(
   db: Awaited<ReturnType<typeof setup>>,
   at: string,
   extra: Parameters<typeof exerciseInput>[0] = {},
+  moduleId: string | null = null,
 ): Promise<string> {
-  const { id } = await saveExercise(db, "u1", exerciseInput(extra), "verified")
+  const { id } = await saveExercise(db, "u1", exerciseInput(extra), "verified", { moduleId })
   await db.update(exercise).set({ createdAt: new Date(at) }).where(eq(exercise.id, id))
   return id
 }
@@ -243,12 +244,27 @@ describe("recordResult", () => {
     expect(await run(tools.recordResult, exerciseCall(id))).toMatchObject({ awarded: true, xp: 17, finalHintUsed: true })
   })
 
-  it("a boss exercise gets boss XP and a boss: ref", async () => {
+  it("a boss exercise gets boss XP and a boss:<moduleId> ref", async () => {
     const { db, tools } = await toolSetup()
-    const id = await makeExercise(db, "2026-12-06T12:00:00Z", { kind: "boss" })
+    const id = await makeExercise(db, "2026-12-06T12:00:00Z", { kind: "boss" }, "getting-started")
     await paste(db, "pass", "2026-12-06T13:00:00Z")
     expect(await run(tools.recordResult, exerciseCall(id, { kind: "boss" }))).toMatchObject({ xp: 160, kind: "boss" })
-    expect((await db.select().from(xpEvent))[0].ref).toBe(`boss:${id}`)
+    expect((await db.select().from(xpEvent))[0].ref).toBe("boss:getting-started")
+  })
+
+  it("a module's boss pays once: a second boss for the same module earns 0", async () => {
+    const { db, tools } = await toolSetup()
+    const first = await makeExercise(db, "2026-12-06T12:00:00Z", { kind: "boss" }, "getting-started")
+    await paste(db, "pass", "2026-12-06T12:30:00Z")
+    expect(await run(tools.recordResult, exerciseCall(first, { kind: "boss" }))).toMatchObject({ awarded: true, xp: 160 })
+    const second = await makeExercise(db, "2026-12-06T13:00:00Z", { kind: "boss" }, "getting-started")
+    await paste(db, "pass", "2026-12-06T13:30:00Z")
+    expect(await run(tools.recordResult, exerciseCall(second, { kind: "boss" }))).toMatchObject({ awarded: false, xp: 0 })
+    expect(await totalXp(db, "u1")).toBe(160)
+    // Another module's boss still pays.
+    const other = await makeExercise(db, "2026-12-06T14:00:00Z", { kind: "boss" }, "ownership")
+    await paste(db, "pass", "2026-12-06T14:30:00Z")
+    expect(await run(tools.recordResult, exerciseCall(other, { kind: "boss" }))).toMatchObject({ awarded: true, xp: 160 })
   })
 
   it("a shown solution records 0 XP under the ref, blocks a later award and keeps no streak", async () => {

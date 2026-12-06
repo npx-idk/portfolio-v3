@@ -6,7 +6,7 @@ import { loadBackbone } from "../backbone"
 import { createTestDb } from "../db/client"
 import { exercise, planProposal, planVersion, user } from "../db/schema"
 import { exerciseInput, SECRET_SOLUTION } from "../__fixtures__/exercise"
-import { getCurrentPlan, savePlanVersion, type Plan } from "../plan"
+import { completeLesson, getCurrentPlan, savePlanVersion, type Plan } from "../plan"
 import { changeKey, diffPlans, recordDeclined } from "../plan-change"
 import { pickModel, resolveModel } from "./agent"
 import { draftPlanApproval, planChangeApproval, tutorTools } from "./tools"
@@ -271,7 +271,7 @@ describe("createExercise", () => {
         status: 200,
       })) as unknown as typeof fetch
     const tools = tutorTools(ctx, backbone, { fetchImpl: failing })
-    const out = await run(tools.createExercise, exerciseInput())
+    const out = await run(tools.createExercise, exerciseInput({ lessonId: undefined }))
     expect(out).toMatchObject({ saved: false })
     expect((out as { problem: string }).problem).toContain("E0308")
     expect(await db.select().from(exercise)).toHaveLength(0)
@@ -280,7 +280,7 @@ describe("createExercise", () => {
   it("saves a verified exercise and returns neither the solution nor the hints", async () => {
     const { db, ctx } = await setup()
     const tools = tutorTools(ctx, backbone, { fetchImpl: passing })
-    const out = await run(tools.createExercise, exerciseInput())
+    const out = await run(tools.createExercise, exerciseInput({ lessonId: undefined }))
     expect(out).toMatchObject({
       saved: true,
       number: 1,
@@ -301,7 +301,7 @@ describe("createExercise", () => {
   it("saves an unverified exercise when the Playground is down", async () => {
     const { ctx } = await setup()
     const down = (async () => new Response("busy", { status: 503 })) as unknown as typeof fetch
-    const out = await run(tutorTools(ctx, backbone, { fetchImpl: down }).createExercise, exerciseInput())
+    const out = await run(tutorTools(ctx, backbone, { fetchImpl: down }).createExercise, exerciseInput({ lessonId: undefined }))
     expect(out).toMatchObject({ saved: true, verification: "unverified" })
   })
 
@@ -311,15 +311,107 @@ describe("createExercise", () => {
       new Response(JSON.stringify({ success: false, stdout: "", stderr: "error" }), { status: 200 }),
     )
     const tools = tutorTools(ctx, backbone, { fetchImpl: failing as unknown as typeof fetch })
-    await run(tools.createExercise, exerciseInput())
-    await run(tools.createExercise, exerciseInput())
-    const third = await run(tools.createExercise, exerciseInput())
+    await run(tools.createExercise, exerciseInput({ lessonId: undefined }))
+    await run(tools.createExercise, exerciseInput({ lessonId: undefined }))
+    const third = await run(tools.createExercise, exerciseInput({ lessonId: undefined }))
     expect(third).toEqual({
       saved: false,
       problem: "Too many attempts this turn; explain the exercise idea and try again next turn.",
     })
     expect(failing).toHaveBeenCalledTimes(2)
     expect(await db.select().from(exercise)).toHaveLength(0)
+  })
+
+  describe("lessonId", () => {
+    it("refuses a lessonId that isn't in the learner's current plan, before the Playground", async () => {
+      const { db, ctx } = await setup()
+      const fetchImpl = vi.fn(passing)
+      const tools = tutorTools(ctx, backbone, { fetchImpl: fetchImpl as unknown as typeof fetch })
+      // No plan yet: any lessonId is unknown.
+      expect(await run(tools.createExercise, exerciseInput({ lessonId: "getting-started-1" }))).toEqual({
+        saved: false,
+        problem: expect.stringContaining('Unknown lessonId "getting-started-1"'),
+      })
+      await savePlanVersion(db, "u1", makePlan(), "first plan", backbone)
+      expect(await run(tools.createExercise, exerciseInput({ lessonId: "ownership-1" }))).toEqual({
+        saved: false,
+        problem: expect.stringContaining('Unknown lessonId "ownership-1"'),
+      })
+      expect(fetchImpl).not.toHaveBeenCalled()
+      expect(await db.select().from(exercise)).toHaveLength(0)
+    })
+
+    it("defaults an omitted lessonId to the current lesson", async () => {
+      const { db, ctx } = await setup()
+      await savePlanVersion(db, "u1", makePlan(), "first plan", backbone)
+      const tools = tutorTools(ctx, backbone, { fetchImpl: passing })
+      expect(await run(tools.createExercise, exerciseInput({ lessonId: undefined }))).toMatchObject({ saved: true })
+      const [row] = await db.select().from(exercise)
+      expect(row.lessonId).toBe("getting-started-1")
+    })
+
+    it("keeps a lessonId from the plan, and saves null without a plan", async () => {
+      const { db, ctx } = await setup()
+      const tools = tutorTools(ctx, backbone, { fetchImpl: passing })
+      expect(await run(tools.createExercise, exerciseInput({ lessonId: undefined }))).toMatchObject({ saved: true })
+      await savePlanVersion(db, "u1", makePlan(), "first plan", backbone)
+      const later = tutorTools(ctx, backbone, { fetchImpl: passing })
+      const second = backbone.modules[1].id + "-1"
+      expect(await run(later.createExercise, exerciseInput({ lessonId: second }))).toMatchObject({ saved: true })
+      const rows = await db.select().from(exercise).orderBy(exercise.number)
+      expect(rows.map((r) => r.lessonId)).toEqual([null, second])
+    })
+  })
+
+  describe("boss", () => {
+    const moduleLesson = "getting-started-1"
+
+    it("is refused until every lesson of the thread's module is done", async () => {
+      const { db, ctx } = await setup()
+      await savePlanVersion(db, "u1", makePlan(), "first plan", backbone)
+      const fetchImpl = vi.fn(passing)
+      const tools = tutorTools(ctx, backbone, { fetchImpl: fetchImpl as unknown as typeof fetch })
+      expect(await run(tools.createExercise, exerciseInput({ lessonId: undefined, kind: "boss" }))).toEqual({
+        saved: false,
+        problem: "Boss unlocks when the module's lessons are done.",
+      })
+      expect(fetchImpl).not.toHaveBeenCalled()
+      expect(await db.select().from(exercise)).toHaveLength(0)
+    })
+
+    it("is refused without a plan, or in a module with no lessons yet", async () => {
+      const { db, ctx } = await setup()
+      const boss = exerciseInput({ lessonId: undefined, kind: "boss" })
+      expect(await run(tutorTools(ctx, backbone, { fetchImpl: passing }).createExercise, boss)).toMatchObject({
+        saved: false,
+        problem: "Boss unlocks when the module's lessons are done.",
+      })
+      await savePlanVersion(db, "u1", makePlan(), "first plan", backbone)
+      const outline = { ...ctx, moduleId: backbone.modules[5].id }
+      expect(await run(tutorTools(outline, backbone, { fetchImpl: passing }).createExercise, boss)).toMatchObject({
+        saved: false,
+        problem: "Boss unlocks when the module's lessons are done.",
+      })
+    })
+
+    it("is created once the module's lessons are done, tagged with the module", async () => {
+      const { db, ctx } = await setup()
+      await savePlanVersion(db, "u1", makePlan(), "first plan", backbone)
+      await completeLesson(db, "u1", moduleLesson)
+      const tools = tutorTools(ctx, backbone, { fetchImpl: passing })
+      expect(await run(tools.createExercise, exerciseInput({ lessonId: undefined, kind: "boss" }))).toMatchObject({
+        saved: true,
+        kind: "boss",
+      })
+      const [row] = await db.select().from(exercise)
+      expect(row.moduleId).toBe("getting-started")
+    })
+  })
+
+  it("tags every exercise with the thread's module", async () => {
+    const { db, ctx } = await setup()
+    await run(tutorTools(ctx, backbone, { fetchImpl: passing }).createExercise, exerciseInput({ lessonId: undefined }))
+    expect((await db.select().from(exercise))[0].moduleId).toBe("getting-started")
   })
 
   it("is not gated by an approval", () => {

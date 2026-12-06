@@ -642,7 +642,7 @@ describe("POST /api/rustly/tutor — createExercise", () => {
   })
 
   function exerciseModel() {
-    const json = JSON.stringify(exerciseInput())
+    const json = JSON.stringify(exerciseInput({ lessonId: undefined }))
     let call = 0
     return new MockLanguageModelV4({
       doStream: async () => {

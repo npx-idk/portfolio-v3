@@ -1,0 +1,1 @@
+ALTER TABLE "exercise" ADD COLUMN "module_id" text;

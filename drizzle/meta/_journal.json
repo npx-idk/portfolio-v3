@@ -50,6 +50,13 @@
       "when": 1796534000252,
       "tag": "0006_round_albert_cleary",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796536742696,
+      "tag": "0007_hesitant_nemesis",
+      "breakpoints": true
     }
   ]
 }

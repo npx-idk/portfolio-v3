@@ -53,6 +53,7 @@ export async function saveExercise(
   userId: string,
   input: ExerciseInput,
   verification: Verification,
+  { moduleId = null }: { moduleId?: string | null } = {},
 ): Promise<{ id: string; number: number; dir: string }> {
   const id = randomUUID()
   const [row] = await db
@@ -61,6 +62,7 @@ export async function saveExercise(
       id,
       userId,
       lessonId: input.lessonId ?? null,
+      moduleId,
       slug: input.slug,
       title: input.title,
       kind: input.kind,

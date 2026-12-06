@@ -199,6 +199,8 @@ export const exercise = pgTable(
     id: text("id").primaryKey(),
     userId: userId(),
     lessonId: text("lesson_id"),
+    // The chat thread's module it was created in; a boss pays once per module.
+    moduleId: text("module_id"),
     slug: text("slug").notNull(),
     title: text("title").notNull(),
     kind: text("kind", { enum: ["fix", "implement", "predict", "refactor", "boss"] }).notNull(),

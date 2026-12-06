@@ -174,7 +174,8 @@ export async function recordResult(
   const ex = await getExercise(db, userId, input.exerciseId)
   if (!ex) return no("No such exercise for this learner.")
   const kind: ResultKind = ex.kind === "boss" ? "boss" : "exercise"
-  const ref = `${kind}:${ex.id}`
+  // A module's boss pays once, however many boss exercises it gets.
+  const ref = kind === "boss" && ex.moduleId ? `boss:${ex.moduleId}` : `${kind}:${ex.id}`
 
   if (input.solutionShown) {
     await awardXp(db, userId, { amount: 0, reason: `${kind} · solution shown`, ref })

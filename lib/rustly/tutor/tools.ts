@@ -40,6 +40,31 @@ const draftPlanInput = z.object({
   reason: z.string().min(1).describe("One line on why this plan fits the learner"),
 })
 
+export const BOSS_LOCKED = "Boss unlocks when the module's lessons are done."
+
+/**
+ * The lessonId to save with a new exercise: one from the current plan, or,
+ * when omitted, the current lesson (null without a plan). A boss needs every
+ * lesson of the thread's module in the plan done. Returns a problem otherwise.
+ */
+async function checkExercise(
+  ctx: TutorContext,
+  input: { lessonId?: string; kind: string },
+): Promise<{ ok: true; lessonId: string | undefined } | { ok: false; problem: string }> {
+  const current = await getCurrentPlan(ctx.db, ctx.userId)
+  const lessons = current?.plan.modules.flatMap((m) => m.lessons) ?? []
+  if (input.lessonId !== undefined && !lessons.some((l) => l.id === input.lessonId)) {
+    return { ok: false, problem: `Unknown lessonId "${input.lessonId}": use a lesson id from the learner's current plan.` }
+  }
+  if (input.kind === "boss") {
+    const own = current?.plan.modules.find((m) => m.moduleId === ctx.moduleId)?.lessons ?? []
+    const done = new Set(await completedLessonIds(ctx.db, ctx.userId))
+    if (own.length === 0 || !own.every((l) => done.has(l.id))) return { ok: false, problem: BOSS_LOCKED }
+  }
+  const lessonId = input.lessonId ?? (current ? (await currentPosition(ctx.db, ctx.userId))?.lesson.id : undefined)
+  return { ok: true, lessonId }
+}
+
 export const ALREADY_PLANNED = "The learner already has a plan: use proposePlanChange to change it."
 
 /**
@@ -221,13 +246,16 @@ export function tutorTools(ctx: TutorContext, backbone: Backbone = loadBackbone(
       description:
         "Create one exercise for the current lesson as a small cargo project (std only) the learner downloads and runs with `cargo test`. The solution is checked on the Rust Playground first and never shown to the learner. Returns problem (the Playground output) if the solution doesn't pass: fix the exercise and call it again. Otherwise the learner sees the exercise card.",
       inputSchema: ExerciseInputSchema,
-      execute: async (input) => {
+      execute: async (raw) => {
+        const checked = await checkExercise(ctx, raw)
+        if (!checked.ok) return { saved: false as const, problem: checked.problem }
+        const input = { ...raw, lessonId: checked.lessonId }
         exerciseCalls += 1
         if (exerciseCalls > MAX_EXERCISE_CALLS) return { saved: false as const, problem: TOO_MANY_EXERCISE_CALLS }
         const check = await verifySolution(input.solution, input.tests, opts.fetchImpl)
         if (check.status === "failed") return { saved: false as const, problem: check.output ?? "The tests did not pass." }
         const verification = check.status === "verified" ? ("verified" as const) : ("unverified" as const)
-        const { id, number, dir } = await saveExercise(db, userId, input, verification)
+        const { id, number, dir } = await saveExercise(db, userId, input, verification, { moduleId: ctx.moduleId })
         return {
           saved: true as const,
           id,
