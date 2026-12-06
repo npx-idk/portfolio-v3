@@ -9,6 +9,7 @@ import { loadBackbone } from "@/lib/rustly/backbone"
 import { getDb } from "@/lib/rustly/db/client"
 import { lessonProgress } from "@/lib/rustly/db/schema"
 import { currentPosition, getCurrentPlan } from "@/lib/rustly/plan"
+import CourseHeader from "@/components/rustly/CourseHeader"
 import ModuleList from "@/components/rustly/ModuleList"
 import RecentExercises from "@/components/rustly/RecentExercises"
 import StreakChip from "@/components/rustly/StreakChip"
@@ -146,20 +147,7 @@ async function RustlyDashboard({ user }: { user: RustlyUser }) {
       </section>
 
       <section className="flex flex-col gap-3">
-        <div className="flex items-baseline justify-between">
-          <h2 className="r-label">Course · {backbone.track}</h2>
-          <span className="flex gap-4">
-            <Link href="/rustly/map" className="r-label hover:underline">
-              Skill map
-            </Link>
-            <Link href="/rustly/plan" className="r-label hover:underline">
-              Plan v{current.version} · Plan history
-            </Link>
-            <Link href="/rustly/settings" className="r-label hover:underline">
-              Settings
-            </Link>
-          </span>
-        </div>
+        <CourseHeader track={backbone.track} version={current.version} />
         <ModuleList modules={rows} currentId={position?.moduleId} />
       </section>
 
@@ -170,7 +158,8 @@ async function RustlyDashboard({ user }: { user: RustlyUser }) {
             <li
               key={b.id}
               className={`r-mono r-badge ${b.earnedAt ? "r-badge-earned" : "r-badge-unearned"}`}
-              aria-label={`${b.name}, ${b.earnedAt ? "earned" : "not earned yet"}`}
+              title={b.hint}
+              aria-label={`${b.name}, ${b.earnedAt ? "earned" : `not earned yet. ${b.hint}`}`}
             >
               {b.name}
             </li>

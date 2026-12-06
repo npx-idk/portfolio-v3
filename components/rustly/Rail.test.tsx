@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vitest"
-import Rail, { NoteCount, NoteRow, PhoneRail, type RailData } from "./Rail"
+import Rail, { closeFirst, NoteCount, NoteRow, PhoneRail, type RailData } from "./Rail"
 
 const data: RailData = {
   lesson: { title: "Hello, Cargo", minutes: 20, moduleId: "getting-started", moduleLabel: "Module 1" },
@@ -175,5 +175,36 @@ describe("PhoneRail", () => {
     expect(inside).toContain("a note")
     expect(inside).not.toContain('data-state="idle"')
     expect(inside).not.toContain("<svg")
+  })
+})
+
+describe("PhoneRail closes after Start (fix 12)", () => {
+  it("closeFirst closes the disclosure, then runs the action", () => {
+    const details = { open: true }
+    const calls: boolean[] = []
+    const run = closeFirst(() => (details.open = false), () => calls.push(details.open))
+    run()
+    expect(details.open).toBe(false)
+    expect(calls).toEqual([false])
+  })
+
+  it("closeFirst keeps a missing action missing", () => {
+    expect(closeFirst(() => {}, undefined)).toBeUndefined()
+  })
+
+  it("PhoneRail still offers both buttons", () => {
+    const html = renderToStaticMarkup(
+      <PhoneRail
+        mascot="idle"
+        data={{ ...data, reviewDue: true }}
+        deleteNote={noop} addNote={add} updateNote={update}
+        moduleId="getting-started"
+        onStartLesson={() => {}}
+        onStartReview={() => {}}
+      />,
+    )
+    expect(html).toContain("<details")
+    expect(html).toContain("Start this lesson")
+    expect(html).toContain("Start a review")
   })
 })

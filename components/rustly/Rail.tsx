@@ -372,16 +372,39 @@ export default function Rail({
   )
 }
 
+/** An action that first closes the disclosure (so the chat gets the room back); a missing action stays missing. */
+export function closeFirst(close: () => void, action: () => void): () => void
+export function closeFirst(close: () => void, action: (() => void) | undefined): (() => void) | undefined
+export function closeFirst(close: () => void, action: (() => void) | undefined): (() => void) | undefined {
+  if (!action) return undefined
+  return () => {
+    close()
+    action()
+  }
+}
+
 /**
  * Below lg the rail's column is hidden: the same content (without the big
  * mascot) in a disclosure, collapsed by default so the chat keeps the room.
+ * "Start this lesson" and "Start a review" close it again.
  */
 export function PhoneRail(props: Omit<RailProps, "showMascot">) {
+  const [open, setOpen] = useState(false)
+  const close = () => setOpen(false)
   return (
-    <details className="r-phone-rail border-y border-[var(--r-rule)]">
+    <details
+      open={open}
+      onToggle={(e) => setOpen(e.currentTarget.open)}
+      className="r-phone-rail border-y border-[var(--r-rule)]"
+    >
       <summary className="r-label py-2">Lesson, review and notes</summary>
       <div className="max-h-[60vh] overflow-y-auto pb-4">
-        <Rail {...props} showMascot={false} />
+        <Rail
+          {...props}
+          showMascot={false}
+          onStartLesson={closeFirst(close, props.onStartLesson)}
+          onStartReview={closeFirst(close, props.onStartReview)}
+        />
       </div>
     </details>
   )
