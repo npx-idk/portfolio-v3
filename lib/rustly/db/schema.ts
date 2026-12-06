@@ -134,7 +134,7 @@ export const attempt = pgTable("attempt", {
   id: text("id").primaryKey(),
   userId: userId(),
   lessonId: text("lesson_id"),
-  source: text("source", { enum: ["paste"] }).notNull().default("paste"),
+  source: text("source", { enum: ["paste", "cli"] }).notNull().default("paste"),
   status: text("status", { enum: ["pass", "fail", "compile_error"] }).notNull(),
   summary: jsonb("summary"),
   raw: text("raw"),
@@ -280,4 +280,20 @@ export const codeReview = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index("code_review_user_created_idx").on(t.userId, t.createdAt)],
+)
+
+// Personal tokens for the rf CLI. Only the SHA-256 hash of a token is kept:
+// the token itself is shown once, when it is created.
+export const cliToken = pgTable(
+  "cli_token",
+  {
+    id: text("id").primaryKey(),
+    userId: userId(),
+    name: text("name").notNull(),
+    tokenHash: text("token_hash").notNull().unique(),
+    createdAt: createdAt(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  },
+  (t) => [index("cli_token_user_idx").on(t.userId)],
 )

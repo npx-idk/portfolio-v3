@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest"
 import { loadBackbone } from "./backbone"
 import { parseCargoOutput } from "./cargo-output"
 import { createTestDb } from "./db/client"
-import { user } from "./db/schema"
+import { attempt, user } from "./db/schema"
 import { completeLesson, savePlanVersion, type Plan } from "./plan"
 import { addNote, deleteNote, getProgress, listNotes, recentAttempts, saveAttempt, updateNote } from "./store"
 
@@ -58,6 +58,15 @@ describe("attempts", () => {
     expect(err.codes).toEqual(["E0382"])
     expect(list[0].createdAt.getTime()).toBeGreaterThanOrEqual(list[1].createdAt.getTime())
     expect(await recentAttempts(db, "b")).toEqual([])
+  })
+
+  it("records the source: paste by default, cli when given", async () => {
+    const db = await setup()
+    const result = parseCargoOutput(raw)
+    await saveAttempt(db, "a", { lessonId: null, result, raw })
+    await saveAttempt(db, "a", { lessonId: null, result, raw, source: "cli" })
+    const rows = await db.select({ source: attempt.source }).from(attempt).orderBy(attempt.createdAt)
+    expect(rows.map((r) => r.source).sort()).toEqual(["cli", "paste"])
   })
 
   it("stores unknown results as fail and caps raw", async () => {

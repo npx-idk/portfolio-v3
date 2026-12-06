@@ -23,7 +23,7 @@ export type RecentAttempt = {
 export async function saveAttempt(
   db: Db,
   userId: string,
-  input: { lessonId: string | null; result: CargoResult; raw: string },
+  input: { lessonId: string | null; result: CargoResult; raw: string; source?: "paste" | "cli" },
 ): Promise<string> {
   const id = randomUUID()
   const status = input.result.status === "unknown" ? "fail" : input.result.status
@@ -31,7 +31,7 @@ export async function saveAttempt(
     id,
     userId,
     lessonId: input.lessonId,
-    source: "paste",
+    source: input.source ?? "paste",
     status,
     summary: input.result,
     // First 30k + last 10k characters: keeps the closing summary of a long paste.

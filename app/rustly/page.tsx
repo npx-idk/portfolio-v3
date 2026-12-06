@@ -71,6 +71,9 @@ async function RustlyDashboard({ user }: { user: RustlyUser }) {
             Start planning
           </Link>
         </div>
+        <Link href="/rustly/settings" className="r-label hover:underline">
+          Settings
+        </Link>
       </main>
     )
   }
@@ -151,6 +154,9 @@ async function RustlyDashboard({ user }: { user: RustlyUser }) {
             </Link>
             <Link href="/rustly/plan" className="r-label hover:underline">
               Plan v{current.version} · Plan history
+            </Link>
+            <Link href="/rustly/settings" className="r-label hover:underline">
+              Settings
             </Link>
           </span>
         </div>

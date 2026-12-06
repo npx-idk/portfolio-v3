@@ -1,0 +1,33 @@
+"use server"
+
+import { revalidatePath } from "next/cache"
+import { getUser } from "@/lib/rustly/auth"
+import { createToken, revokeToken, TOKEN_NAME_MAX } from "@/lib/rustly/cli-token"
+import { getDb } from "@/lib/rustly/db/client"
+
+/** Creates a CLI token for the signed-in learner. The token is returned once and never again. */
+export async function createTokenAction(
+  name: string,
+): Promise<{ ok: true; id: string; token: string } | { ok: false; error: string }> {
+  const user = await getUser()
+  if (!user) return { ok: false, error: "Sign in to create a token." }
+  if (typeof name !== "string" || name.length > TOKEN_NAME_MAX * 4) {
+    return { ok: false, error: `Use a name of 1 to ${TOKEN_NAME_MAX} characters.` }
+  }
+  try {
+    const created = await createToken(await getDb(), user.id, name)
+    revalidatePath("/rustly/settings")
+    return { ok: true, ...created }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "Couldn't create a token." }
+  }
+}
+
+/** Revokes one of the signed-in learner's tokens; another user's id is a no-op. */
+export async function revokeTokenAction(id: string): Promise<void> {
+  const user = await getUser()
+  if (!user) return
+  if (typeof id !== "string" || id.length === 0 || id.length > 100) return
+  await revokeToken(await getDb(), user.id, id)
+  revalidatePath("/rustly/settings")
+}

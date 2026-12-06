@@ -77,6 +77,28 @@ To remove someone, delete their email from the list and redeploy. Their access e
 - Rebuild the corpus (compiler error index and book chunks in `rustly/`): `pnpm corpus:build`. It needs `git` and network access.
 - Run checks: `pnpm test` and `npx tsc --noEmit`.
 
+## CLI API
+
+The future `rf` CLI talks to Rustly with a personal token, not a session cookie. Create one at `/rustly/settings` (it is shown once; only its SHA-256 hash is stored), keep it in an environment variable such as `RUSTLY_TOKEN`, and revoke it there when you no longer need it. Each user can have up to 5 active tokens. Every response is JSON with `cache-control: no-store` (except the zip), and a missing, unknown or revoked token gets a 401.
+
+Current lesson and newest exercise:
+
+```sh
+curl -fsS https://<your-domain>/api/rustly/cli/status -H "Authorization: Bearer $RUSTLY_TOKEN"
+```
+
+Download an exercise as a zip (404 if it isn't yours):
+
+```sh
+curl -fsS https://<your-domain>/api/rustly/cli/exercises/<exercise-id> -H "Authorization: Bearer $RUSTLY_TOKEN" -o ex.zip
+```
+
+Send `cargo test` output as an attempt on the current lesson (at most 200 KB; returns `{ status, summary }`):
+
+```sh
+cargo test 2>&1 | jq -Rs '{output: .}' | curl -fsS -X POST https://<your-domain>/api/rustly/cli/attempts -H "Authorization: Bearer $RUSTLY_TOKEN" -H "content-type: application/json" --data-binary @-
+```
+
 ## First-run checklist
 
 Do this once, after the credentials are in place. It needs a real GitHub login and a live model, so it has not been run for you.

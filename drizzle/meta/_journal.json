@@ -71,6 +71,13 @@
       "when": 1796566924974,
       "tag": "0009_nosy_anthem",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796567457025,
+      "tag": "0010_bitter_mother_askani",
+      "breakpoints": true
     }
   ]
 }
