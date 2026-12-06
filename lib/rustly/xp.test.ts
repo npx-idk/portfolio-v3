@@ -244,6 +244,25 @@ describe("recordResult", () => {
     expect(await run(tools.recordResult, exerciseCall(id))).toMatchObject({ awarded: true, xp: 17, finalHintUsed: true })
   })
 
+  it("writes the detail column: first-try, passed, final-hint, solution-shown", async () => {
+    const { db, tools, id } = await toolSetup()
+    await paste(db, "pass", "2026-12-06T10:10:00Z")
+    await run(tools.recordResult, exerciseCall(id))
+    const b = await makeExercise(db, "2026-12-06T10:20:00Z")
+    await paste(db, "fail", "2026-12-06T10:21:00Z")
+    await paste(db, "pass", "2026-12-06T10:22:00Z")
+    await run(tools.recordResult, exerciseCall(b))
+    const c = await makeExercise(db, "2026-12-06T10:30:00Z")
+    await db.insert(hintEvent).values({ id: "hc", userId: "u1", exerciseId: c, level: 3 })
+    await paste(db, "pass", "2026-12-06T10:31:00Z")
+    await run(tools.recordResult, exerciseCall(c))
+    const d = await makeExercise(db, "2026-12-06T10:40:00Z")
+    await run(tools.recordResult, exerciseCall(d, { solutionShown: true }))
+    const rows = await db.select({ ref: xpEvent.ref, detail: xpEvent.detail }).from(xpEvent)
+    const detail = (x: string) => rows.find((r) => r.ref === `exercise:${x}`)?.detail
+    expect([detail(id), detail(b), detail(c), detail(d)]).toEqual(["first-try", "passed", "final-hint", "solution-shown"])
+  })
+
   it("a boss exercise gets boss XP and a boss:<moduleId> ref", async () => {
     const { db, tools } = await toolSetup()
     const id = await makeExercise(db, "2026-12-06T12:00:00Z", { kind: "boss" }, "getting-started")

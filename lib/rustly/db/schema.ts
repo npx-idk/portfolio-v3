@@ -242,7 +242,26 @@ export const xpEvent = pgTable(
     amount: integer("amount").notNull(),
     reason: text("reason").notNull(),
     ref: text("ref").notNull(),
+    // How an exercise or boss was passed, for mastery weights: "first-try",
+    // "passed", "final-hint" or "solution-shown". Null for checks and for rows
+    // written before it existed (mastery then reads the amount).
+    detail: text("detail", { enum: ["first-try", "passed", "final-hint", "solution-shown"] }),
     createdAt: createdAt(),
   },
   (t) => [unique("xp_event_user_ref_unique").on(t.userId, t.ref)],
+)
+
+// One row per review answer. At most one row per concept per UTC day is
+// counted (counted = true); later ones are stored but don't move mastery.
+export const reviewEvent = pgTable(
+  "review_event",
+  {
+    id: text("id").primaryKey(),
+    userId: userId(),
+    conceptId: text("concept_id").notNull(),
+    correct: boolean("correct").notNull(),
+    counted: boolean("counted").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("review_event_user_concept_idx").on(t.userId, t.conceptId)],
 )

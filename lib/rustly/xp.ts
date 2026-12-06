@@ -61,15 +61,18 @@ export function xpFor(result: {
   return xp
 }
 
+/** How an exercise or boss was passed; stored on xp_event.detail for mastery weights. */
+export type XpDetail = "first-try" | "passed" | "final-hint" | "solution-shown"
+
 /** Insert ... on conflict (user_id, ref) do nothing: each ref earns XP once. */
 export async function awardXp(
   db: Db,
   userId: string,
-  { amount, reason, ref }: { amount: number; reason: string; ref: string },
+  { amount, reason, ref, detail = null }: { amount: number; reason: string; ref: string; detail?: XpDetail | null },
 ): Promise<{ awarded: boolean }> {
   const rows = await db
     .insert(xpEvent)
-    .values({ id: randomUUID(), userId, amount, reason, ref })
+    .values({ id: randomUUID(), userId, amount, reason, ref, detail })
     .onConflictDoNothing({ target: [xpEvent.userId, xpEvent.ref] })
     .returning({ id: xpEvent.id })
   return { awarded: rows.length > 0 }
@@ -178,7 +181,7 @@ export async function recordResult(
   const ref = kind === "boss" && ex.moduleId ? `boss:${ex.moduleId}` : `${kind}:${ex.id}`
 
   if (input.solutionShown) {
-    await awardXp(db, userId, { amount: 0, reason: `${kind} · solution shown`, ref })
+    await awardXp(db, userId, { amount: 0, reason: `${kind} · solution shown`, ref, detail: "solution-shown" })
     return {
       awarded: false,
       xp: 0,
@@ -217,7 +220,8 @@ export async function recordResult(
     .limit(1)
   const finalHintUsed = !!final
   const amount = xpFor({ kind, passed: true, firstTry, finalHintUsed, solutionShown: false })
-  const { awarded } = await awardXp(db, userId, { amount, reason: resultLabel(kind, firstTry, finalHintUsed), ref })
+  const detail: XpDetail = finalHintUsed ? "final-hint" : firstTry ? "first-try" : "passed"
+  const { awarded } = await awardXp(db, userId, { amount, reason: resultLabel(kind, firstTry, finalHintUsed), ref, detail })
   const after = { kind, firstTry, finalHintUsed, ...(await standing(db, userId, now)) }
   return awarded
     ? { ...after, awarded: true, xp: amount }

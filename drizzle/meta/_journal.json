@@ -57,6 +57,13 @@
       "when": 1796536742696,
       "tag": "0007_hesitant_nemesis",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796537968966,
+      "tag": "0008_magical_ultimatum",
+      "breakpoints": true
     }
   ]
 }
