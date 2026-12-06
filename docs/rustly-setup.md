@@ -79,7 +79,7 @@ To remove someone, delete their email from the list and redeploy. Their access e
 
 ## CLI API
 
-The future `rf` CLI talks to Rustly with a personal token, not a session cookie. Create one at `/rustly/settings` (it is shown once; only its SHA-256 hash is stored), keep it in an environment variable such as `RUSTLY_TOKEN`, and revoke it there when you no longer need it. Each user can have up to 5 active tokens. Every response is JSON with `cache-control: no-store` (except the zip), and a missing, unknown or revoked token gets a 401.
+The future `rf` CLI talks to Rustly with a personal token, not a session cookie. Create one at `/rustly/settings` (it is shown once; only its SHA-256 hash is stored), keep it in an environment variable such as `RUSTLY_TOKEN`, and revoke it there when you no longer need it. Each user can have up to 5 active tokens. Every response is JSON with `cache-control: no-store` (except the zip), and a missing, unknown or revoked token gets a 401, as does a token whose user has been removed from `RUSTLY_ALLOWED_EMAILS`.
 
 Current lesson and newest exercise:
 
@@ -98,6 +98,8 @@ Send `cargo test` output as an attempt on the current lesson (at most 200 KB; re
 ```sh
 cargo test 2>&1 | jq -Rs '{output: .}' | curl -fsS -X POST https://<your-domain>/api/rustly/cli/attempts -H "Authorization: Bearer $RUSTLY_TOKEN" -H "content-type: application/json" --data-binary @-
 ```
+
+Badges: "Clippy clean" is earned from a passing paste (in the chat or through this API) that includes the `cargo clippy` command line and has no `warning:` lines, so send the whole `cargo clippy` run, command line included.
 
 ## First-run checklist
 

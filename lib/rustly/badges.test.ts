@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import { badges } from "./badges"
 import { createTestDb } from "./db/client"
 import { attempt, codeReview, exercise, user, xpEvent } from "./db/schema"
@@ -84,6 +84,37 @@ describe("badges", () => {
     expect(byId(await badges(db, "u2", NOW), "clippy-clean").earnedAt).toBeNull()
   })
 
+  it("clippy clean is found in SQL with limit 1: raw attempts are never all loaded (fix 8)", async () => {
+    const db = await setup()
+    await db.insert(attempt).values(
+      Array.from({ length: 20 }, (_, i) => ({
+        id: `p${i}`,
+        userId: "u1",
+        status: "pass" as const,
+        raw: i === 15 ? "$ cargo clippy\n    Finished dev\n" : `test result: ok ${i}\n   warning: unused\n`,
+        createdAt: new Date(Date.UTC(2026, 11, 1, i)),
+      })),
+    )
+    const client = (db as unknown as { $client: { query: (...a: unknown[]) => Promise<{ rows: unknown[] }> } }).$client
+    const spy = vi.spyOn(client, "query")
+    expect(byId(await badges(db, "u1", NOW), "clippy-clean").earnedAt).toEqual(new Date(Date.UTC(2026, 11, 1, 15)))
+    const rawQueries = spy.mock.calls.map((c) => String(c[0])).filter((q) => /"raw"/.test(q))
+    expect(rawQueries.length).toBeGreaterThan(0)
+    expect(rawQueries.every((q) => /limit/i.test(q))).toBe(true)
+    // At most one attempt's row came back from those queries.
+    const rows = await Promise.all(
+      spy.mock.calls.map((c, i) => (/"raw"/.test(String(c[0])) ? spy.mock.results[i].value : { rows: [] })),
+    )
+    expect(rows.reduce((n, r) => n + (r as { rows: unknown[] }).rows.length, 0)).toBeLessThanOrEqual(1)
+    spy.mockRestore()
+  })
+
+  it("the Clippy clean hint says to include the cargo clippy command line in the paste (fix 8)", async () => {
+    const list = await badges(await setup(), "u1", NOW)
+    expect(byId(list, "clippy-clean").hint).toMatch(/`?cargo clippy`? command line/)
+    expect(list.every((b) => typeof b.hint === "string" && b.hint.length > 0)).toBe(true)
+  })
+
   it("zero clones is not earned until code review exists", async () => {
     const db = await setup()
     expect(byId(await badges(db, "u1", NOW), "zero-clones").earnedAt).toBeNull()
@@ -103,13 +134,13 @@ describe("badges", () => {
       hints: [],
       verification: "verified" as const,
     })
-    const review = (id: string, userId: string, exerciseId: string | null, clones: number, at: string) => ({
+    const review = (id: string, userId: string, exerciseId: string | null, clones: number, at: string, lines = 10) => ({
       id,
       userId,
       exerciseId,
       clones,
       unwraps: 0,
-      lines: 10,
+      lines,
       createdAt: new Date(at),
     })
     const xp = (id: string, userId: string, ref: string, amount = 25) => ({ id, userId, amount, reason: "exercise", ref })
@@ -143,6 +174,16 @@ describe("badges", () => {
         review("r2", "u1", null, 0, "2026-12-02T11:00:00Z"),
       ])
       expect(await zero(db)).toBeNull()
+    })
+
+    it("needs at least 5 lines of code (fix 9)", async () => {
+      const db = await setup()
+      await db.insert(exercise).values(ex("e4", "u1", "ownership-borrowing"))
+      await db.insert(xpEvent).values(xp("x1", "u1", "exercise:e4"))
+      await db.insert(codeReview).values(review("r1", "u1", "e4", 0, "2026-12-02T10:00:00Z", 4))
+      expect(await zero(db)).toBeNull()
+      await db.insert(codeReview).values(review("r2", "u1", "e4", 0, "2026-12-03T10:00:00Z", 5))
+      expect(await zero(db)).toEqual(new Date("2026-12-03T10:00:00Z"))
     })
 
     it("is earned at the earliest qualifying review", async () => {
