@@ -213,3 +213,19 @@ export const exercise = pgTable(
   },
   (t) => [index("exercise_user_created_idx").on(t.userId, t.createdAt)],
 )
+
+// One row per revealed hint level. The unique index makes a repeated reveal
+// of the same level a no-op, so parallel calls can never skip a level.
+export const hintEvent = pgTable(
+  "hint_event",
+  {
+    id: text("id").primaryKey(),
+    userId: userId(),
+    exerciseId: text("exercise_id")
+      .notNull()
+      .references(() => exercise.id, { onDelete: "cascade" }),
+    level: integer("level").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [unique("hint_event_exercise_level_unique").on(t.exerciseId, t.level)],
+)

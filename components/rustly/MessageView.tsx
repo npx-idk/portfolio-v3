@@ -15,6 +15,7 @@ import type { Plan } from "@/lib/rustly/plan"
 import type { TutorUIMessage } from "@/lib/rustly/tutor/agent"
 import { NOT_RUN } from "@/lib/rustly/tutor/history"
 import ExerciseCard from "./ExerciseCard"
+import HintCard from "./HintCard"
 import { LEARNER_CHANGE_REASON, PlanDiff, type ModuleInfo } from "./PlanCard"
 import { PlanChangeApproval } from "./PlanChangeCard"
 import { CargoCard, TutorTool, type TutorToolPart } from "./ToolCard"
@@ -261,6 +262,10 @@ export default function MessageView({
                 onApproval={onApproval}
               />
             )
+          }
+          // A hint is its card: Hint N of 3, and the last one asks first.
+          if (part.type === "tool-revealHint") {
+            return <HintCard key={part.toolCallId} part={part} busy={busy} onApproval={onApproval} />
           }
           // A saved exercise is its card; one still being written or fixed is a tool call.
           if (part.type === "tool-createExercise" && part.state === "output-available" && part.output.saved) {

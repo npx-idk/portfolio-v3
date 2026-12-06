@@ -36,6 +36,13 @@
       "when": 1796530323429,
       "tag": "0004_quiet_lucky_pierre",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796532573912,
+      "tag": "0005_sad_alex_power",
+      "breakpoints": true
     }
   ]
 }

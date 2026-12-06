@@ -182,3 +182,22 @@ describe("redactExerciseParts errors", () => {
     expect(JSON.stringify(redactExerciseParts(messages))).not.toContain("SECRET-HINT")
   })
 })
+
+describe("revealHint", () => {
+  it("is left alone: its output carries the revealed hint", () => {
+    const msg = {
+      id: "a1",
+      role: "assistant",
+      parts: [
+        {
+          type: "tool-revealHint",
+          toolCallId: "c1",
+          state: "output-available",
+          input: { exerciseId: "ex1" },
+          output: { level: 1, text: "Think about +", finalHint: false },
+        },
+      ],
+    } as TutorUIMessage
+    expect(redactExerciseParts([msg])).toEqual([msg])
+  })
+})

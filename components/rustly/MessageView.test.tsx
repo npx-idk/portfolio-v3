@@ -353,3 +353,55 @@ describe("exercise card", () => {
     expect(render(assistant([part]))).not.toContain("SECRET-HINT")
   })
 })
+
+describe("hint card", () => {
+  const hintPart = (extra: Record<string, unknown>) =>
+    ({ type: "tool-revealHint", toolCallId: "call-hint", input: { exerciseId: "ex1" }, ...extra }) as Part
+
+  it("shows the revealed hint as Hint N of 3", () => {
+    const html = render(
+      assistant([hintPart({ state: "output-available", output: { level: 2, text: "Try a + b", finalHint: false } })]),
+    )
+    expect(html).toContain("Hint 2 of 3")
+    expect(html).toContain("Try a + b")
+  })
+
+  it("asks before the last hint, with both actions and the XP cost", () => {
+    const html = render(assistant([hintPart({ state: "approval-requested", approval: { id: "ap-h" } })]))
+    expect(html).toContain("The last hint costs half this exercise&#x27;s XP.")
+    expect(html).toContain("Show the last hint")
+    expect(html).toContain("Not yet")
+  })
+
+  it("shows the last hint once approved and run", () => {
+    const html = render(
+      assistant([
+        hintPart({
+          state: "output-available",
+          approval: { id: "ap-h", approved: true },
+          output: { level: 3, text: "a + b", finalHint: true },
+        }),
+      ]),
+    )
+    expect(html).toContain("Hint 3 of 3")
+    expect(html).toContain("a + b")
+    expect(html).not.toContain("Show the last hint")
+  })
+
+  it("says the last hint stayed hidden when declined", () => {
+    const html = render(
+      assistant([hintPart({ state: "output-denied", approval: { id: "ap-h", approved: false } })]),
+    )
+    expect(html).toContain("Kept the last hint hidden")
+    expect(html).not.toContain("a + b")
+  })
+
+  it("shows the error and done outcomes as one line", () => {
+    expect(render(assistant([hintPart({ state: "output-available", output: { done: true } })]))).toContain(
+      "All three hints are already out",
+    )
+    expect(render(assistant([hintPart({ state: "output-available", output: { error: "No such exercise" } })]))).toContain(
+      "No such exercise",
+    )
+  })
+})

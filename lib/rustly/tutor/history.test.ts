@@ -123,3 +123,23 @@ describe("dynamic tools", () => {
     expect(dropEmptyReplies([a("a1", [{ type: "dynamic-tool", toolName: "x", toolCallId: "t", state: "output-available", input: {}, output: {} } as never])])).toHaveLength(1)
   })
 })
+
+describe("a pending revealHint approval", () => {
+  it("is closed off like any other once the learner moves on", () => {
+    const hint = {
+      id: "a1",
+      role: "assistant",
+      parts: [
+        {
+          type: "tool-revealHint",
+          toolCallId: "c1",
+          state: "approval-requested",
+          input: { exerciseId: "ex1" },
+          approval: { id: "ap-h" },
+        },
+      ],
+    } as TutorUIMessage
+    const out = resolveOrphanedToolCalls([hint, text("u2", "user", "never mind")])
+    expect(out[0].parts[0]).toMatchObject({ state: "output-denied", approval: { id: "ap-h", approved: false } })
+  })
+})

@@ -3,6 +3,7 @@ import { z } from "zod"
 import { loadBackbone, type Backbone } from "../backbone"
 import { lookupErrorCode, searchCorpus } from "../corpus"
 import type { Db } from "../db/client"
+import { nextHintLevel, revealHint } from "../hints"
 import { EXERCISE_FILES, ExerciseInputSchema, saveExercise } from "../exercises"
 import {
   completeLesson,
@@ -88,6 +89,16 @@ async function checkPlanChange(ctx: TutorContext, backbone: Backbone, plan: Plan
 export function planChangeApproval(ctx: TutorContext, backbone: Backbone = loadBackbone()) {
   return async ({ plan }: { plan: Plan; reason?: string; trigger?: string }): Promise<ToolApprovalStatus> =>
     (await checkPlanChange(ctx, backbone, plan)).ok ? "user-approval" : undefined
+}
+
+/**
+ * Approval rule for revealHint: only the last hint (which halves the
+ * exercise's XP) waits for the learner. An unknown or foreign exercise, or one
+ * with every hint out, skips the card and runs, so execute returns the error or done.
+ */
+export function revealHintApproval(ctx: TutorContext) {
+  return async ({ exerciseId }: { exerciseId: string }): Promise<ToolApprovalStatus> =>
+    (await nextHintLevel(ctx.db, ctx.userId, exerciseId)) === 3 ? "user-approval" : undefined
 }
 
 function queryTerms(query: string): string[] {
@@ -223,6 +234,13 @@ export function tutorTools(ctx: TutorContext, backbone: Backbone = loadBackbone(
           files: [...EXERCISE_FILES],
         }
       },
+    }),
+
+    revealHint: tool({
+      description:
+        "Reveal the learner's next hint for an exercise, when they ask for one. Hints come only from here, in order (1 of 3, 2 of 3, then the last, which costs half the exercise's XP and waits for the learner's yes). Returns the hint text, done when all three are out, or an error.",
+      inputSchema: z.object({ exerciseId: z.string().min(1).describe("The id from createExercise's result") }),
+      execute: async ({ exerciseId }) => revealHint(db, userId, exerciseId),
     }),
 
     completeLesson: tool({

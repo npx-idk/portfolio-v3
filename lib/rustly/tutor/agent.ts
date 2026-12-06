@@ -4,7 +4,7 @@ import { isStepCount, ToolLoopAgent, type InferUITools, type LanguageModel, type
 import type { CargoResult } from "../cargo-output"
 import { loadBackbone } from "../backbone"
 import { looksLikeOutput } from "./paste"
-import { draftPlanApproval, planChangeApproval, tutorTools, type TutorContext, type TutorTools } from "./tools"
+import { draftPlanApproval, planChangeApproval, revealHintApproval, tutorTools, type TutorContext, type TutorTools } from "./tools"
 
 export type { TutorContext } from "./tools"
 
@@ -62,6 +62,7 @@ export function createTutor(
     toolApproval: {
       draftPlan: draftPlanApproval(ctx, backbone),
       proposePlanChange: planChangeApproval(ctx, backbone),
+      revealHint: revealHintApproval(ctx),
     },
     stopWhen: isStepCount(MAX_STEPS),
     // One retry for a flaky network or a 5xx; quota and billing refusals fail
