@@ -60,7 +60,7 @@ export function createTutor(
     providerOptions: { google: { thinkingConfig: { includeThoughts: true } } },
     tools: tutorTools(ctx, backbone),
     toolApproval: {
-      draftPlan: draftPlanApproval(backbone),
+      draftPlan: draftPlanApproval(ctx, backbone),
       proposePlanChange: planChangeApproval(ctx, backbone),
     },
     stopWhen: isStepCount(MAX_STEPS),

@@ -4,7 +4,7 @@ import { loadBackbone } from "./backbone"
 import type { CargoResult } from "./cargo-output"
 import { createTestDb } from "./db/client"
 import { attempt, planProposal, user } from "./db/schema"
-import { validatePlan, type Lesson, type Plan } from "./plan"
+import { completeLesson, validatePlan, type Lesson, type Plan } from "./plan"
 import {
   changeKey,
   diffPlans,
@@ -251,6 +251,15 @@ async function seedAttempt(
 }
 
 describe("planSignals", () => {
+  const E = 'E0382 seen 3 times on lesson "ownership-2"'
+
+  async function threeErrors(db: Awaited<ReturnType<typeof setup>>, t: number) {
+    await seedAttempt(db, "u1", "ownership-2", result("compile_error", ["E0382"]), new Date(t))
+    await seedAttempt(db, "u1", "ownership-2", result("compile_error", ["E0382", "E0382"]), new Date(t + 1000))
+    await seedAttempt(db, "u1", "ownership-1", result("compile_error", ["E0382"]), new Date(t + 2000))
+    await seedAttempt(db, "u1", "ownership-2", result("compile_error", ["E0382"]), new Date(t + 3000))
+  }
+
   it("is empty with no attempts", async () => {
     expect(await planSignals(await setup(), "u1")).toEqual([])
   })
@@ -263,18 +272,61 @@ describe("planSignals", () => {
     await seedAttempt(db, "u1", "ownership-1", result("compile_error", ["E0382"]), new Date(t + 2000))
     expect(await planSignals(db, "u1")).toEqual([])
     await seedAttempt(db, "u1", "ownership-2", result("compile_error", ["E0382"]), new Date(t + 3000))
-    expect(await planSignals(db, "u1")).toEqual(['E0382 seen 3 times on lesson "ownership-2"'])
+    expect(await planSignals(db, "u1")).toEqual([E])
     expect(await planSignals(db, "u2")).toEqual([])
   })
 
-  it("reports 2 clean passes in a row on a lesson", async () => {
+  it("drops the error signal once the lesson is completed", async () => {
+    const db = await setup()
+    await threeErrors(db, Date.now() - DAY)
+    expect(await planSignals(db, "u1")).toEqual([E])
+    await completeLesson(db, "u1", "ownership-2")
+    expect(await planSignals(db, "u1")).toEqual([])
+  })
+
+  it("drops the error signal once the lesson's latest attempt passed", async () => {
+    const db = await setup()
+    const t = Date.now() - DAY
+    await threeErrors(db, t)
+    await seedAttempt(db, "u1", "ownership-2", result("pass"), new Date(t + 4000))
+    expect(await planSignals(db, "u1")).toEqual([])
+  })
+
+  it("drops the error signal once a repeated-error proposal was recorded after it, until it repeats again", async () => {
+    const db = await setup()
+    const t = Date.now() - DAY
+    await threeErrors(db, t)
+    await recordDeclined(db, "u1", { key: "k", diff: [], reason: "r", trigger: "learner-asked" })
+    expect(await planSignals(db, "u1")).toEqual([E])
+    await recordDeclined(db, "u1", { key: "k", diff: [], reason: "r", trigger: "repeated-error" })
+    expect(await planSignals(db, "u1")).toEqual([])
+    const later = Date.now() + 1000
+    for (let i = 0; i < 3; i++) {
+      await seedAttempt(db, "u1", "ownership-2", result("compile_error", ["E0382"]), new Date(later + i))
+    }
+    expect(await planSignals(db, "u1")).toEqual([E])
+  })
+
+  it("reports clean first-try passes on two lessons in a row", async () => {
+    const db = await setup()
+    const t = Date.now() - DAY
+    await seedAttempt(db, "u1", "a", result("fail"), new Date(t))
+    await seedAttempt(db, "u1", "a", result("pass"), new Date(t + 1000))
+    await seedAttempt(db, "u1", "b", result("pass"), new Date(t + 2000))
+    // a's first attempt failed: only one clean lesson so far
+    expect(await planSignals(db, "u1")).toEqual([])
+    await seedAttempt(db, "u1", "c", result("pass"), new Date(t + 3000))
+    expect(await planSignals(db, "u1")).toEqual(['2 clean first-try passes in a row (lessons "b", "c")'])
+  })
+
+  it("does not count repeated passes on one lesson, or a lesson whose first try failed", async () => {
     const db = await setup()
     const t = Date.now() - DAY
     await seedAttempt(db, "u1", "x", result("pass"), new Date(t))
-    await seedAttempt(db, "u1", "x", result("fail"), new Date(t + 1000))
-    await seedAttempt(db, "u1", "x", result("pass"), new Date(t + 2000))
+    await seedAttempt(db, "u1", "x", result("pass"), new Date(t + 1000))
     expect(await planSignals(db, "u1")).toEqual([])
-    await seedAttempt(db, "u1", "x", result("pass"), new Date(t + 3000))
-    expect(await planSignals(db, "u1")).toEqual(['2 clean passes in a row on lesson "x"'])
+    await seedAttempt(db, "u1", "y", result("fail"), new Date(t + 2000))
+    await seedAttempt(db, "u1", "y", result("pass"), new Date(t + 3000))
+    expect(await planSignals(db, "u1")).toEqual([])
   })
 })

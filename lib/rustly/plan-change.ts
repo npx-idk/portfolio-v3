@@ -16,7 +16,7 @@ export type PlanChangeTrigger = (typeof PLAN_CHANGE_TRIGGERS)[number]
 const DECLINE_DAYS = 7
 const DAY_MS = 24 * 60 * 60 * 1000
 /** planSignals reads only this many of the newest attempts. */
-const SIGNAL_WINDOW = 50
+const SIGNAL_WINDOW = 500
 const REPEATED_ERROR = 3
 const CLEAN_PASSES = 2
 
@@ -120,46 +120,83 @@ export async function recordAccepted(db: Db, userId: string, input: ProposalReco
   })
 }
 
+/** When the user's latest plan-change proposal with this trigger was recorded (accepted or declined). */
+async function lastProposalAt(db: Db, userId: string, trigger: PlanChangeTrigger): Promise<Date | null> {
+  const [row] = await db
+    .select({ at: planProposal.createdAt })
+    .from(planProposal)
+    .where(
+      and(
+        eq(planProposal.userId, userId),
+        eq(planProposal.kind, PLAN_CHANGE_KIND),
+        eq(planProposal.trigger, trigger),
+      ),
+    )
+    .orderBy(desc(planProposal.createdAt))
+    .limit(1)
+  return row?.at ?? null
+}
+
 /**
- * Evidence a plan change may be due, from the newest attempts: an error code
- * seen 3+ times on one lesson, and 2+ passes in a row as a lesson's latest
- * attempts. [] when nothing qualifies.
+ * Evidence a plan change may be due, from the learner's attempts. [] when
+ * nothing qualifies.
+ * - Repeated error: an error code in 3+ attempts on one lesson. Cleared when
+ *   the lesson is completed, when its latest attempt passed, or by a
+ *   repeated-error proposal (only attempts after it count).
+ * - Clean first-try passes: the latest-attempted lessons (by attempt time),
+ *   2+ in a row, each passed on its first attempt. Only lessons attempted
+ *   after the last clean-passes proposal count.
  */
 export async function planSignals(db: Db, userId: string): Promise<string[]> {
-  const rows = await db
-    .select({ lessonId: attempt.lessonId, status: attempt.status, summary: attempt.summary })
-    .from(attempt)
-    .where(eq(attempt.userId, userId))
-    .orderBy(desc(attempt.createdAt), desc(attempt.id))
-    .limit(SIGNAL_WINDOW)
+  const [newestFirst, completed, errorReset, cleanReset] = await Promise.all([
+    db
+      .select({ lessonId: attempt.lessonId, status: attempt.status, summary: attempt.summary, at: attempt.createdAt })
+      .from(attempt)
+      .where(eq(attempt.userId, userId))
+      .orderBy(desc(attempt.createdAt), desc(attempt.id))
+      .limit(SIGNAL_WINDOW),
+    completedLessonIds(db, userId),
+    lastProposalAt(db, userId, "repeated-error"),
+    lastProposalAt(db, userId, "clean-passes"),
+  ])
+  const done = new Set(completed)
 
-  const errors = new Map<string, Map<string, number>>() // lesson -> code -> attempts
-  const streak = new Map<string, number>() // lesson -> passes in a row, newest first
-  const broken = new Set<string>()
-  for (const r of rows) {
+  type LessonStats = { first: string; latest: string; latestAt: Date; codes: Map<string, number> }
+  const lessons = new Map<string, LessonStats>()
+  for (const r of [...newestFirst].reverse()) {
     if (!r.lessonId) continue
-    const codes = new Set(
-      ((r.summary as CargoResult | null)?.diagnostics ?? [])
-        .filter((d) => d.level === "error" && d.code)
-        .map((d) => d.code as string),
-    )
-    const counts = errors.get(r.lessonId) ?? new Map<string, number>()
-    for (const c of codes) counts.set(c, (counts.get(c) ?? 0) + 1)
-    errors.set(r.lessonId, counts)
-
-    if (broken.has(r.lessonId)) continue
-    if (r.status === "pass") streak.set(r.lessonId, (streak.get(r.lessonId) ?? 0) + 1)
-    else broken.add(r.lessonId)
+    const stats = lessons.get(r.lessonId) ?? { first: r.status, latest: r.status, latestAt: r.at, codes: new Map() }
+    stats.latest = r.status
+    stats.latestAt = r.at
+    if (!errorReset || r.at > errorReset) {
+      const codes = new Set(
+        ((r.summary as CargoResult | null)?.diagnostics ?? [])
+          .filter((d) => d.level === "error" && d.code)
+          .map((d) => d.code as string),
+      )
+      for (const c of codes) stats.codes.set(c, (stats.codes.get(c) ?? 0) + 1)
+    }
+    lessons.set(r.lessonId, stats)
   }
 
   const signals: string[] = []
-  for (const [lessonId, counts] of errors) {
-    for (const [code, n] of counts) {
+  for (const [lessonId, stats] of lessons) {
+    if (done.has(lessonId) || stats.latest === "pass") continue
+    for (const [code, n] of stats.codes) {
       if (n >= REPEATED_ERROR) signals.push(`${code} seen ${n} times on lesson "${lessonId}"`)
     }
   }
-  for (const [lessonId, n] of streak) {
-    if (n >= CLEAN_PASSES) signals.push(`${n} clean passes in a row on lesson "${lessonId}"`)
+
+  const clean: string[] = []
+  const byRecent = [...lessons].sort(([, a], [, b]) => b.latestAt.getTime() - a.latestAt.getTime())
+  for (const [lessonId, stats] of byRecent) {
+    if (stats.first !== "pass" || (cleanReset && stats.latestAt <= cleanReset)) break
+    clean.unshift(lessonId)
+  }
+  if (clean.length >= CLEAN_PASSES) {
+    signals.push(
+      `${clean.length} clean first-try passes in a row (lessons ${clean.map((l) => `"${l}"`).join(", ")})`,
+    )
   }
   return signals
 }

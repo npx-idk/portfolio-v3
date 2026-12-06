@@ -72,9 +72,22 @@ describe("tutor tools", () => {
   })
 
   it("draftPlan approval: invalid plans skip the approval card, valid ones ask", async () => {
-    const approve = draftPlanApproval(backbone)
+    const { ctx } = await setup()
+    const approve = draftPlanApproval(ctx, backbone)
     expect(await approve({ plan: planMissingModule(), reason: "x" })).toBeUndefined()
     expect(await approve({ plan: makePlan(), reason: "x" })).toBe("user-approval")
+  })
+
+  it("draftPlan once a plan exists: no card, and execute refuses (changes go through proposePlanChange)", async () => {
+    const { db, ctx } = await setup()
+    await savePlanVersion(db, "u1", makePlan(), "first plan", backbone)
+    expect(await draftPlanApproval(ctx, backbone)({ plan: planWithRemedial(), reason: "x" })).toBeUndefined()
+    const out = await run(tutorTools(ctx).draftPlan, { plan: planWithRemedial(), reason: "redo" })
+    expect(out).toEqual({
+      saved: false,
+      violations: ["The learner already has a plan: use proposePlanChange to change it."],
+    })
+    expect(await db.select().from(planVersion)).toHaveLength(1)
   })
 
   it("draftPlan execute: invalid plan returns violations and saves nothing", async () => {

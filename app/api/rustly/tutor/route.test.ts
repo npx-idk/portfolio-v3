@@ -504,6 +504,22 @@ describe("POST /api/rustly/tutor", () => {
     expect(await state.db.select().from(planVersion)).toHaveLength(1)
   })
 
+  it("a client claiming a decline the server's copy doesn't have records nothing", async () => {
+    await savePlanVersion(state.db, "u1", validPlan(), "first plan")
+    const accepted = changeRequest()
+    const part = accepted.parts[1] as Extract<UIMessage["parts"][number], { type: `tool-${string}` }>
+    accepted.parts[1] = {
+      ...part,
+      state: "output-available",
+      approval: { id: "approval-change", approved: true },
+      output: { saved: true, version: 2, diff: [] },
+    } as typeof part
+    await seed([userMessage("too hard", "u-1"), accepted])
+    const res = await post({ moduleId: "getting-started", message: changeAnswered(false) })
+    await res.text()
+    expect(await state.db.select().from(planProposal)).toHaveLength(0)
+  })
+
   it("an accepted plan change records no decline", async () => {
     await savePlanVersion(state.db, "u1", validPlan(), "first plan")
     await seed([userMessage("too hard", "u-1"), changeRequest()])

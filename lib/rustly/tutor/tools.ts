@@ -33,15 +33,20 @@ const draftPlanInput = z.object({
   reason: z.string().min(1).describe("One line on why this plan fits the learner"),
 })
 
+export const ALREADY_PLANNED = "The learner already has a plan: use proposePlanChange to change it."
+
 /**
  * Approval rule for draftPlan (AI SDK 7 `toolApproval`, which replaces the
- * deprecated tool-level `needsApproval`). A plan that breaks a backbone rule
- * skips the approval card and runs, so execute can hand the violations back
- * to the model; a valid plan waits for the learner.
+ * deprecated tool-level `needsApproval`). A plan that breaks a backbone rule,
+ * or any plan once the learner has one (changes go through
+ * proposePlanChange), skips the approval card and runs, so execute can hand
+ * the violations back to the model; a valid first plan waits for the learner.
  */
-export function draftPlanApproval(backbone: Backbone = loadBackbone()) {
-  return async ({ plan }: { plan: Plan; reason?: string }): Promise<ToolApprovalStatus> =>
-    validatePlan(plan, backbone).length === 0 ? "user-approval" : undefined
+export function draftPlanApproval(ctx: TutorContext, backbone: Backbone = loadBackbone()) {
+  return async ({ plan }: { plan: Plan; reason?: string }): Promise<ToolApprovalStatus> => {
+    if (await getCurrentPlan(ctx.db, ctx.userId)) return undefined
+    return validatePlan(plan, backbone).length === 0 ? "user-approval" : undefined
+  }
 }
 
 const proposePlanChangeInput = z.object({
@@ -159,6 +164,7 @@ export function tutorTools(ctx: TutorContext, backbone: Backbone = loadBackbone(
         "Propose the learner's plan after onboarding. Every backbone module in order; modules 1-3 with lessons covering every required concept, the rest as outlines. Returns violations if a rule is broken; otherwise the learner approves it.",
       inputSchema: draftPlanInput,
       execute: async ({ plan, reason }) => {
+        if (await getCurrentPlan(db, userId)) return { saved: false as const, violations: [ALREADY_PLANNED] }
         const violations = validatePlan(plan, backbone)
         if (violations.length > 0) return { saved: false as const, violations }
         const version = await savePlanVersion(db, userId, plan, reason, backbone)

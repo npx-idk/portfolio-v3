@@ -26,7 +26,13 @@ import {
 } from "@/lib/rustly/store"
 import { createTutor, pickModel, resolveModel, type TutorUIMessage } from "@/lib/rustly/tutor/agent"
 import { describeModelError } from "@/lib/rustly/tutor/errors"
-import { dropEmptyReplies, mergeIncoming, resolveOrphanedToolCalls } from "@/lib/rustly/tutor/history"
+import {
+  dropEmptyReplies,
+  mergeIncoming,
+  NOT_RUN,
+  resolveOrphanedToolCalls,
+  UNANSWERED,
+} from "@/lib/rustly/tutor/history"
 import {
   compactResult,
   MESSAGE_HEAD,
@@ -105,22 +111,27 @@ function insertAfterStart<T extends { type: string }>(chunk: T) {
 type ChangeInput = { plan: Plan; reason: string; trigger: string }
 
 /**
- * Records each plan change the learner declined in `sent` (the client's
- * answers), using the server's copy of the proposal. Idempotent per tool
- * call, so a resent answer is recorded once.
+ * Records each plan change the learner declined in the message they just
+ * answered. The decision and the proposal both come from the server's copy
+ * (the stored message with the client's answers merged in); denials the
+ * server wrote itself (unanswered, interrupted) aren't the learner's.
+ * Idempotent per tool call, so a resent answer is recorded once.
  */
 async function recordDeclines(db: Db, userId: string, sent: TutorUIMessage, stored: TutorUIMessage | undefined) {
   if (sent.role !== "assistant" || stored?.id !== sent.id) return
-  const declined = sent.parts.filter(
-    (p) => p.type === "tool-proposePlanChange" && "approval" in p && p.approval?.approved === false,
+  const declined = stored.parts.filter(
+    (p) =>
+      p.type === "tool-proposePlanChange" &&
+      p.approval?.approved === false &&
+      p.approval.reason !== UNANSWERED &&
+      p.approval.reason !== NOT_RUN,
   )
   if (declined.length === 0) return
   const current = await getCurrentPlan(db, userId)
   if (!current) return
   for (const p of declined) {
     if (p.type !== "tool-proposePlanChange") continue
-    const ours = stored.parts.find((s) => s.type === "tool-proposePlanChange" && s.toolCallId === p.toolCallId)
-    const input = ours && "input" in ours ? (ours.input as ChangeInput | undefined) : undefined
+    const input = p.input as ChangeInput | undefined
     if (!input?.plan) continue
     const diff = diffPlans(current.plan, input.plan)
     await recordDeclined(db, userId, {
