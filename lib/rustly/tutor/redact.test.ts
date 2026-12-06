@@ -201,3 +201,105 @@ describe("revealHint", () => {
     expect(redactExerciseParts([msg])).toEqual([msg])
   })
 })
+
+describe("reasoning in a createExercise step", () => {
+  const thinking = "I'll write the solution as a + b SECRET-SOLUTION-THOUGHT"
+
+  it("stream: drops the reasoning of a step that calls createExercise", async () => {
+    const out = await pipe([
+      { type: "start", messageId: "a1" },
+      { type: "start-step" },
+      { type: "reasoning-start", id: "r1" },
+      { type: "reasoning-delta", id: "r1", delta: thinking },
+      { type: "reasoning-end", id: "r1" },
+      { type: "tool-input-start", toolCallId: "c1", toolName: "createExercise" },
+      { type: "tool-input-available", toolCallId: "c1", toolName: "createExercise", input: exerciseInput() },
+      { type: "tool-output-available", toolCallId: "c1", output: { saved: true } },
+      { type: "finish-step" },
+      { type: "finish" },
+    ])
+    expect(JSON.stringify(out)).not.toContain("SECRET-SOLUTION")
+    expect(out.map((c) => c.type)).toEqual([
+      "start",
+      "start-step",
+      "tool-input-start",
+      "tool-input-available",
+      "tool-output-available",
+      "finish-step",
+      "finish",
+    ])
+  })
+
+  it("stream: keeps a step's reasoning, in order, when the step has no createExercise", async () => {
+    const steps: UIMessageChunk[] = [
+      { type: "start-step" },
+      { type: "reasoning-start", id: "r1" },
+      { type: "reasoning-delta", id: "r1", delta: "the user moved a String" },
+      { type: "reasoning-delta", id: "r1", delta: ", so explain E0382" },
+      { type: "reasoning-end", id: "r1" },
+      { type: "text-start", id: "t1" },
+      { type: "text-delta", id: "t1", delta: "Here's why." },
+      { type: "text-end", id: "t1" },
+      { type: "finish-step" },
+    ]
+    const out = await pipe([
+      { type: "start", messageId: "a1" },
+      // First step makes the exercise (its reasoning goes), the second keeps its own.
+      { type: "start-step" },
+      { type: "reasoning-start", id: "r0" },
+      { type: "reasoning-delta", id: "r0", delta: thinking },
+      { type: "reasoning-end", id: "r0" },
+      { type: "tool-input-start", toolCallId: "c1", toolName: "createExercise" },
+      { type: "tool-input-available", toolCallId: "c1", toolName: "createExercise", input: exerciseInput() },
+      { type: "finish-step" },
+      ...steps,
+      { type: "finish" },
+    ])
+    expect(JSON.stringify(out)).not.toContain("SECRET-SOLUTION")
+    const reasoning = out.filter((c) => c.type.startsWith("reasoning-"))
+    expect(reasoning).toEqual(steps.filter((c) => c.type.startsWith("reasoning-")))
+    expect(out.at(-1)).toEqual({ type: "finish" })
+  })
+
+  it("stream: flushes held reasoning if the stream ends without finish-step", async () => {
+    const out = await pipe([
+      { type: "start-step" },
+      { type: "reasoning-start", id: "r1" },
+      { type: "reasoning-delta", id: "r1", delta: "thinking" },
+    ])
+    expect(out.map((c) => c.type)).toEqual(["start-step", "reasoning-start", "reasoning-delta"])
+  })
+
+  it("parts: drops reasoning in a step with a createExercise part, keeps it in other steps", () => {
+    const messages = [
+      {
+        id: "a1",
+        role: "assistant",
+        parts: [
+          { type: "step-start" },
+          { type: "reasoning", text: thinking, state: "done" },
+          {
+            type: "tool-createExercise",
+            toolCallId: "c1",
+            state: "output-available",
+            input: exerciseInput(),
+            output: { saved: false, problem: "x" },
+          },
+          { type: "step-start" },
+          { type: "reasoning", text: "now explain the task", state: "done" },
+          { type: "text", text: "Here you go." },
+        ],
+      },
+      {
+        id: "a2",
+        role: "assistant",
+        parts: [{ type: "step-start" }, { type: "reasoning", text: "just a question", state: "done" }, { type: "text", text: "Sure." }],
+      },
+    ] as TutorUIMessage[]
+    const out = redactExerciseParts(messages)
+    expect(JSON.stringify(out)).not.toContain("SECRET-SOLUTION")
+    expect(out[0].parts.map((p) => p.type)).toEqual(["step-start", "tool-createExercise", "step-start", "reasoning", "text"])
+    expect(out[0].parts[3]).toMatchObject({ text: "now explain the task" })
+    expect(out[1]).toBe(messages[1])
+  })
+})
