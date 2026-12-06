@@ -9,6 +9,7 @@ import type { StickToBottomContext } from "use-stick-to-bottom"
 import { Conversation, ConversationContent, ConversationScrollButton } from "@/components/ai-elements/conversation"
 import { Shimmer } from "@/components/ai-elements/shimmer"
 import Mascot, { type MascotState } from "@/components/mascot/Mascot"
+import { autoReviewAction } from "@/lib/rustly/auto-review"
 import type { Plan } from "@/lib/rustly/plan"
 import type { TutorUIMessage } from "@/lib/rustly/tutor/agent"
 import { awaitingReply, dropEmptyReplies, retryKind, visibleMessages } from "@/lib/rustly/tutor/history"
@@ -88,6 +89,7 @@ export default function Chat({
   deleteNote,
   addNote,
   updateNote,
+  autoReview = false,
 }: {
   moduleId: string
   moduleNumber: number
@@ -102,6 +104,8 @@ export default function Chat({
   deleteNote: (id: string) => Promise<void>
   addNote: AddNote
   updateNote: UpdateNote
+  /** The page was opened with ?review=1 (the dashboard's review link). */
+  autoReview?: boolean
 }) {
   const router = useRouter()
   const [transport] = useState(
@@ -186,6 +190,24 @@ export default function Chat({
     },
     onStartReview: () => send("Let's do a review."),
   }
+
+  // ?review=1 starts a review once, then leaves the URL so a refresh doesn't repeat it.
+  const autoReviewed = useRef(false)
+  useEffect(() => {
+    const action = autoReviewAction({
+      autoReview,
+      started: autoReviewed.current,
+      reviewDue: !!rail.reviewDue,
+      busy,
+      pending,
+    })
+    if (action === "none") return
+    autoReviewed.current = true
+    if (action === "start") railProps.onStartReview()
+    router.replace(`/rustly/learn/${moduleId}`)
+    // Runs on mount only: later changes must not start another review.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const placeholder = pending
     ? "Answer the card above first"

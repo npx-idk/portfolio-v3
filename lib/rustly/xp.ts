@@ -92,10 +92,11 @@ export async function totalXp(db: Db, userId: string): Promise<number> {
 
 /** For the dashboard: exercise and boss passes that earned XP, and first-try passes. */
 export async function xpStats(db: Db, userId: string): Promise<{ exercisesPassed: number; firstTryPasses: number }> {
+  const passedSql = sql`${xpEvent.amount} > 0 and (${xpEvent.ref} like 'exercise:%' or ${xpEvent.ref} like 'boss:%')`
   const [row] = await db
     .select({
-      passed: sql<number>`count(*) filter (where ${xpEvent.amount} > 0 and (${xpEvent.ref} like 'exercise:%' or ${xpEvent.ref} like 'boss:%'))::int`,
-      firstTry: sql<number>`count(*) filter (where ${xpEvent.detail} = 'first-try')::int`,
+      passed: sql<number>`count(*) filter (where ${passedSql})::int`,
+      firstTry: sql<number>`count(*) filter (where ${passedSql} and ${xpEvent.detail} = 'first-try')::int`,
     })
     .from(xpEvent)
     .where(eq(xpEvent.userId, userId))

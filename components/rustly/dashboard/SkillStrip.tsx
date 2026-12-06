@@ -36,19 +36,29 @@ export default function SkillStrip({
         </Link>
       </div>
       <ol className="r-strip">
-        {modules.map((m, i) => (
-          <li
-            key={m.id}
-            data-state={states[i]}
-            aria-current={states[i] === "current" ? "step" : undefined}
-            title={`${m.number}. ${m.title} (${states[i]})`}
-          >
-            <span className="r-strip-mark" aria-hidden="true" />
-            <span className="r-strip-label">
-              {m.number} {m.label}
-            </span>
-          </li>
-        ))}
+        {modules.map((m, i) => {
+          const state = states[i]
+          const inner = (
+            <>
+              <span className="r-strip-mark" aria-hidden="true" />
+              <span className="r-strip-label">
+                {m.number} {m.label}
+                {state === "locked" && <span className="sr-only">, locked</span>}
+              </span>
+            </>
+          )
+          return (
+            <li key={m.id} data-state={state} title={`${m.number}. ${m.title} (${state})`}>
+              {state === "locked" ? (
+                inner
+              ) : (
+                <Link href={`/rustly/learn/${m.id}`} aria-current={state === "current" ? "step" : undefined}>
+                  {inner}
+                </Link>
+              )}
+            </li>
+          )
+        })}
       </ol>
     </section>
   )

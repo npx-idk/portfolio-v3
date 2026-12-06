@@ -1061,12 +1061,23 @@
   list-style: none;
 }
 
-.rustly .r-strip > li {
+.rustly .r-strip > li,
+.rustly .r-strip > li > a {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 6px;
   min-width: 0;
+}
+
+.rustly .r-strip > li > a {
+  width: 100%;
+  color: inherit;
+  text-decoration: none;
+}
+
+.rustly .r-strip > li > a:hover .r-strip-label {
+  text-decoration: underline;
 }
 
 .rustly .r-strip-mark {
@@ -1102,8 +1113,9 @@
   border: 1px dashed var(--r-accent-25);
 }
 
+/* muted, not faint: 4.5:1 on the raised panel in both modes */
 .rustly .r-strip > [data-state="locked"] .r-strip-label {
-  color: var(--r-faint);
+  color: var(--r-muted);
 }
 
 /* phone: the strip's ten labels don't fit; two rows of five */

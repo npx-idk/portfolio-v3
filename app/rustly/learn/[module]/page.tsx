@@ -22,7 +22,13 @@ function awayLong(last: Date | string | null | undefined): boolean {
   return !!last && Date.now() - new Date(last).getTime() > AWAY_MS
 }
 
-export default async function LearnPage({ params }: { params: Promise<{ module: string }> }) {
+export default async function LearnPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ module: string }>
+  searchParams: Promise<Record<string, string | string[] | undefined>>
+}) {
   // The module id is checked before the session or the database is touched.
   const { module: moduleId } = await params
   const backbone = loadBackbone()
@@ -32,10 +38,21 @@ export default async function LearnPage({ params }: { params: Promise<{ module: 
   const viewer = await getViewer()
   if (!viewer) redirect("/rustly/signin")
   if (viewer.kind === "guest") return <GuestModule mod={mod} />
-  return <LearnChat user={viewer.user} mod={mod} backbone={backbone} />
+  const { review } = await searchParams
+  return <LearnChat user={viewer.user} mod={mod} backbone={backbone} autoReview={review === "1"} />
 }
 
-async function LearnChat({ user, mod, backbone }: { user: RustlyUser; mod: Module; backbone: Backbone }) {
+async function LearnChat({
+  user,
+  mod,
+  backbone,
+  autoReview,
+}: {
+  user: RustlyUser
+  mod: Module
+  backbone: Backbone
+  autoReview: boolean
+}) {
   const db = await getDb()
   const thread = await getOrCreateThread(db, user.id, mod.id)
   const [messages, plan, position, budget, notes, xpTotal, [latest], due] = await Promise.all([
@@ -86,6 +103,7 @@ async function LearnChat({ user, mod, backbone }: { user: RustlyUser; mod: Modul
       deleteNote={deleteNoteAction}
       addNote={addNoteAction}
       updateNote={updateNoteAction}
+      autoReview={autoReview}
     />
   )
 }

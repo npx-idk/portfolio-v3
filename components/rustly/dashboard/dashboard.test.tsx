@@ -4,6 +4,7 @@ import ActivityGrid from "./ActivityGrid"
 import { formatMinutes, kickerDate } from "./format"
 import Headline from "./Headline"
 import MasteryList, { masteryGroups } from "./MasteryList"
+import ModuleList from "./ModuleList"
 import NextUpCard from "./NextUpCard"
 import SkillStrip, { stripStates } from "./SkillStrip"
 import StatsCard from "./StatsCard"
@@ -66,7 +67,7 @@ describe("NextUpCard", () => {
     expect(html).toContain("&amp; and &amp;mut")
     expect(html).toContain("Teach → check question → exercise: 04-ownership-02")
     expect(html).toMatch(/<a[^>]*href="\/rustly\/learn\/ownership-borrowing"[^>]*>Resume with the tutor →<\/a>/)
-    expect(html).toMatch(/<a[^>]*href="\/rustly\/learn\/ownership-borrowing"[^>]*>or review 2 fading concepts<\/a>/)
+    expect(html).toMatch(/<a[^>]*href="\/rustly\/learn\/ownership-borrowing\?review=1"[^>]*>or review 2 fading concepts<\/a>/)
     expect(html).not.toContain("Ferris")
   })
   it("says concept for one, and shows no review link at 0", () => {
@@ -222,6 +223,37 @@ describe("SkillStrip", () => {
     expect(html).toMatch(/<a[^>]*href="\/rustly\/map"[^>]*>open map →<\/a>/)
     expect(html).toContain('aria-current="step"')
   })
+  it("links unlocked squares to their module and says locked on the rest", () => {
+    const modules = Array.from({ length: 3 }, (_, i) => ({ id: `m${i + 1}`, number: i + 1, label: `l${i + 1}`, title: `T${i + 1}` }))
+    const html = renderToStaticMarkup(
+      <SkillStrip track="R" modules={modules} states={["done", "current", "locked"]} />,
+    )
+    expect(html).toMatch(/<a[^>]*href="\/rustly\/learn\/m1"/)
+    expect(html).toMatch(/<a[^>]*href="\/rustly\/learn\/m2"/)
+    expect(html).not.toContain('href="/rustly/learn/m3"')
+    expect(html).toMatch(/3 l3<span class="sr-only">, locked<\/span>/)
+    expect(html).toContain('title="3. T3 (locked)"')
+  })
+})
+
+describe("ModuleList", () => {
+  const rows = [
+    { id: "m1", number: 1, title: "Basics", boss: "Boss: Guess", done: 3, total: 3 },
+    { id: "m2", number: 2, title: "Ownership", boss: "Boss: Moves", done: 1, total: 4 },
+    { id: "m3", number: 3, title: "Traits", boss: "Boss: Shapes", done: 0, total: 0, locked: true },
+  ]
+  it("shows lessons done / total, the boss, Locked and Planned later, current in bold", () => {
+    const html = renderToStaticMarkup(<ModuleList modules={rows} currentId="m2" />)
+    expect(html).toContain("Modules")
+    expect(html).toContain("3 / 3 lessons")
+    expect(html).toContain("1 / 4 lessons")
+    expect(html).toContain("Planned later · Locked")
+    expect(html).toContain("Boss: Moves")
+    expect(html).toMatch(/<a aria-current="step"[^>]*href="\/rustly\/learn\/m2"/)
+    expect(html).toMatch(/aria-current="step"[^>]*>[^]*?<span class="[^"]*font-semibold[^"]*">Ownership<\/span>/)
+    expect(html).toContain('href="/rustly/learn/m1"')
+    expect(html).not.toContain('href="/rustly/learn/m3"')
+  })
 })
 
 describe("DashboardView", () => {
@@ -251,6 +283,8 @@ describe("DashboardView", () => {
             ],
             states: ["current", "locked"],
           },
+          modules: [{ id: "a", number: 1, title: "Getting started", boss: "Boss: Hello", done: 0, total: 3 }],
+          currentModuleId: "a",
           badges: [],
           recent: [],
           budget: { spent: 0, cap: 1, over: false },
@@ -266,5 +300,6 @@ describe("DashboardView", () => {
     expect(html).not.toContain("fading")
     expect(html).toContain('href="/rustly/plan"')
     expect(html).toContain('href="/rustly/settings"')
+    expect(html).toContain("0 / 3 lessons")
   })
 })

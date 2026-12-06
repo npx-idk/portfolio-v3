@@ -99,6 +99,15 @@ describe("xpStats", () => {
     expect(await xpStats(db, "u1")).toEqual({ exercisesPassed: 3, firstTryPasses: 2 })
     expect(await xpStats(db, "u2")).toEqual({ exercisesPassed: 1, firstTryPasses: 1 })
   })
+
+  it("does not count a first-try detail on another ref or with no XP", async () => {
+    const db = await setup()
+    await db.insert(xpEvent).values([
+      { id: "a", userId: "u1", amount: 10, reason: "r", ref: "check:l1:1", detail: "first-try" },
+      { id: "b", userId: "u1", amount: 0, reason: "r", ref: "exercise:e9", detail: "first-try" },
+    ])
+    expect(await xpStats(db, "u1")).toEqual({ exercisesPassed: 0, firstTryPasses: 0 })
+  })
 })
 
 describe("awardXp, totalXp, passDays", () => {

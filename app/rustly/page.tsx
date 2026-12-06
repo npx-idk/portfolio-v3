@@ -1,5 +1,6 @@
 import Link from "next/link"
 import { redirect } from "next/navigation"
+import { and, eq } from "drizzle-orm"
 import Mascot from "@/components/mascot/Mascot"
 import GuestCourse from "@/components/rustly/guest/GuestCourse"
 import DashboardView from "@/components/rustly/dashboard/DashboardView"
@@ -9,6 +10,7 @@ import { getViewer } from "@/lib/rustly/viewer"
 import { activity as loadActivity } from "@/lib/rustly/activity"
 import { loadBackbone, type Module } from "@/lib/rustly/backbone"
 import { getDb } from "@/lib/rustly/db/client"
+import { lessonProgress } from "@/lib/rustly/db/schema"
 import { currentPosition, getCurrentPlan } from "@/lib/rustly/plan"
 import { badges as loadBadges } from "@/lib/rustly/badges"
 import { conceptMastery, masteryOf, unlockedModules } from "@/lib/rustly/mastery"
@@ -51,19 +53,7 @@ async function RustlyDashboard({ user }: { user: RustlyUser }) {
   const db = await getDb()
   const backbone = loadBackbone()
   const now = new Date()
-  const [current, position, budget, xpTotal, days, recent, earned, mastery, unlocked, act, stats] = await Promise.all([
-    getCurrentPlan(db, user.id),
-    currentPosition(db, user.id),
-    overCap(db, user.id),
-    totalXp(db, user.id),
-    passDays(db, user.id),
-    recentExercises(db, user.id, 5),
-    loadBadges(db, user.id),
-    conceptMastery(db, user.id, now, backbone),
-    unlockedModules(db, user.id, backbone),
-    loadActivity(db, user.id, now),
-    xpStats(db, user.id),
-  ])
+  const current = await getCurrentPlan(db, user.id)
 
   if (!current) {
     return (
@@ -89,7 +79,26 @@ async function RustlyDashboard({ user }: { user: RustlyUser }) {
     )
   }
 
-  const seen = await reviewSeen(db, user.id, current.plan)
+  const [position, budget, xpTotal, days, recent, earned, mastery, unlocked, act, stats, seen, doneRows] =
+    await Promise.all([
+      currentPosition(db, user.id, current),
+      overCap(db, user.id),
+      totalXp(db, user.id),
+      passDays(db, user.id),
+      recentExercises(db, user.id, 5),
+      loadBadges(db, user.id),
+      conceptMastery(db, user.id, now, backbone, current.plan),
+      unlockedModules(db, user.id, backbone),
+      loadActivity(db, user.id, now),
+      xpStats(db, user.id),
+      reviewSeen(db, user.id, current.plan),
+      db
+        .select({ lessonId: lessonProgress.lessonId })
+        .from(lessonProgress)
+        .where(and(eq(lessonProgress.userId, user.id), eq(lessonProgress.status, "done"))),
+    ])
+  const doneLessons = new Set(doneRows.map((r) => r.lessonId))
+  const planned = new Map(current.plan.modules.map((m) => [m.moduleId, m]))
   const due = dueConcepts(mastery, backbone, unlocked, Number.MAX_SAFE_INTEGER, seen)
   const streak = computeStreak(days, now.toISOString().slice(0, 10))
   const open = new Set(unlocked)
@@ -131,6 +140,20 @@ async function RustlyDashboard({ user }: { user: RustlyUser }) {
             position?.moduleId ?? null,
           ),
         },
+        modules: backbone.modules.map((m) => {
+          const pm = planned.get(m.id)
+          const lessons = pm?.detail === "lessons" ? pm.lessons : []
+          return {
+            id: m.id,
+            number: m.number,
+            title: m.title,
+            boss: `Boss: ${m.boss.title}`,
+            done: lessons.filter((l) => doneLessons.has(l.id)).length,
+            total: lessons.length,
+            locked: !open.has(m.id),
+          }
+        }),
+        currentModuleId: position?.moduleId,
         badges: earned,
         recent,
         budget,

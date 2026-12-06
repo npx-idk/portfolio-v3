@@ -6,6 +6,7 @@ import type { Activity } from "@/lib/rustly/activity"
 import ActivityGrid from "./ActivityGrid"
 import Headline from "./Headline"
 import MasteryList, { type MasteryConcept } from "./MasteryList"
+import ModuleList, { type ModuleRow } from "./ModuleList"
 import NextUpCard from "./NextUpCard"
 import SkillStrip, { type StripState } from "./SkillStrip"
 import StatsCard from "./StatsCard"
@@ -29,6 +30,8 @@ export type DashboardData = {
   reviewCount: number
   mastery: MasteryConcept[]
   strip: { modules: { id: string; number: number; label: string; title: string }[]; states: StripState[] }
+  modules: ModuleRow[]
+  currentModuleId?: string
   badges: Pick<Badge, "id" | "name" | "hint" | "earnedAt">[]
   recent: RecentExercise[]
   budget: { spent: number; cap: number; over: boolean }
@@ -75,6 +78,8 @@ export default function DashboardView({ d }: { d: DashboardData }) {
       </div>
 
       <hr className="r-rule mt-4" />
+
+      <ModuleList modules={d.modules} currentId={d.currentModuleId} />
 
       <div className="grid gap-x-10 gap-y-8 lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-8">

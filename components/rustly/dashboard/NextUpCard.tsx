@@ -8,7 +8,7 @@ type Props =
 function ReviewLink({ href, count }: { href: string; count: number }) {
   if (count <= 0) return null
   return (
-    <Link href={href} className="r-nextup-review">
+    <Link href={`${href}?review=1`} className="r-nextup-review">
       or review {count} fading {plural(count, "concept")}
     </Link>
   )
