@@ -23,6 +23,7 @@ const RUNNING: Record<string, string> = {
   draftPlan: "Drafting your plan…",
   proposePlanChange: "Updating your plan…",
   completeLesson: "Marking the lesson done…",
+  createExercise: "Writing an exercise and checking it on the Rust Playground…",
 }
 
 const FAILED: Record<string, string> = {
@@ -34,6 +35,7 @@ const FAILED: Record<string, string> = {
   draftPlan: "Couldn't save the plan",
   proposePlanChange: "Couldn't update the plan",
   completeLesson: "Couldn't mark the lesson done",
+  createExercise: "Couldn't create the exercise",
 }
 
 /** What the server's parse of a pasted output says, as one short line. */
@@ -91,6 +93,10 @@ function summarize(part: TutorToolPart): { tone: Tone; text: string; detail?: st
       return "declinedRecently" in part.output
         ? { tone: "plain", text: "You kept your plan recently · not asking again yet" }
         : { tone: "plain", text: "The tutor is reworking a plan change" }
+    case "tool-createExercise":
+      return part.output.saved
+        ? { tone: "plain", text: `Exercise ${part.output.dir} ready` }
+        : { tone: "plain", text: "The tutor is fixing the exercise" }
     default:
       return null
   }
@@ -142,7 +148,8 @@ export function TutorTool({ part }: { part: TutorToolPart }) {
       />
       <ToolContent>
         {detail && !errorText && <p className="r-muted px-4 pt-3 text-sm">{detail}</p>}
-        {hasInput(part.input) && <ToolInput input={part.input} />}
+        {/* An exercise's input holds its hints: not shown before the learner asks. */}
+        {name !== "createExercise" && hasInput(part.input) && <ToolInput input={part.input} />}
         <ToolOutput output={output} errorText={errorText} />
       </ToolContent>
     </Tool>

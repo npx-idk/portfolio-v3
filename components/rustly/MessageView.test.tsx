@@ -296,3 +296,54 @@ describe("MessageView", () => {
     expect(html).not.toContain("✓")
   })
 })
+
+describe("exercise card", () => {
+  const exercisePart = (verification: "verified" | "unverified") =>
+    ({
+      type: "tool-createExercise",
+      toolCallId: "call-ex",
+      state: "output-available",
+      input: {
+        slug: "ownership-moves",
+        title: "Moves",
+        kind: "implement",
+        readme: "# Moves\n\nMake `add` work. <img src=x onerror=alert(1)>",
+        starter: "",
+        tests: "",
+        hints: ["a", "b", "c"],
+        solution: "[hidden]",
+      },
+      output: {
+        saved: true,
+        id: "ex1",
+        number: 4,
+        dir: "04-ownership-moves",
+        title: "Moves",
+        kind: "implement",
+        verification,
+        files: ["Cargo.toml", "README.md", "src/lib.rs", "tests/check.rs"],
+      },
+    }) as Part
+
+  it("shows the title, kind, verification, README, download link, copy button and next step", () => {
+    const html = render(assistant([exercisePart("verified")]))
+    expect(html).toContain("Moves")
+    expect(html).toContain("implement")
+    expect(html).toContain("Verified on the Rust Playground")
+    expect(html).toContain("Make <code>add</code> work.")
+    expect(html).not.toContain("<img")
+    expect(html).toContain('href="/api/rustly/exercises/ex1/download"')
+    expect(html).toContain("Download zip")
+    expect(html).toContain("Copy command")
+    expect(html).toContain("Run <code>cargo test</code> and paste the output here.")
+  })
+
+  it("says when the Playground could not check it", () => {
+    expect(render(assistant([exercisePart("unverified")]))).toContain("Not verified (Playground unavailable)")
+  })
+
+  it("never shows the solution placeholder or hints", () => {
+    const html = render(assistant([exercisePart("verified")]))
+    expect(html).not.toContain("[hidden]")
+  })
+})

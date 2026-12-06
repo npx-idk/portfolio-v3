@@ -5,7 +5,8 @@ import { MockLanguageModelV4 } from "ai/test"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { loadBackbone } from "@/lib/rustly/backbone"
 import { createTestDb, type Db } from "@/lib/rustly/db/client"
-import { attempt, chatMessage, planProposal, planVersion, user } from "@/lib/rustly/db/schema"
+import { attempt, chatMessage, exercise, planProposal, planVersion, user } from "@/lib/rustly/db/schema"
+import { exerciseInput, SECRET_SOLUTION } from "@/lib/rustly/__fixtures__/exercise"
 import { savePlanVersion, type Plan } from "@/lib/rustly/plan"
 import { CAP_MESSAGE, recordSpend, spentToday } from "@/lib/rustly/spend"
 import { getOrCreateThread, loadMessages, recentAttempts, saveMessages } from "@/lib/rustly/store"
@@ -627,5 +628,115 @@ describe("POST /api/rustly/tutor", () => {
         "assistant:Reply to the second.",
       ]),
     )
+  })
+})
+
+describe("POST /api/rustly/tutor — createExercise", () => {
+  const finish = (reason: "tool-calls" | "stop") => ({
+    type: "finish" as const,
+    finishReason: { unified: reason, raw: undefined },
+    usage: {
+      inputTokens: { total: 10, noCache: 10, cacheRead: undefined, cacheWrite: undefined },
+      outputTokens: { total: 5, text: 5, reasoning: undefined },
+    },
+  })
+
+  function exerciseModel() {
+    const json = JSON.stringify(exerciseInput())
+    let call = 0
+    return new MockLanguageModelV4({
+      doStream: async () => {
+        call += 1
+        if (call === 1) {
+          return {
+            stream: simulateReadableStream({
+              chunks: [
+                { type: "tool-input-start", id: "call-ex", toolName: "createExercise" },
+                { type: "tool-input-delta", id: "call-ex", delta: json.slice(0, 60) },
+                { type: "tool-input-delta", id: "call-ex", delta: json.slice(60) },
+                { type: "tool-input-end", id: "call-ex" },
+                { type: "tool-call", toolCallId: "call-ex", toolName: "createExercise", input: json },
+                finish("tool-calls"),
+              ],
+            }),
+          }
+        }
+        return {
+          stream: simulateReadableStream({
+            chunks: [
+              { type: "text-start", id: "t1" },
+              { type: "text-delta", id: "t1", delta: "Run cargo test and paste the output." },
+              { type: "text-end", id: "t1" },
+              finish("stop"),
+            ],
+          }),
+        }
+      },
+    })
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it("never streams or saves the hidden solution, nor shows it to the model again", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify({ success: true, stdout: "test result: ok. 1 passed", stderr: "" }))),
+    )
+    const model = exerciseModel()
+    state.model = model
+    const res = await post({ moduleId: "getting-started", message: userMessage("give me an exercise") })
+    expect(res.status).toBe(200)
+    const body = await res.text()
+    expect(body).toContain("Run cargo test")
+    expect(body).toContain("01-ownership-moves")
+    expect(body).not.toContain("SECRET-SOLUTION")
+
+    await vi.waitFor(async () => {
+      const saved = await stored()
+      expect(saved.map((m) => m.role)).toEqual(["user", "assistant"])
+      expect(JSON.stringify(saved[1])).toContain("tool-createExercise")
+    })
+    expect(JSON.stringify(await stored())).not.toContain("SECRET-SOLUTION")
+    expect(JSON.stringify(await state.db.select().from(chatMessage))).not.toContain("SECRET-SOLUTION")
+    // The solution is kept only in the exercise row.
+    const rows = await state.db.select().from(exercise)
+    expect(rows).toHaveLength(1)
+    expect(rows[0].solution).toBe(SECRET_SOLUTION)
+
+    // Next turn: the history sent to the model has the solution hidden.
+    state.model = streamingModel()
+    const next = await post({ moduleId: "getting-started", message: userMessage("ok", "m2") })
+    await next.text()
+    const prompt = JSON.stringify((state.model as MockLanguageModelV4).doStreamCalls[0].prompt)
+    expect(prompt).toContain("createExercise")
+    expect(prompt).not.toContain("SECRET-SOLUTION")
+  })
+
+  it("redacts a solution found in loaded history", async () => {
+    await seed([
+      userMessage("give me an exercise", "m0"),
+      {
+        id: "a0",
+        role: "assistant",
+        parts: [
+          { type: "step-start" },
+          {
+            type: "tool-createExercise",
+            toolCallId: "call-old",
+            state: "output-available",
+            input: exerciseInput(),
+            output: { saved: false, problem: "x" },
+          },
+        ],
+      } as UIMessage,
+    ])
+    const res = await post({ moduleId: "getting-started", message: userMessage("next", "m1") })
+    await res.text()
+    const prompt = JSON.stringify((state.model as MockLanguageModelV4).doStreamCalls[0].prompt)
+    expect(prompt).not.toContain("SECRET-SOLUTION")
+    await vi.waitFor(async () => expect((await stored()).map((m) => m.role)).toEqual(["user", "assistant", "user", "assistant"]))
+    expect(JSON.stringify(await stored())).not.toContain("SECRET-SOLUTION")
   })
 })

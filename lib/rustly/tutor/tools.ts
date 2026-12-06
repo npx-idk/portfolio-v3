@@ -3,6 +3,7 @@ import { z } from "zod"
 import { loadBackbone, type Backbone } from "../backbone"
 import { lookupErrorCode, searchCorpus } from "../corpus"
 import type { Db } from "../db/client"
+import { EXERCISE_FILES, ExerciseInputSchema, saveExercise } from "../exercises"
 import {
   completeLesson,
   currentPosition,
@@ -22,6 +23,7 @@ import {
   validatePlanChange,
   type PlanDiffItem,
 } from "../plan-change"
+import { verifySolution } from "../playground"
 import { addNote, getProgress, listNotes } from "../store"
 
 export type TutorContext = { db: Db; userId: string; moduleId: string }
@@ -89,7 +91,12 @@ function queryTerms(query: string): string[] {
   return (query.toLowerCase().match(/[a-z0-9_]+/g) ?? []).filter((w) => w.length > 2)
 }
 
-export function tutorTools(ctx: TutorContext, backbone: Backbone = loadBackbone()) {
+export type TutorToolOptions = {
+  /** The Playground's fetch (tests stub it). Defaults to the global fetch at call time. */
+  fetchImpl?: typeof fetch
+}
+
+export function tutorTools(ctx: TutorContext, backbone: Backbone = loadBackbone(), opts: TutorToolOptions = {}) {
   const { db, userId } = ctx
   return {
     getProgress: tool({
@@ -186,6 +193,28 @@ export function tutorTools(ctx: TutorContext, backbone: Backbone = loadBackbone(
         const version = await savePlanVersion(db, userId, plan, reason, backbone)
         await recordAccepted(db, userId, { key: check.key, diff: check.diff, reason, trigger })
         return { saved: true as const, version, diff: check.diff }
+      },
+    }),
+
+    createExercise: tool({
+      description:
+        "Create one exercise for the current lesson as a small cargo project (std only) the learner downloads and runs with `cargo test`. The solution is checked on the Rust Playground first and never shown to the learner. Returns problem (the Playground output) if the solution doesn't pass: fix the exercise and call it again. Otherwise the learner sees the exercise card.",
+      inputSchema: ExerciseInputSchema,
+      execute: async (input) => {
+        const check = await verifySolution(input.solution, input.tests, opts.fetchImpl)
+        if (check.status === "failed") return { saved: false as const, problem: check.output ?? "The tests did not pass." }
+        const verification = check.status === "verified" ? ("verified" as const) : ("unverified" as const)
+        const { id, number, dir } = await saveExercise(db, userId, input, verification)
+        return {
+          saved: true as const,
+          id,
+          number,
+          dir,
+          title: input.title,
+          kind: input.kind,
+          verification,
+          files: [...EXERCISE_FILES],
+        }
       },
     }),
 

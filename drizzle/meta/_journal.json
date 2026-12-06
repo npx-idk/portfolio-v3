@@ -29,6 +29,13 @@
       "when": 1796529399655,
       "tag": "0003_wild_purple_man",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796530323429,
+      "tag": "0004_quiet_lucky_pierre",
+      "breakpoints": true
     }
   ]
 }

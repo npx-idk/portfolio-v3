@@ -246,4 +246,23 @@ describe("buildSystemPrompt", () => {
     expect(text).toContain("The current lesson is not in this thread's module. Don't teach it here")
     expect(text).toContain(`point the learner to the module ${current.number} — ${current.title} (values-types) thread`)
   })
+
+  it("has an Exercise mode: one verified cargo exercise per lesson, std only, 3 hints, solution kept back", () => {
+    const text = buildSystemPrompt({
+      backbone: loadBackbone(),
+      moduleId: "getting-started",
+      plan: null,
+      position: null,
+      notes: [],
+      recent: [],
+    })
+    expect(text).toContain("- Exercise:")
+    expect(text).toContain("call createExercise")
+    expect(text).toContain("std only")
+    expect(text).toContain("todo!()")
+    expect(text).toContain("tests/check.rs")
+    expect(text).toContain("use exercise::*;")
+    expect(text).toMatch(/3 hints, from gentle to near-answer/)
+    expect(text).toContain('never paste the solution unless the learner types "show me the solution"')
+  })
 })

@@ -34,6 +34,7 @@
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
     "drizzle-orm": "^0.45.4",
+    "fflate": "^0.8.3",
     "liquid-glass-react": "^1.1.1",
     "lucide-react": "^1.87.0",
     "motion": "^15.0.1",

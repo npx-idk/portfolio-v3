@@ -42,6 +42,7 @@ import {
   type Paste,
 } from "@/lib/rustly/tutor/paste"
 import { buildSystemPrompt } from "@/lib/rustly/tutor/prompt"
+import { redactExerciseParts, redactExerciseStream } from "@/lib/rustly/tutor/redact"
 import { tutorTools } from "@/lib/rustly/tutor/tools"
 
 export const runtime = "nodejs"
@@ -215,7 +216,10 @@ export async function POST(req: Request): Promise<Response> {
   if (!merged.ok) return error(409, OUT_OF_DATE)
   // Plan-card calls left without a result (not in the last message) are
   // closed off, so the history is always one the AI SDK accepts.
-  const history = resolveOrphanedToolCalls(merged.messages)
+  // An exercise's solution lives only in its exercise row: the history (and
+  // so the model's copy) has it hidden. Nothing older has one; this is a
+  // second line of defence.
+  const history = redactExerciseParts(resolveOrphanedToolCalls(merged.messages))
 
   try {
     // The learner's "Keep my plan" answers: not re-proposed for 7 days.
@@ -293,7 +297,7 @@ export async function POST(req: Request): Promise<Response> {
           // Upsert only: a message sent after Stop (while this run kept going)
           // stays. An empty reply isn't saved: the learner's message stays last
           // and the chat offers to try again.
-          await saveReply(db, user.id, thread.id, dropEmptyReplies(final))
+          await saveReply(db, user.id, thread.id, redactExerciseParts(dropEmptyReplies(final)))
         } catch (e) {
           console.error("rustly tutor: saving messages failed", e)
         }
@@ -309,9 +313,12 @@ export async function POST(req: Request): Promise<Response> {
       },
     })
 
+    // createExercise's solution never reaches the browser: its input deltas
+    // are dropped and the full input carries "[hidden]".
+    const redacted = stream.pipeThrough(redactExerciseStream())
     return createUIMessageStreamResponse({
       // The parsed output goes to the UI as a data part at the top of the reply.
-      stream: cargoPart ? stream.pipeThrough(insertAfterStart(cargoPart)) : stream,
+      stream: cargoPart ? redacted.pipeThrough(insertAfterStart(cargoPart)) : redacted,
       // A second reader on the stream and no abortSignal: if the client leaves
       // mid-reply the run still finishes on the server (within maxDuration),
       // so every step reaches onStepEnd and onEnd saves the reply and the

@@ -14,6 +14,7 @@ import Mascot from "@/components/mascot/Mascot"
 import type { Plan } from "@/lib/rustly/plan"
 import type { TutorUIMessage } from "@/lib/rustly/tutor/agent"
 import { NOT_RUN } from "@/lib/rustly/tutor/history"
+import ExerciseCard from "./ExerciseCard"
 import { LEARNER_CHANGE_REASON, PlanDiff, type ModuleInfo } from "./PlanCard"
 import { PlanChangeApproval } from "./PlanChangeCard"
 import { CargoCard, TutorTool, type TutorToolPart } from "./ToolCard"
@@ -258,6 +259,20 @@ export default function MessageView({
                 currentPlan={currentPlan}
                 busy={busy}
                 onApproval={onApproval}
+              />
+            )
+          }
+          // A saved exercise is its card; one still being written or fixed is a tool call.
+          if (part.type === "tool-createExercise" && part.state === "output-available" && part.output.saved) {
+            return (
+              <ExerciseCard
+                key={part.toolCallId}
+                id={part.output.id}
+                title={part.output.title}
+                kind={part.output.kind}
+                dir={part.output.dir}
+                verification={part.output.verification}
+                readme={part.input.readme}
               />
             )
           }

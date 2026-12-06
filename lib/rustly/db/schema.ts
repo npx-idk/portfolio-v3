@@ -192,3 +192,24 @@ export const settings = pgTable("settings", {
   dailyCapUsd: numeric("daily_cap_usd"),
   createdAt: createdAt(),
 })
+
+export const exercise = pgTable(
+  "exercise",
+  {
+    id: text("id").primaryKey(),
+    userId: userId(),
+    lessonId: text("lesson_id"),
+    slug: text("slug").notNull(),
+    title: text("title").notNull(),
+    kind: text("kind", { enum: ["fix", "implement", "predict", "refactor", "boss"] }).notNull(),
+    // Per user, from 1: the folder name's prefix. Not unique (two saves can race).
+    number: integer("number").notNull(),
+    files: jsonb("files").$type<Record<string, string>>().notNull(),
+    // Never sent to the browser or the chat history.
+    solution: text("solution").notNull(),
+    hints: jsonb("hints").$type<string[]>().notNull(),
+    verification: text("verification", { enum: ["verified", "unverified"] }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("exercise_user_created_idx").on(t.userId, t.createdAt)],
+)

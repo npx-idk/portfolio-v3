@@ -4,7 +4,8 @@ import { eq } from "drizzle-orm"
 import { describe, expect, it } from "vitest"
 import { loadBackbone } from "../backbone"
 import { createTestDb } from "../db/client"
-import { planProposal, planVersion, user } from "../db/schema"
+import { exercise, planProposal, planVersion, user } from "../db/schema"
+import { exerciseInput, SECRET_SOLUTION } from "../__fixtures__/exercise"
 import { getCurrentPlan, savePlanVersion, type Plan } from "../plan"
 import { changeKey, diffPlans, recordDeclined } from "../plan-change"
 import { pickModel, resolveModel } from "./agent"
@@ -254,5 +255,59 @@ describe("resolveModel", () => {
     const m = resolveModel("google/gemini-3.8-flash")
     expect(typeof m).toBe("object")
     expect(m).toMatchObject({ provider: expect.stringContaining("google"), modelId: "gemini-3.8-flash" })
+  })
+})
+
+describe("createExercise", () => {
+  const passing = (async () =>
+    new Response(JSON.stringify({ success: true, stdout: "test result: ok. 1 passed", stderr: "" }), {
+      status: 200,
+    })) as unknown as typeof fetch
+
+  it("hands a failed verification back as a problem and saves nothing", async () => {
+    const { db, ctx } = await setup()
+    const failing = (async () =>
+      new Response(JSON.stringify({ success: false, stdout: "", stderr: "error[E0308]: mismatched types" }), {
+        status: 200,
+      })) as unknown as typeof fetch
+    const tools = tutorTools(ctx, backbone, { fetchImpl: failing })
+    const out = await run(tools.createExercise, exerciseInput())
+    expect(out).toMatchObject({ saved: false })
+    expect((out as { problem: string }).problem).toContain("E0308")
+    expect(await db.select().from(exercise)).toHaveLength(0)
+  })
+
+  it("saves a verified exercise and returns neither the solution nor the hints", async () => {
+    const { db, ctx } = await setup()
+    const tools = tutorTools(ctx, backbone, { fetchImpl: passing })
+    const out = await run(tools.createExercise, exerciseInput())
+    expect(out).toMatchObject({
+      saved: true,
+      number: 1,
+      dir: "01-ownership-moves",
+      title: "Moves",
+      kind: "implement",
+      verification: "verified",
+      files: ["Cargo.toml", "README.md", "src/lib.rs", "tests/check.rs"],
+    })
+    expect(out).not.toHaveProperty("solution")
+    expect(out).not.toHaveProperty("hints")
+    expect(JSON.stringify(out)).not.toContain("SECRET-SOLUTION")
+    const rows = await db.select().from(exercise)
+    expect(rows).toHaveLength(1)
+    expect(rows[0].solution).toBe(SECRET_SOLUTION)
+  })
+
+  it("saves an unverified exercise when the Playground is down", async () => {
+    const { ctx } = await setup()
+    const down = (async () => new Response("busy", { status: 503 })) as unknown as typeof fetch
+    const out = await run(tutorTools(ctx, backbone, { fetchImpl: down }).createExercise, exerciseInput())
+    expect(out).toMatchObject({ saved: true, verification: "unverified" })
+  })
+
+  it("is not gated by an approval", () => {
+    const tools = tutorTools({ db: undefined as never, userId: "u1", moduleId: "getting-started" }, backbone)
+    expect(tools.createExercise).toBeDefined()
+    expect((tools.createExercise as { needsApproval?: unknown }).needsApproval).toBeUndefined()
   })
 })
