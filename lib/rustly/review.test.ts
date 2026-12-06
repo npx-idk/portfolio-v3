@@ -2,9 +2,10 @@ import { and, eq } from "drizzle-orm"
 import { describe, expect, it } from "vitest"
 import { loadBackbone } from "./backbone"
 import { createTestDb } from "./db/client"
-import { reviewEvent, user, xpEvent } from "./db/schema"
+import { lessonProgress, planVersion, reviewEvent, user, xpEvent } from "./db/schema"
 import { conceptMastery, masteryOf, unlockedModules, type ConceptMastery } from "./mastery"
-import { dueConcepts, recordReview } from "./review"
+import type { Plan } from "./plan"
+import { dueConcepts, recordReview, reviewSet } from "./review"
 
 const backbone = loadBackbone()
 const NOW = new Date("2026-12-06T12:00:00Z")
@@ -62,6 +63,84 @@ describe("dueConcepts", () => {
     ])
     expect(dueConcepts(map, backbone, [m1.id, m2.id], 2).map((x) => x.conceptId)).toEqual([b.id, d.id])
     expect(dueConcepts(new Map(), backbone, [m1.id])).toEqual([])
+  })
+})
+
+describe("dueConcepts: new concepts the learner has already passed through (fix 4)", () => {
+  it("(a) includes new concepts of unlocked modules before the position module, after started/fading ones", () => {
+    const [a, b] = m1.concepts
+    const map = new Map([cm(a.id, 60, "fading"), cm(m2.concepts[0].id, 30, "started")])
+    const due = dueConcepts(map, backbone, [m1.id, m2.id], 50, { positionModuleId: m2.id, doneLessonConcepts: new Set() })
+    // Started/fading first (lowest first), then m1's new concepts in backbone order; m2's new ones aren't due.
+    expect(due.slice(0, 2).map((d) => d.conceptId)).toEqual([m2.concepts[0].id, a.id])
+    const rest = due.slice(2)
+    expect(rest.map((d) => d.conceptId)).toEqual(m1.concepts.filter((c) => c.id !== a.id).map((c) => c.id))
+    expect(rest.every((d) => d.mastery === 0 && d.moduleId === m1.id)).toBe(true)
+    expect(rest[0].conceptId).toBe(b.id)
+  })
+
+  it("(b) includes a new concept listed by a done lesson of the current plan, even in the position module", () => {
+    const c = m2.concepts[1]
+    const due = dueConcepts(new Map(), backbone, [m1.id, m2.id], 50, {
+      positionModuleId: m1.id,
+      doneLessonConcepts: new Set([c.id, m3.concepts[0].id]), // m3 is locked: still skipped
+    })
+    expect(due).toEqual([{ conceptId: c.id, title: c.title, moduleId: m2.id, mastery: 0 }])
+  })
+
+  it("without that context, new concepts stay out (as before)", () => {
+    expect(dueConcepts(new Map(), backbone, [m1.id, m2.id])).toEqual([])
+  })
+})
+
+describe("reviewSet reads the plan and done lessons (fix 4)", () => {
+  const lesson = (id: string, concepts: string[]) => ({
+    id,
+    title: id,
+    goal: "g",
+    concepts,
+    exercise: "e",
+    minutes: 30,
+    kind: "core" as const,
+  })
+  /** Lessons only in modules 2 and 3: two in module 2 (one concept each), one in module 3. */
+  function plan(): Plan {
+    return {
+      learner: { background: "TS", goals: "Ship Rust", hoursPerWeek: 5 },
+      modules: backbone.modules.map((m) =>
+        m.id === m2.id
+          ? { moduleId: m.id, detail: "lessons" as const, lessons: [lesson("m2_1", [m2.concepts[0].id]), lesson("m2_2", [m2.concepts[1].id])] }
+          : m.id === m3.id
+            ? { moduleId: m.id, detail: "lessons" as const, lessons: [lesson("m3_1", [m3.concepts[0].id])] }
+            : { moduleId: m.id, detail: "outline" as const, lessons: [], outline: "Later." },
+      ),
+    }
+  }
+
+  async function seeded(done: string[]) {
+    const db = await setup()
+    await db.insert(planVersion).values({ id: "p1", userId: "u1", version: 1, plan: plan(), reason: "first" })
+    // Beating the module 1 boss unlocks module 2 (and masters module 1's concepts).
+    await db.insert(xpEvent).values([{ id: "x1", userId: "u1", amount: 150, reason: "boss", ref: `boss:${m1.id}` }])
+    if (done.length) {
+      await db.insert(lessonProgress).values(done.map((lessonId) => ({ id: lessonId, userId: "u1", lessonId, status: "done" as const })))
+    }
+    return db
+  }
+
+  it("(a) position in module 3: every unseen concept of unlocked module 2 is due", async () => {
+    const db = await seeded(["m2_1", "m2_2"])
+    const due = await reviewSet(db, "u1", NOW, backbone, {}, 50)
+    expect(due.map((d) => d.conceptId)).toEqual(m2.concepts.map((c) => c.id))
+    expect(due.every((d) => d.mastery === 0)).toBe(true)
+  })
+
+  it("(b) position in module 2: only the concept of its done lesson is due", async () => {
+    const db = await seeded(["m2_1"])
+    const due = await reviewSet(db, "u1", NOW, backbone, {}, 50)
+    expect(due.map((d) => d.conceptId)).toEqual([m2.concepts[0].id])
+    // Another user with no plan and no evidence has nothing due.
+    expect(await reviewSet(db, "u2", NOW, backbone)).toEqual([])
   })
 })
 

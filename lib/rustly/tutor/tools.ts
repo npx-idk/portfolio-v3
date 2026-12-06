@@ -290,7 +290,7 @@ export function tutorTools(ctx: TutorContext, backbone: Backbone = loadBackbone(
 
     startReview: tool({
       description:
-        "Start a review set: up to 5 concepts from unlocked modules that are started or fading below 80%, most faded first. Returns concepts (conceptId, title, moduleId, mastery), or none with a message when nothing is due.",
+        "Start a review set: up to 5 concepts from unlocked modules: started or fading below 80% (most faded first), then concepts with no evidence yet from earlier modules or done lessons. Returns concepts (conceptId, title, moduleId, mastery), or none with a message when nothing is due.",
       inputSchema: z.object({}),
       execute: async () => {
         const concepts = await reviewSet(db, userId, opts.now?.() ?? new Date(), backbone)
