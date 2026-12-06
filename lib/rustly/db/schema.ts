@@ -245,7 +245,7 @@ export const xpEvent = pgTable(
     // How an exercise or boss was passed, for mastery weights: "first-try",
     // "passed", "final-hint" or "solution-shown". Null for checks and for rows
     // written before it existed (mastery then reads the amount).
-    detail: text("detail", { enum: ["first-try", "passed", "final-hint", "solution-shown"] }),
+    detail: text("detail", { enum: ["first-try", "passed", "final-hint", "solution-shown", "passed-after-solution"] }),
     createdAt: createdAt(),
   },
   (t) => [unique("xp_event_user_ref_unique").on(t.userId, t.ref)],

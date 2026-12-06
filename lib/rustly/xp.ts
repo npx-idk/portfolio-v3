@@ -61,8 +61,12 @@ export function xpFor(result: {
   return xp
 }
 
-/** How an exercise or boss was passed; stored on xp_event.detail for mastery weights. */
-export type XpDetail = "first-try" | "passed" | "final-hint" | "solution-shown"
+/**
+ * How an exercise or boss was passed; stored on xp_event.detail for mastery weights.
+ * "passed-after-solution": a boss whose solution was shown and that was later
+ * passed. It still pays 0 XP, but it unlocks the next module.
+ */
+export type XpDetail = "first-try" | "passed" | "final-hint" | "solution-shown" | "passed-after-solution"
 
 /** Insert ... on conflict (user_id, ref) do nothing: each ref earns XP once. */
 export async function awardXp(
@@ -219,6 +223,26 @@ export async function recordResult(
     .where(and(eq(hintEvent.userId, userId), eq(hintEvent.exerciseId, ex.id), eq(hintEvent.level, 3)))
     .limit(1)
   const finalHintUsed = !!final
+  if (kind === "boss") {
+    // A shown boss solution blocks XP for good, but a real pass afterwards
+    // still unlocks the next module: one UPDATE scoped by user and ref.
+    const upgraded = await db
+      .update(xpEvent)
+      .set({ detail: "passed-after-solution" })
+      .where(and(eq(xpEvent.userId, userId), eq(xpEvent.ref, ref), eq(xpEvent.detail, "solution-shown")))
+      .returning({ id: xpEvent.id })
+    if (upgraded.length) {
+      return {
+        awarded: false,
+        xp: 0,
+        reason: `${SOLUTION_SHOWN} The pass still unlocks the next module.`,
+        kind,
+        firstTry,
+        finalHintUsed,
+        ...(await standing(db, userId, now)),
+      }
+    }
+  }
   const amount = xpFor({ kind, passed: true, firstTry, finalHintUsed, solutionShown: false })
   const detail: XpDetail = finalHintUsed ? "final-hint" : firstTry ? "first-try" : "passed"
   const { awarded } = await awardXp(db, userId, { amount, reason: resultLabel(kind, firstTry, finalHintUsed), ref, detail })

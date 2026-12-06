@@ -5,6 +5,7 @@ import { createTestDb } from "./db/client"
 import { attempt, exercise, hintEvent, user, xpEvent } from "./db/schema"
 import { saveExercise } from "./exercises"
 import { exerciseInput } from "./__fixtures__/exercise"
+import { unlockedModules } from "./mastery"
 import { savePlanVersion, type Plan } from "./plan"
 import { tutorTools } from "./tutor/tools"
 import { awardXp, LEVELS, levelFor, passDays, totalXp, xpFor } from "./xp"
@@ -313,6 +314,32 @@ describe("recordResult", () => {
     await paste(db, "pass", "2026-12-06T11:00:00Z")
     expect(await run(tools.recordResult, exerciseCall(id))).toMatchObject({ awarded: false, xp: 0 })
     expect(await totalXp(db, "u1")).toBe(0)
+  })
+
+  it("a boss solution shown, then a pass: 0 XP, the row becomes passed-after-solution, the next module unlocks", async () => {
+    const { db, tools } = await toolSetup()
+    const [m1, m2, m3] = backbone.modules
+    const id = await makeExercise(db, "2026-12-06T12:00:00Z", { kind: "boss" }, m1.id)
+    await run(tools.recordResult, exerciseCall(id, { kind: "boss", solutionShown: true }))
+    expect(await unlockedModules(db, "u1", backbone)).toEqual([m1.id])
+    await paste(db, "pass", "2026-12-06T12:30:00Z")
+    expect(await run(tools.recordResult, exerciseCall(id, { kind: "boss" }))).toMatchObject({ awarded: false, xp: 0 })
+    const rows = await db.select().from(xpEvent)
+    expect(rows).toEqual([expect.objectContaining({ ref: `boss:${m1.id}`, amount: 0, detail: "passed-after-solution" })])
+    expect(await totalXp(db, "u1")).toBe(0)
+    expect(await unlockedModules(db, "u1", backbone)).toEqual([m1.id, m2.id])
+    expect(await unlockedModules(db, "u1", backbone)).not.toContain(m3.id)
+  })
+
+  it("a boss solution shown with no pass does not unlock the next module", async () => {
+    const { db, tools } = await toolSetup()
+    const [m1] = backbone.modules
+    const id = await makeExercise(db, "2026-12-06T12:00:00Z", { kind: "boss" }, m1.id)
+    await run(tools.recordResult, exerciseCall(id, { kind: "boss", solutionShown: true }))
+    await paste(db, "fail", "2026-12-06T12:30:00Z")
+    expect(await run(tools.recordResult, exerciseCall(id, { kind: "boss" }))).toMatchObject({ awarded: false, xp: 0 })
+    expect((await db.select().from(xpEvent))[0]).toMatchObject({ amount: 0, detail: "solution-shown" })
+    expect(await unlockedModules(db, "u1", backbone)).toEqual([m1.id])
   })
 
   it("a pass made after a newer exercise exists doesn't award the older one", async () => {

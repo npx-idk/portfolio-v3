@@ -232,6 +232,16 @@ describe("evidenceFor", () => {
     expect(weights).toEqual([1, 0.8, 0.5, 0.2, 1, 0.8, 0.5, 0.2].sort())
   })
 
+  it("a boss passed after its solution was shown still weighs 0.2", async () => {
+    const db = await setup()
+    await db.insert(xpEvent).values([
+      { id: "x1", userId: "u1", amount: 0, reason: "r", ref: "boss:ownership-borrowing", detail: "passed-after-solution" },
+    ])
+    const weights = (await evidenceFor(db, "u1")).map((e) => e.weight)
+    expect(weights.length).toBe(ownership.concepts.length)
+    expect(weights.every((w) => w === 0.2)).toBe(true)
+  })
+
   it("a lesson no longer in the plan credits nothing; counted reviews only", async () => {
     const db = await setup()
     await savePlanVersion(db, "u1", plan([{ id: "l1", moduleId: "values-types", concepts: ["scalar-types"] }]), "first")
