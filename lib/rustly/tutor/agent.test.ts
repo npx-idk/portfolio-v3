@@ -283,4 +283,26 @@ describe("buildSystemPrompt", () => {
     expect(text).not.toContain("Give the hints one at a time")
     expect(text).toContain('never paste the solution unless the learner types "show me the solution"')
   })
+
+  const base = () => ({ backbone: loadBackbone(), plan, notes: [], recent: [] })
+
+  it("has a Boss mode and gives the thread module's boss brief", () => {
+    const backbone = loadBackbone()
+    const m = backbone.modules.find((x) => x.id === "values-types")!
+    const text = buildSystemPrompt({ ...base(), moduleId: "values-types", position: { moduleId: "values-types", lesson } })
+    expect(text).toContain("- Boss:")
+    expect(text).toMatch(/every lesson of this thread's module is done.*createExercise with kind boss/)
+    expect(text).toContain(`Boss for this module: "${m.boss.title}". Brief: ${m.boss.brief}`)
+  })
+
+  it("Teach mode asks one or two check questions and records a right answer as a check", () => {
+    const text = buildSystemPrompt({ ...base(), moduleId: "values-types", position: { moduleId: "values-types", lesson } })
+    expect(text).toMatch(/- Teach:[^\n]*ask one or two check questions[^\n]*recordResult with kind check/)
+  })
+
+  it('"show me the solution": writes a fresh solution from the README and tests, then records solutionShown', () => {
+    const text = buildSystemPrompt({ ...base(), moduleId: "values-types", position: null })
+    expect(text).toContain("the stored solution is hidden from you")
+    expect(text).toMatch(/write a fresh solution from the exercise's README and tests, then call recordResult with solutionShown true/i)
+  })
 })
