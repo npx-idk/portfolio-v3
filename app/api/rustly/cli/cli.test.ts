@@ -4,7 +4,7 @@ import { strFromU8, unzipSync } from "fflate"
 import { eq } from "drizzle-orm"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { loadBackbone } from "@/lib/rustly/backbone"
-import { createToken } from "@/lib/rustly/cli-token"
+import { createToken, listTokens, revokeToken } from "@/lib/rustly/cli-token"
 import { createTestDb, type Db } from "@/lib/rustly/db/client"
 import { attempt, user } from "@/lib/rustly/db/schema"
 import { saveExercise } from "@/lib/rustly/exercises"
@@ -60,6 +60,7 @@ let token = ""
 let otherToken = ""
 
 beforeEach(async () => {
+  vi.stubEnv("RUSTLY_ALLOWED_EMAILS", "u1@example.com,u2@example.com")
   state.db = await createTestDb()
   await state.db.insert(user).values([
     { id: "u1", name: "U", email: "u1@example.com" },
@@ -103,6 +104,26 @@ describe("GET /api/rustly/cli/status", () => {
 
   it("401s with a revoked or unknown token", async () => {
     expect((await status(headers("rly_unknown"))).status).toBe(401)
+  })
+
+  it("401s a revoked token at the HTTP level", async () => {
+    expect((await status(headers(token))).status).toBe(200)
+    const [mine] = await listTokens(state.db, "u1")
+    await revokeToken(state.db, "u1", mine.id)
+    const res = await status(headers(token))
+    expect(res.status).toBe(401)
+    expect(res.headers.get("cache-control")).toBe("no-store")
+  })
+
+  it("401s a valid token whose user was removed from the allow-list, on every CLI route", async () => {
+    vi.stubEnv("RUSTLY_ALLOWED_EMAILS", "u2@example.com")
+    const { id } = await saveExercise(state.db, "u1", exerciseInput(), "verified")
+    expect((await status(headers(token))).status).toBe(401)
+    expect((await exercise(id, headers(token))).status).toBe(401)
+    expect((await post(JSON.stringify({ output: "x" }), headers(token))).status).toBe(401)
+    expect(await state.db.select().from(attempt)).toHaveLength(0)
+    // Still on the list: u2's token works.
+    expect((await status(headers(otherToken))).status).toBe(200)
   })
 
   it("200s with a valid token: nulls without a plan or exercise", async () => {
@@ -179,6 +200,19 @@ describe("POST /api/rustly/cli/attempts", () => {
     const res = await post(JSON.stringify({ output: "x".repeat(204_800) }), headers(token))
     expect(res.status).toBe(413)
     expect(res.headers.get("cache-control")).toBe("no-store")
+    expect(await state.db.select().from(attempt)).toHaveLength(0)
+  })
+
+  it("413s on a content-length over 200 KB before reading the body", async () => {
+    const req = new Request("http://localhost/api/rustly/cli/attempts", {
+      method: "POST",
+      headers: { "content-type": "application/json", "content-length": "204801", ...headers(token) },
+      body: JSON.stringify({ output: "small" }),
+    })
+    const res = await ATTEMPT(req)
+    expect(res.status).toBe(413)
+    expect(res.headers.get("cache-control")).toBe("no-store")
+    expect(req.bodyUsed).toBe(false)
     expect(await state.db.select().from(attempt)).toHaveLength(0)
   })
 

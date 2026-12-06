@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto"
 import { eq } from "drizzle-orm"
-import { beforeEach, describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 import { authenticate, createToken, listTokens, MAX_ACTIVE_TOKENS, revokeToken } from "./cli-token"
 import { createTestDb, type Db } from "./db/client"
 import { cliToken, user } from "./db/schema"
@@ -8,6 +8,7 @@ import { cliToken, user } from "./db/schema"
 let db: Db
 
 beforeEach(async () => {
+  vi.stubEnv("RUSTLY_ALLOWED_EMAILS", "u1@example.com,u2@example.com")
   db = await createTestDb()
   await db.insert(user).values([
     { id: "u1", name: "U", email: "u1@example.com" },
@@ -25,6 +26,16 @@ describe("cli tokens", () => {
     expect(await authenticate(bearer(token), db)).toEqual({ userId: "u1" })
     await revokeToken(db, "u1", id)
     expect(await authenticate(bearer(token), db)).toBeNull()
+  })
+
+  it("authenticate returns null once the token's user is off the allow-list", async () => {
+    const { token } = await createToken(db, "u1", "laptop")
+    vi.stubEnv("RUSTLY_ALLOWED_EMAILS", "u2@example.com")
+    expect(await authenticate(bearer(token), db)).toBeNull()
+    vi.stubEnv("RUSTLY_ALLOWED_EMAILS", "")
+    expect(await authenticate(bearer(token), db)).toBeNull()
+    vi.stubEnv("RUSTLY_ALLOWED_EMAILS", " U1@Example.com ")
+    expect(await authenticate(bearer(token), db)).toEqual({ userId: "u1" })
   })
 
   it("stores only the sha256 hash, never the token", async () => {

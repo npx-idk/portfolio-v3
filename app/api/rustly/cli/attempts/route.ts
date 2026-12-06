@@ -12,6 +12,12 @@ export async function POST(req: Request): Promise<Response> {
   if (auth instanceof Response) return auth
   const { db, userId } = auth
 
+  // Refuse a declared oversize body before reading it; the byte check below
+  // still covers a missing or understated content-length.
+  const declared = Number(req.headers.get("content-length"))
+  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) {
+    return cliError(413, "The output is larger than 200 KB.")
+  }
   const text = await req.text()
   if (new TextEncoder().encode(text).length > MAX_BODY_BYTES) {
     return cliError(413, "The output is larger than 200 KB.")

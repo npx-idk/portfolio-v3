@@ -1,7 +1,8 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto"
 import { and, count, desc, eq, isNull } from "drizzle-orm"
 import type { Db } from "./db/client"
-import { cliToken } from "./db/schema"
+import { isAllowed } from "./allowlist"
+import { cliToken, user } from "./db/schema"
 
 export const MAX_ACTIVE_TOKENS = 5
 export const TOKEN_NAME_MAX = 40
@@ -61,17 +62,19 @@ export async function revokeToken(db: Db, userId: string, id: string): Promise<v
 /**
  * The user behind `Authorization: Bearer rly_…`, or null. Reads only that
  * header, never cookies. Looked up by hash, so no secret is compared in
- * memory. last_used_at is updated best-effort: a failure is logged, not fatal.
+ * memory. The token's user must still be on the allow-list (isAllowed). last_used_at is updated best-effort: a failure is logged, not fatal.
  */
 export async function authenticate(req: Request, db: Db): Promise<{ userId: string } | null> {
   const match = /^Bearer\s+(\S+)\s*$/i.exec(req.headers.get("authorization") ?? "")
   const token = match?.[1]
   if (!token || !token.startsWith(PREFIX)) return null
   const [row] = await db
-    .select({ id: cliToken.id, userId: cliToken.userId })
+    .select({ id: cliToken.id, userId: cliToken.userId, email: user.email })
     .from(cliToken)
+    .innerJoin(user, eq(user.id, cliToken.userId))
     .where(and(eq(cliToken.tokenHash, hash(token)), isNull(cliToken.revokedAt)))
-  if (!row) return null
+  // A token outlives an invite only until the allow-list drops its user.
+  if (!row || !isAllowed(row.email)) return null
   try {
     await db.update(cliToken).set({ lastUsedAt: new Date() }).where(eq(cliToken.id, row.id))
   } catch (e) {
