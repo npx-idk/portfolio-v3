@@ -80,8 +80,9 @@ describe("masteryFrom (pure)", () => {
     const sameDay = new Date(ago(3).getTime() + 3_600_000)
     const m = masteryFrom([ev(1, ago(10)), ev(0.6, ago(3), "review"), ev(0.6, sameDay, "review")], NOW).get("c")
     expect(m?.halfLifeDays).toBe(14)
-    // On separate days they double twice.
-    const two = masteryFrom([ev(1, ago(10)), ev(0.6, ago(5), "review"), ev(0.6, ago(3), "review")], NOW).get("c")
+    // On separate days, each made while the concept was due (below 80), they double twice.
+    // (Fix 2: the second review moved from ago(3) to a point where mastery is back under 80.)
+    const two = masteryFrom([ev(1, ago(20)), ev(0.6, ago(13), "review"), ev(0.6, ago(3), "review")], NOW).get("c")
     expect(two?.halfLifeDays).toBe(28)
   })
 
@@ -93,6 +94,28 @@ describe("masteryFrom (pure)", () => {
   it("diminishing returns: two 0.5s give 0.75; order of input doesn't matter", () => {
     const m = masteryFrom([ev(0.5, NOW), ev(0.5, ago(0.001))].reverse(), NOW).get("c")
     expect(m).toMatchObject({ mastery: 75, state: "started" })
+  })
+
+  it("a wrong review then a correct review recovers to at least 0.8 (replayed in time order)", () => {
+    // Fix 1: pass 1.0 -> 1; wrong -0.3 -> 0.7; correct 0.6 -> 0.7 + 0.6 x 0.3 = 0.88.
+    const m = masteryFrom([ev(1, NOW), ev(-0.3, NOW, "review"), ev(0.6, NOW, "review")], NOW).get("c")
+    expect(m?.mastery).toBeGreaterThanOrEqual(80)
+    expect(m).toMatchObject({ mastery: 88, state: "mastered" })
+  })
+
+  it("strength never goes below 0, and later positive evidence starts again from 0", () => {
+    const sink = [ev(0.2, ago(3)), ev(-0.3, ago(2), "review"), ev(-0.3, ago(1.5), "review")]
+    expect(masteryFrom(sink, ago(1.5)).get("c")).toMatchObject({ mastery: 0, state: "new" })
+    // From 0, a 0.4 check gives 0.4 (not 0.4 - 0.6 debt).
+    const m = masteryFrom([...sink, ev(0.4, NOW, "check")], NOW).get("c")
+    expect(m).toMatchObject({ mastery: 40, state: "started" })
+  })
+
+  it("daily correct reviews on a mastered concept leave the half-life unchanged", () => {
+    // Fix 2: each review comes while mastery is still >= 80, so it isn't due and doesn't double.
+    const reviews = [4, 3, 2, 1].map((d) => ev(0.6, ago(d), "review"))
+    const m = masteryFrom([ev(1, ago(5)), ...reviews], NOW).get("c")
+    expect(m?.halfLifeDays).toBe(7)
   })
 
   it("keeps concepts apart", () => {

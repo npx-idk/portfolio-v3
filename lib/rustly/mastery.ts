@@ -129,15 +129,14 @@ function splitRef(ref: string): [string, string] {
   return i < 0 ? [ref, ""] : [ref.slice(0, i), ref.slice(i + 1)]
 }
 
-/** Strength: 1 - prod(1 - w) over the positive weights, minus the negatives, clamped to [0, 1]. */
-function strengthOf(weights: number[]): number {
-  let miss = 1
-  let minus = 0
-  for (const w of weights) {
-    if (w > 0) miss *= 1 - Math.min(w, 1)
-    else minus -= w
-  }
-  return Math.min(1, Math.max(0, 1 - miss - minus))
+/**
+ * One replay step. A positive weight closes part of the gap to 1 (diminishing
+ * returns: s + w(1 - s)); a negative weight subtracts, floored at 0. Replayed
+ * in time order, so a wrong review only costs what it costs at that moment
+ * and later correct reviews can win the strength back.
+ */
+function applyWeight(s: number, w: number): number {
+  return w > 0 ? s + Math.min(w, 1) * (1 - s) : Math.max(0, s + w)
 }
 
 function stateFor(mastery: number, peakStrength: number): MasteryState {
@@ -148,8 +147,10 @@ function stateFor(mastery: number, peakStrength: number): MasteryState {
 
 /**
  * Pure. Per concept, replaying its evidence in time order:
- * - strength as in strengthOf; peak strength is its highest value along the way;
- * - half-life = 7 days x 2^(correct reviews made at least 1 day after the previous evidence);
+ * - strength starts at 0 and each event applies applyWeight; peak strength is its highest value along the way;
+ * - half-life = 7 days x 2^(counted doublings): a correct review doubles it only when it comes at least
+ *   1 day after the previous evidence AND the concept was due, i.e. its mastery just before the review
+ *   was below 80;
  * - mastery = strength x 0.5^(days since the last positive evidence / half-life), as an integer percent.
  * Concepts with no evidence are absent: use masteryOf for a default.
  */
@@ -160,25 +161,28 @@ export function masteryFrom(evidence: Evidence[], now: Date): Map<string, Concep
     if (list) list.push(e)
     else byConcept.set(e.conceptId, [e])
   }
+  const decayed = (strength: number, lastAt: Date | null, at: Date, halfLifeDays: number) =>
+    lastAt ? Math.round(strength * 0.5 ** (Math.max(0, at.getTime() - lastAt.getTime()) / DAY_MS / halfLifeDays) * 100) : 0
   const out = new Map<string, ConceptMastery>()
   for (const [conceptId, list] of byConcept) {
     list.sort((a, b) => a.at.getTime() - b.at.getTime())
-    const weights: number[] = []
+    let strength = 0
     let peak = 0
     let doublings = 0
     let prevAt: Date | null = null
     let lastAt: Date | null = null
     for (const e of list) {
-      if (e.kind === "review" && e.weight > 0 && prevAt && e.at.getTime() - prevAt.getTime() >= DAY_MS) doublings++
-      weights.push(e.weight)
-      peak = Math.max(peak, strengthOf(weights))
+      if (e.kind === "review" && e.weight > 0 && prevAt && e.at.getTime() - prevAt.getTime() >= DAY_MS) {
+        const before = decayed(strength, lastAt, e.at, BASE_HALF_LIFE_DAYS * 2 ** doublings)
+        if (before < MASTERED) doublings++
+      }
+      strength = applyWeight(strength, e.weight)
+      peak = Math.max(peak, strength)
       if (e.weight > 0) lastAt = e.at
       prevAt = e.at
     }
-    const strength = strengthOf(weights)
     const halfLifeDays = BASE_HALF_LIFE_DAYS * 2 ** doublings
-    const days = lastAt ? Math.max(0, now.getTime() - lastAt.getTime()) / DAY_MS : 0
-    const mastery = lastAt ? Math.round(strength * 0.5 ** (days / halfLifeDays) * 100) : 0
+    const mastery = decayed(strength, lastAt, now, halfLifeDays)
     out.set(conceptId, { conceptId, mastery, state: stateFor(mastery, peak), lastAt, halfLifeDays })
   }
   return out
