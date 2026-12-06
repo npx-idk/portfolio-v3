@@ -721,3 +721,95 @@
 .r-label.r-shimmer {
   color: transparent;
 }
+
+/* --- skill map and badges --- */
+
+.rustly .r-region {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1rem;
+  border: 1px solid var(--r-rule);
+  border-radius: 6px;
+  background: var(--r-raised);
+}
+
+.rustly .r-region-locked {
+  border-style: dashed;
+  color: var(--r-muted);
+}
+
+.rustly .r-nodes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rustly .r-node {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid var(--r-accent);
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+.rustly .r-node-pct {
+  font-size: 11px;
+  opacity: 0.75;
+}
+
+.rustly .r-node-mastered {
+  background: var(--r-accent);
+  color: var(--r-on-accent);
+}
+
+.rustly .r-node-fading {
+  background: color-mix(in srgb, var(--r-accent) 50%, transparent);
+  color: var(--r-ink);
+}
+
+.rustly .r-node-started {
+  background: color-mix(in srgb, var(--r-accent) 15%, transparent);
+}
+
+.rustly .r-node-new {
+  background: transparent;
+}
+
+.rustly .r-node-locked {
+  background: transparent;
+  border: 1px dashed var(--r-muted);
+  color: var(--r-muted);
+}
+
+.rustly .r-nodes-side .r-node {
+  padding: 0.2rem 0.55rem;
+  font-size: 12px;
+  border-color: var(--r-rule);
+  color: var(--r-muted);
+}
+
+.rustly .r-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.3rem 0.75rem;
+  border: 1px solid var(--r-accent);
+  border-radius: 999px;
+  font-size: 12px;
+}
+
+.rustly .r-badge-earned {
+  background: var(--r-accent);
+  color: var(--r-on-accent);
+}
+
+.rustly .r-badge-unearned {
+  background: transparent;
+  color: var(--r-muted);
+}

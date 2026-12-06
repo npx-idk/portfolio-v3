@@ -13,6 +13,8 @@ import ModuleList from "@/components/rustly/ModuleList"
 import RecentExercises from "@/components/rustly/RecentExercises"
 import StreakChip from "@/components/rustly/StreakChip"
 import XpBar from "@/components/rustly/XpBar"
+import { badges as loadBadges } from "@/lib/rustly/badges"
+import { conceptMastery, moduleMastery } from "@/lib/rustly/mastery"
 import { recentExercises } from "@/lib/rustly/exercises"
 import { computeStreak } from "@/lib/rustly/streak"
 import { levelFor, passDays, totalXp } from "@/lib/rustly/xp"
@@ -37,14 +39,17 @@ export default async function RustlyPage({
 async function RustlyDashboard({ user }: { user: RustlyUser }) {
   const db = await getDb()
   const backbone = loadBackbone()
-  const [current, position, budget, xpTotal, days, recent] = await Promise.all([
+  const [current, position, budget, xpTotal, days, recent, earned, mastery] = await Promise.all([
     getCurrentPlan(db, user.id),
     currentPosition(db, user.id),
     overCap(db, user.id),
     totalXp(db, user.id),
     passDays(db, user.id),
     recentExercises(db, user.id, 5),
+    loadBadges(db, user.id),
+    conceptMastery(db, user.id),
   ])
+  const byModule = moduleMastery(mastery, backbone)
   const streak = computeStreak(days, new Date().toISOString().slice(0, 10))
   const level = levelFor(xpTotal)
 
@@ -87,6 +92,7 @@ async function RustlyDashboard({ user }: { user: RustlyUser }) {
       boss: `Boss: ${m.boss.title}`,
       done: lessons.filter((l) => done.has(l.id)).length,
       total: lessons.length,
+      mastery: byModule.get(m.id) ?? 0,
     }
   })
   const lastModule = backbone.modules[backbone.modules.length - 1]
@@ -136,11 +142,31 @@ async function RustlyDashboard({ user }: { user: RustlyUser }) {
       <section className="flex flex-col gap-3">
         <div className="flex items-baseline justify-between">
           <h2 className="r-label">Course · {backbone.track}</h2>
-          <Link href="/rustly/plan" className="r-label hover:underline">
-            Plan v{current.version} · Plan history
-          </Link>
+          <span className="flex gap-4">
+            <Link href="/rustly/map" className="r-label hover:underline">
+              Skill map
+            </Link>
+            <Link href="/rustly/plan" className="r-label hover:underline">
+              Plan v{current.version} · Plan history
+            </Link>
+          </span>
         </div>
         <ModuleList modules={rows} currentId={position?.moduleId} />
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="r-label">Badges</h2>
+        <ul className="flex flex-wrap gap-2">
+          {earned.map((b) => (
+            <li
+              key={b.id}
+              className={`r-mono r-badge ${b.earnedAt ? "r-badge-earned" : "r-badge-unearned"}`}
+              aria-label={`${b.name}, ${b.earnedAt ? "earned" : "not earned yet"}`}
+            >
+              {b.name}
+            </li>
+          ))}
+        </ul>
       </section>
 
       <RecentExercises items={recent} />

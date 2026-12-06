@@ -7,6 +7,8 @@ export type ModuleRow = {
   boss: string
   done: number
   total: number
+  /** Integer percent over the module's required concepts. */
+  mastery?: number
 }
 
 /** The course: each module with lessons done / total and its boss. */
@@ -29,6 +31,7 @@ export default function ModuleList({ modules, currentId }: { modules: ModuleRow[
             </span>
             <span className="r-mono r-muted shrink-0 text-sm">
               {m.total > 0 ? `${m.done} / ${m.total} lessons` : "Planned later"}
+              {m.mastery !== undefined && ` · ${Math.round(m.mastery)}%`}
             </span>
           </Link>
         </li>
