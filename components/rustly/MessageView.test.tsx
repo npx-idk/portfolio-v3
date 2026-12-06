@@ -415,6 +415,19 @@ describe("hint card", () => {
     expect(html).not.toContain("a + b")
   })
 
+  it("says the last hint wasn't shown when an approved reveal was interrupted", () => {
+    const html = render(
+      assistant([hintPart({ state: "output-denied", approval: { id: "ap-h", approved: false, reason: NOT_RUN } })]),
+    )
+    expect(html).toContain("The last hint wasn&#x27;t shown; ask again.")
+    expect(html).not.toContain("Kept the last hint hidden")
+  })
+
+  it.each(["input-streaming", "input-available"])("shows a busy line while the hint call is %s", (state) => {
+    const html = render(assistant([hintPart({ state })]))
+    expect(html).toContain("Getting a hint…")
+  })
+
   it("shows one card when two calls returned the same hint", () => {
     const same = hintPart({ state: "output-available", output: { level: 2, text: "Try a + b", finalHint: false } })
     const html = render(assistant([same, { ...same, toolCallId: "call-hint-2" } as Part]))

@@ -64,9 +64,10 @@ export function mergeIncoming(
   return { ok: true, messages: [...stored.slice(0, at), next], isNew: false }
 }
 
-export const UNANSWERED =
-  "The learner moved on without answering, so the plan was not saved. Offer it again if it still fits."
-export const NOT_RUN = "This step was interrupted before it ran, so nothing was saved. Run it again if it is still needed."
+// Reasons written for orphaned calls of any tool (plan, plan change, last hint…).
+export const UNANSWERED = "The learner didn't answer this card; nothing was saved."
+export const NOT_RUN = "The learner approved, but the step was interrupted before it ran."
+export const INTERRUPTED = "The step was interrupted before it ran; nothing was saved."
 
 /**
  * Tool calls that never got a result, in any message but the last, become a
@@ -92,7 +93,7 @@ export function resolveOrphanedToolCalls(messages: TutorUIMessage[]): TutorUIMes
           break
         case "input-available":
           changed = true
-          parts.push({ ...p, state: "output-error", errorText: NOT_RUN } as Part)
+          parts.push({ ...p, state: "output-error", errorText: INTERRUPTED } as Part)
           break
         case "approval-requested":
         case "approval-responded": {

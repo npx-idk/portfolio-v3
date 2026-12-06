@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { TutorUIMessage } from "./agent"
-import { awaitingReply, dropEmptyReplies, retryKind, visibleMessages, mergeIncoming, resolveOrphanedToolCalls, UNANSWERED } from "./history"
+import { awaitingReply, dropEmptyReplies, INTERRUPTED, NOT_RUN, retryKind, visibleMessages, mergeIncoming, resolveOrphanedToolCalls, UNANSWERED } from "./history"
 
 const text = (id: string, role: "user" | "assistant", t: string): TutorUIMessage => ({
   id,
@@ -66,6 +66,29 @@ describe("resolveOrphanedToolCalls", () => {
     })
     const last = [text("u1", "user", "plan me"), plan("approval-responded", true)]
     expect(resolveOrphanedToolCalls(last)).toEqual(last)
+  })
+})
+
+describe("orphaned call reasons", () => {
+  it("are tool-neutral: they name no plan or other tool", () => {
+    expect(UNANSWERED).toBe("The learner didn't answer this card; nothing was saved.")
+    expect(NOT_RUN).toBe("The learner approved, but the step was interrupted before it ran.")
+    expect(INTERRUPTED).toBe("The step was interrupted before it ran; nothing was saved.")
+    for (const text of [UNANSWERED, NOT_RUN, INTERRUPTED]) expect(text).not.toMatch(/plan|hint|exercise/i)
+  })
+
+  it("an approved call that never ran is denied with NOT_RUN; a call that never got a result fails with INTERRUPTED", () => {
+    const msg: TutorUIMessage = {
+      id: "a1",
+      role: "assistant",
+      parts: [
+        { type: "tool-revealHint", toolCallId: "h", state: "approval-responded", input: { exerciseId: "e", level: 3 }, approval: { id: "ap", approved: true } },
+        { type: "tool-getProgress", toolCallId: "g", state: "input-available", input: {} },
+      ] as TutorUIMessage["parts"],
+    }
+    const [out] = resolveOrphanedToolCalls([msg, text("u2", "user", "next")])
+    expect(out.parts[0]).toMatchObject({ state: "output-denied", approval: { approved: false, reason: NOT_RUN } })
+    expect(out.parts[1]).toMatchObject({ state: "output-error", errorText: INTERRUPTED })
   })
 })
 

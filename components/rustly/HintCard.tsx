@@ -5,6 +5,7 @@ import {
   ConfirmationRequest,
 } from "@/components/ai-elements/confirmation"
 import type { TutorUIMessage } from "@/lib/rustly/tutor/agent"
+import { NOT_RUN } from "@/lib/rustly/tutor/history"
 import { Markdown } from "./Markdown"
 
 /** The denial reason sent when the learner presses "Not yet". */
@@ -45,6 +46,7 @@ export default function HintCard({
   onApproval: (approvalId: string, approved: boolean, reason?: string) => void
 }) {
   const { approval, state } = part
+  if (state === "input-streaming" || state === "input-available") return <Line mark="·" text="Getting a hint…" />
   if (state === "output-available") {
     const out = part.output
     if ("level" in out) return <HintText level={out.level} text={out.text} />
@@ -66,8 +68,12 @@ export default function HintCard({
         <p>The last hint costs half this exercise&apos;s XP.</p>
       </ConfirmationRequest>
       {state === "approval-responded" && approval.approved && <Line mark="✓" text="Showing the last hint…" />}
-      {(state === "output-denied" || (state === "approval-responded" && !approval.approved)) && (
-        <Line mark="·" text="Kept the last hint hidden" />
+      {state === "output-denied" && approval.reason === NOT_RUN ? (
+        <Line mark="·" text="The last hint wasn't shown; ask again." />
+      ) : (
+        (state === "output-denied" || (state === "approval-responded" && !approval.approved)) && (
+          <Line mark="·" text="Kept the last hint hidden" />
+        )
       )}
       <ConfirmationActions className="flex-wrap self-stretch">
         <ConfirmationAction
