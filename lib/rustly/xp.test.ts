@@ -8,7 +8,7 @@ import { exerciseInput } from "./__fixtures__/exercise"
 import { unlockedModules } from "./mastery"
 import { savePlanVersion, type Plan } from "./plan"
 import { tutorTools } from "./tutor/tools"
-import { awardXp, LEVELS, levelFor, passDays, totalXp, xpFor } from "./xp"
+import { awardXp, LEVELS, levelFor, passDays, totalXp, xpFor, xpStats } from "./xp"
 
 const backbone = loadBackbone()
 
@@ -80,6 +80,26 @@ async function setup() {
   ])
   return db
 }
+
+describe("xpStats", () => {
+  it("is zero with no events", async () => {
+    expect(await xpStats(await setup(), "u1")).toEqual({ exercisesPassed: 0, firstTryPasses: 0 })
+  })
+
+  it("counts exercise and boss passes with XP > 0, and first-try passes, for this user only", async () => {
+    const db = await setup()
+    await db.insert(xpEvent).values([
+      { id: "a", userId: "u1", amount: 35, reason: "r", ref: "exercise:e1", detail: "first-try" },
+      { id: "b", userId: "u1", amount: 25, reason: "r", ref: "exercise:e2", detail: "passed" },
+      { id: "c", userId: "u1", amount: 160, reason: "r", ref: "boss:m1", detail: "first-try" },
+      { id: "d", userId: "u1", amount: 0, reason: "r", ref: "exercise:e3", detail: "solution-shown" },
+      { id: "e", userId: "u1", amount: 10, reason: "r", ref: "check:l1:1" },
+      { id: "f", userId: "u2", amount: 35, reason: "r", ref: "exercise:e1", detail: "first-try" },
+    ])
+    expect(await xpStats(db, "u1")).toEqual({ exercisesPassed: 3, firstTryPasses: 2 })
+    expect(await xpStats(db, "u2")).toEqual({ exercisesPassed: 1, firstTryPasses: 1 })
+  })
+})
 
 describe("awardXp, totalXp, passDays", () => {
   it("awards once per ref", async () => {

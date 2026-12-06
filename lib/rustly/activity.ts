@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm"
+import { eq, sql } from "drizzle-orm"
 import type { Db } from "./db/client"
 import { chatMessage, chatThread, settings } from "./db/schema"
 import { UserFacingError } from "./user-error"
@@ -93,14 +93,14 @@ export async function setWeeklyGoal(db: Db, userId: string, goal: number): Promi
 export async function activity(db: Db, userId: string, now: Date = new Date()): Promise<Activity> {
   const [rows, goal] = await Promise.all([
     db
-      .select({ message: chatMessage.message, at: chatMessage.createdAt })
+      .select({ role: sql<string | null>`${chatMessage.message}->>'role'`, at: chatMessage.createdAt })
       .from(chatMessage)
       .innerJoin(chatThread, eq(chatMessage.threadId, chatThread.id))
       .where(eq(chatThread.userId, userId)),
     getWeeklyGoal(db, userId),
   ])
   const messages = rows.flatMap((r): { role: "user" | "assistant"; at: Date }[] => {
-    const role = (r.message as { role?: unknown } | null)?.role
+    const role = r.role
     return role === "user" || role === "assistant" ? [{ role, at: r.at }] : []
   })
   return activityFrom(messages, goal, dayOf(now))

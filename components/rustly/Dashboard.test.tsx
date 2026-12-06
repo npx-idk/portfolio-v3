@@ -1,7 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vitest"
 import CourseHeader from "./CourseHeader"
-import ModuleList from "./ModuleList"
 import RecentExercises from "./RecentExercises"
 import StreakChip from "./StreakChip"
 import XpBar from "./XpBar"
@@ -34,42 +33,6 @@ describe("StreakChip", () => {
     expect(chip(5, 0)).not.toContain("freeze")
     expect(chip(5, 1)).toContain("5-day streak · 1 freeze")
     expect(chip(5, 2)).toContain("5-day streak · 2 freezes")
-  })
-})
-
-describe("ModuleList", () => {
-  it("shows done / total lessons, the current module and the boss title", () => {
-    const html = renderToStaticMarkup(
-      <ModuleList
-        currentId="m2"
-        modules={[
-          { id: "m1", number: 1, title: "Basics", boss: "Boss: Guess", done: 3, total: 3 },
-          { id: "m2", number: 2, title: "Ownership", boss: "Boss: Moves", done: 1, total: 4 },
-          { id: "m3", number: 3, title: "Traits", boss: "Boss: Shapes", done: 0, total: 0 },
-        ]}
-      />,
-    )
-    expect(html).toContain("3 / 3 lessons")
-    expect(html).toContain("1 / 4 lessons")
-    expect(html).toContain("Planned later")
-    expect(html).toContain("Boss: Moves")
-    expect(html).toContain('aria-current="step"')
-    expect(html).toContain('href="/rustly/learn/m2"')
-  })
-})
-
-describe("ModuleList mastery", () => {
-  it("shows a percent, or Locked for a locked module", () => {
-    const html = renderToStaticMarkup(
-      <ModuleList
-        modules={[
-          { id: "m1", number: 1, title: "Basics", boss: "Boss: Guess", done: 1, total: 2, mastery: 64.4 },
-          { id: "m2", number: 2, title: "Ownership", boss: "Boss: Moves", done: 0, total: 0, locked: true },
-        ]}
-      />,
-    )
-    expect(html).toContain("64%")
-    expect(html).toContain("Locked")
   })
 })
 

@@ -90,6 +90,18 @@ export async function totalXp(db: Db, userId: string): Promise<number> {
   return Number(row?.total ?? 0)
 }
 
+/** For the dashboard: exercise and boss passes that earned XP, and first-try passes. */
+export async function xpStats(db: Db, userId: string): Promise<{ exercisesPassed: number; firstTryPasses: number }> {
+  const [row] = await db
+    .select({
+      passed: sql<number>`count(*) filter (where ${xpEvent.amount} > 0 and (${xpEvent.ref} like 'exercise:%' or ${xpEvent.ref} like 'boss:%'))::int`,
+      firstTry: sql<number>`count(*) filter (where ${xpEvent.detail} = 'first-try')::int`,
+    })
+    .from(xpEvent)
+    .where(eq(xpEvent.userId, userId))
+  return { exercisesPassed: Number(row?.passed ?? 0), firstTryPasses: Number(row?.firstTry ?? 0) }
+}
+
 /** Distinct UTC days (yyyy-mm-dd, ascending) with an exercise or boss pass that earned XP. */
 export async function passDays(db: Db, userId: string): Promise<string[]> {
   const day = sql<string>`to_char(${xpEvent.createdAt} at time zone 'UTC', 'YYYY-MM-DD')`
