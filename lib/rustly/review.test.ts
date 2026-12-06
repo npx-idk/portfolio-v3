@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 import { loadBackbone } from "./backbone"
 import { createTestDb } from "./db/client"
 import { lessonProgress, planVersion, reviewEvent, user, xpEvent } from "./db/schema"
-import { conceptMastery, masteryOf, unlockedModules, type ConceptMastery } from "./mastery"
+import { beatenBosses, conceptMastery, masteryOf, unlockedModules, type ConceptMastery } from "./mastery"
 import type { Plan } from "./plan"
 import { dueConcepts, recordReview, reviewSet } from "./review"
 
@@ -40,6 +40,22 @@ describe("unlockedModules", () => {
     ])
     expect(await unlockedModules(db, "u1", backbone)).toEqual([m1.id, m2.id])
     expect(await unlockedModules(db, "u2", backbone)).toEqual([m1.id, m4.id])
+  })
+})
+
+describe("beatenBosses", () => {
+  it("is the set of module ids with a positive or passed-after-solution boss row, per user", async () => {
+    const db = await setup()
+    expect(await beatenBosses(db, "u1")).toEqual(new Set())
+    await db.insert(xpEvent).values([
+      { id: "x1", userId: "u1", amount: 150, reason: "boss", ref: `boss:${m1.id}` },
+      { id: "x2", userId: "u1", amount: 0, reason: "boss", ref: `boss:${m2.id}` },
+      { id: "x3", userId: "u1", amount: 0, reason: "boss", ref: `boss:${m3.id}`, detail: "passed-after-solution" },
+      { id: "x4", userId: "u2", amount: 150, reason: "boss", ref: `boss:${m4.id}` },
+      { id: "x5", userId: "u1", amount: 40, reason: "exercise", ref: "exercise:e1" },
+    ])
+    expect(await beatenBosses(db, "u1")).toEqual(new Set([m1.id, m3.id]))
+    expect(await beatenBosses(db, "u2")).toEqual(new Set([m4.id]))
   })
 })
 

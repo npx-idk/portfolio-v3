@@ -225,12 +225,11 @@ export function moduleMastery(map: Map<string, ConceptMastery>, backbone: Backbo
 }
 
 /**
- * The backbone module ids the learner has unlocked, in backbone order. Module 1
- * is always unlocked; module N is unlocked once an xp_event with ref
- * boss:<module N-1 id> exists with amount > 0 or detail "passed-after-solution"
- * (a shown boss solution earns 0 and unlocks only once the boss is passed).
+ * The module ids whose boss the learner has beaten: an xp_event with ref
+ * boss:<module id> exists with amount > 0 or detail "passed-after-solution"
+ * (a shown boss solution earns 0 and counts only once the boss is passed).
  */
-export async function unlockedModules(db: Db, userId: string, backbone: Backbone = loadBackbone()): Promise<string[]> {
+export async function beatenBosses(db: Db, userId: string): Promise<Set<string>> {
   const rows = await db
     .select({ ref: xpEvent.ref })
     .from(xpEvent)
@@ -241,6 +240,15 @@ export async function unlockedModules(db: Db, userId: string, backbone: Backbone
         or(gt(xpEvent.amount, 0), eq(xpEvent.detail, "passed-after-solution")),
       ),
     )
-  const beaten = new Set(rows.map((r) => r.ref.slice("boss:".length)))
+  return new Set(rows.map((r) => r.ref.slice("boss:".length)))
+}
+
+/**
+ * The backbone module ids the learner has unlocked, in backbone order. Module 1
+ * is always unlocked; module N is unlocked once the module N-1 boss is beaten
+ * (see beatenBosses).
+ */
+export async function unlockedModules(db: Db, userId: string, backbone: Backbone = loadBackbone()): Promise<string[]> {
+  const beaten = await beatenBosses(db, userId)
   return backbone.modules.filter((m, i) => i === 0 || beaten.has(backbone.modules[i - 1].id)).map((m) => m.id)
 }

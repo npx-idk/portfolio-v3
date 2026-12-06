@@ -1,11 +1,11 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { redirect } from "next/navigation"
-import SkillMap, { type MapRegion } from "@/components/rustly/SkillMap"
+import SkillMap, { regionStatuses, type MapRegion } from "@/components/rustly/SkillMap"
 import { loadBackbone } from "@/lib/rustly/backbone"
 import { getDb } from "@/lib/rustly/db/client"
-import { conceptMastery, masteryOf, moduleMastery, unlockedModules } from "@/lib/rustly/mastery"
-import { getCurrentPlan } from "@/lib/rustly/plan"
+import { beatenBosses, conceptMastery, masteryOf, moduleMastery, unlockedModules } from "@/lib/rustly/mastery"
+import { currentPosition, getCurrentPlan } from "@/lib/rustly/plan"
 import { getViewer } from "@/lib/rustly/viewer"
 
 export const metadata: Metadata = { title: "Skill map · Rustly" }
@@ -17,25 +17,41 @@ export default async function SkillMapPage() {
 
   const db = await getDb()
   const backbone = loadBackbone()
-  const [mastery, unlocked, current] = await Promise.all([
-    conceptMastery(db, viewer.user.id),
+  const now = new Date()
+  const current = await getCurrentPlan(db, viewer.user.id)
+  const [mastery, unlocked, beaten, position] = await Promise.all([
+    conceptMastery(db, viewer.user.id, now, backbone, current?.plan ?? null),
     unlockedModules(db, viewer.user.id, backbone),
-    getCurrentPlan(db, viewer.user.id),
+    beatenBosses(db, viewer.user.id),
+    currentPosition(db, viewer.user.id, current),
   ])
   const byModule = moduleMastery(mastery, backbone)
-  const open = new Set(unlocked)
   const planned = new Map((current?.plan.modules ?? []).map((m) => [m.moduleId, m]))
+  // The same sources as the dashboard: unlocks and beaten bosses from boss xp_events, "you are here" from the position.
+  const statuses = regionStatuses(
+    backbone.modules.map((m) => m.id),
+    unlocked,
+    beaten,
+    position?.moduleId ?? null,
+  )
+  const lessonConcepts = new Set(position?.lesson.concepts ?? [])
 
-  const regions: MapRegion[] = backbone.modules.map((m) => ({
+  const regions: MapRegion[] = backbone.modules.map((m, i) => ({
     id: m.id,
     number: m.number,
     title: m.title,
     boss: m.boss.title,
     mastery: Math.round(byModule.get(m.id) ?? 0),
-    locked: !open.has(m.id),
+    ...statuses[i],
     concepts: m.concepts.map((c) => {
       const cm = masteryOf(mastery, c.id)
-      return { id: c.id, title: c.title, mastery: cm.mastery, state: cm.state }
+      return {
+        id: c.id,
+        title: c.title,
+        mastery: cm.mastery,
+        state: cm.state,
+        current: position?.moduleId === m.id && lessonConcepts.has(c.id),
+      }
     }),
     side: (planned.get(m.id)?.lessons ?? []).flatMap((l) =>
       l.kind === "core" ? [] : [{ id: l.id, title: l.title, kind: l.kind }],
@@ -43,18 +59,11 @@ export default async function SkillMapPage() {
   }))
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-6 py-12">
-      <div className="flex flex-col gap-3">
-        <Link href="/rustly" className="r-label hover:underline">
-          ← Course
-        </Link>
-        <h1 className="r-display text-4xl sm:text-5xl">Skill map</h1>
-        <p className="r-muted max-w-xl">
-          Each module is a region. The fuller a node, the stronger the concept; fading ones need a
-          review. Beat a module&apos;s boss to open the next region.
-        </p>
-      </div>
-      <SkillMap regions={regions} />
+    <main className="r-map-page">
+      <SkillMap track={backbone.track} regions={regions} />
+      <Link href="/rustly" className="r-kicker self-start hover:underline">
+        ← Course
+      </Link>
     </main>
   )
 }

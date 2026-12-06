@@ -7,7 +7,7 @@ modules:
     concepts:
       - { id: toolchain-rustup, title: Toolchain and rustup }
       - { id: cargo-basics, title: Cargo projects and commands }
-      - { id: hello-world, title: Hello, world and println! }
+      - { id: hello-world, title: "Hello, world and println!" }
       - { id: reading-compiler-errors, title: Reading compiler errors }
     boss:
       title: Hello, Cargo

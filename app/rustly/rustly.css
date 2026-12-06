@@ -775,78 +775,340 @@
 
 /* --- skill map and badges --- */
 
-.rustly .r-region {
+/* pen.dev "Skill Map · neutral": grid paper, region cards in a snake, dot rows */
+
+.rustly .r-map-page {
+  --map-gap-x: 48px;
+  --map-gap-y: 50px;
   display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: 0.5rem;
-  padding: 1rem;
-  border: 1px solid var(--r-rule);
-  border-radius: 6px;
-  background: var(--r-raised);
+  gap: 24px;
+  width: 100%;
+  padding: 32px 20px 40px;
+  /* grid paper: a line every 20px, doubled every 100px (the design's 7% and 15%) */
+  background-color: var(--r-paper);
+  background-image:
+    linear-gradient(to right, var(--r-accent-08) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--r-accent-08) 1px, transparent 1px),
+    linear-gradient(to right, var(--r-accent-08) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--r-accent-08) 1px, transparent 1px);
+  background-size:
+    100px 100px,
+    100px 100px,
+    20px 20px,
+    20px 20px;
 }
 
-.rustly .r-region-locked {
-  border-style: dashed;
+@media (min-width: 640px) {
+  .rustly .r-map-page {
+    padding: 32px 40px 40px;
+  }
+}
+
+.rustly .r-map {
+  width: 100%;
+  max-width: 1360px;
+}
+
+/* --- state dots (the legend's five states) --- */
+
+.rustly .r-dot {
+  display: inline-block;
+  flex: none;
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+}
+
+.rustly .r-dot-mastered {
+  background: var(--r-accent);
+}
+
+.rustly .r-dot-fading {
+  background: var(--r-accent-50);
+}
+
+.rustly .r-dot-started {
+  background: var(--r-accent-15);
+  border: 1.5px solid var(--r-accent);
+}
+
+.rustly .r-dot-new {
+  background: var(--r-paper);
+  border: 1.5px solid var(--r-accent-50);
+}
+
+/* dashed in muted, not the design's 25%: 4.5:1 on paper in both modes */
+.rustly .r-dot-locked {
+  border: 1.5px dashed var(--r-muted);
+}
+
+.rustly .r-map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-self: flex-start;
+  gap: 8px 18px;
+  margin: 0;
+  padding: 8px 12px;
+  list-style: none;
+  background: var(--r-paper);
+  border: 1px solid var(--r-accent-25);
+}
+
+.rustly .r-map-legend > li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 10px;
+  line-height: 1.3;
   color: var(--r-muted);
 }
 
-.rustly .r-nodes {
+/* --- region cards --- */
+
+.rustly .r-map-grid {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin: 0.25rem 0 0;
+  flex-direction: column;
+  gap: 16px;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.rustly .r-node {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 0.5rem;
-  padding: 0.35rem 0.7rem;
-  border: 1px solid var(--r-accent);
-  border-radius: 6px;
-  font-size: 13px;
-  line-height: 1.3;
+.rustly .r-map-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 16px;
+  background: var(--r-paper);
+  border: 1px solid var(--r-accent-50);
 }
 
-.rustly .r-node-pct {
-  font-size: 11px;
-  opacity: 0.85;
+.rustly .r-map-card[data-status="current"] {
+  padding: 15px;
+  background: var(--r-raised);
+  border: 2px solid var(--r-accent);
 }
 
-.rustly .r-node-mastered {
-  background: var(--r-accent);
-  color: var(--r-on-accent);
-}
-
-/* Text sits on a 25% fill (7:1 or better in both modes); the 50% accent is a left bar. */
-.rustly .r-node-fading {
-  background: color-mix(in srgb, var(--r-accent) 25%, transparent);
-  box-shadow: inset 5px 0 0 color-mix(in srgb, var(--r-accent) 50%, transparent);
-  padding-left: 0.95rem;
-  color: var(--r-ink);
-}
-
-.rustly .r-node-started {
-  background: color-mix(in srgb, var(--r-accent) 15%, transparent);
-}
-
-.rustly .r-node-new {
-  background: transparent;
-}
-
-.rustly .r-node-locked {
-  background: transparent;
+.rustly .r-map-card[data-status="locked"] {
   border: 1px dashed var(--r-muted);
   color: var(--r-muted);
 }
 
-.rustly .r-nodes-side .r-node {
-  padding: 0.2rem 0.55rem;
-  font-size: 12px;
-  border-color: var(--r-rule);
+.rustly .r-map-card:has(.r-map-link:focus-visible) {
+  outline: 2px solid var(--r-accent);
+  outline-offset: 3px;
+}
+
+.rustly .r-map-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  line-height: 1.3;
+}
+
+.rustly .r-map-num {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--r-accent);
+}
+
+.rustly .r-map-pct {
+  font-weight: 400;
   color: var(--r-muted);
+}
+
+.rustly .r-map-status {
+  font-size: 9px;
+  letter-spacing: 0.05em;
+  color: var(--r-muted);
+}
+
+.rustly .r-map-card[data-status="current"] .r-map-status {
+  color: var(--r-accent);
+}
+
+.rustly .r-map-card[data-status="locked"] .r-map-num,
+.rustly .r-map-card[data-status="locked"] .r-map-title {
+  color: var(--r-muted);
+}
+
+.rustly .r-map-title {
+  font-size: 22px;
+  line-height: 1.1;
+  color: var(--r-accent);
+  overflow-wrap: anywhere;
+}
+
+.rustly .r-map-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* the whole card is the link's hit area */
+.rustly .r-map-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.rustly .r-map-link:focus-visible {
+  outline: none;
+}
+
+.rustly .r-map-card:hover .r-map-link {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.rustly .r-map-concepts {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rustly .r-map-concept,
+.rustly .r-map-side {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--r-muted);
+}
+
+.rustly .r-map-concept > .r-dot {
+  margin-top: 3px;
+}
+
+.rustly .r-map-concept-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.rustly .r-map-concept-current {
+  font-weight: 600;
+  color: var(--r-accent);
+}
+
+.rustly .r-map-concept-pct {
+  margin-left: auto;
+  padding-left: 4px;
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--r-muted);
+  white-space: nowrap;
+}
+
+.rustly .r-map-side {
+  font-size: 10px;
+}
+
+.rustly .r-map-side-mark {
+  flex: none;
+  width: 10px;
+  text-align: center;
+}
+
+.rustly .r-map-boss {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 6px 8px;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 10px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.rustly .r-map-boss > svg {
+  flex: none;
+}
+
+.rustly .r-map-boss[data-boss="beaten"] {
+  background: var(--r-accent);
+  color: var(--r-on-accent);
+}
+
+.rustly .r-map-boss[data-boss="current"] {
+  border: 1px solid var(--r-accent);
+  color: var(--r-accent);
+}
+
+.rustly .r-map-boss[data-boss="locked"] {
+  border: 1px solid var(--r-accent-25);
+  color: var(--r-muted);
+}
+
+.rustly .r-map-note {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 10px;
+  line-height: 1.5;
+  color: var(--r-muted);
+}
+
+/* desktop: the 5-column snake with connector lines between cards */
+@media (min-width: 1024px) {
+  .rustly .r-map-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: var(--map-gap-y) var(--map-gap-x);
+  }
+
+  .rustly .r-map-grid > li {
+    grid-row: var(--row);
+    grid-column: var(--col);
+    min-height: 240px;
+  }
+
+  .rustly .r-map-card[data-conn]::before {
+    content: "";
+    position: absolute;
+    background: var(--r-accent-25);
+    pointer-events: none;
+  }
+
+  .rustly .r-map-card[data-conn-on="true"]::before {
+    background: var(--r-accent);
+  }
+
+  .rustly .r-map-card[data-conn="right"]::before,
+  .rustly .r-map-card[data-conn="left"]::before {
+    top: calc(50% - 1px);
+    width: calc(var(--map-gap-x) + 2px);
+    height: 2px;
+  }
+
+  .rustly .r-map-card[data-conn="right"]::before {
+    left: 100%;
+  }
+
+  .rustly .r-map-card[data-conn="left"]::before {
+    right: 100%;
+  }
+
+  .rustly .r-map-card[data-conn="down"]::before {
+    top: 100%;
+    left: calc(50% - 1px);
+    width: 2px;
+    height: calc(var(--map-gap-y) + 2px);
+  }
 }
 
 .rustly .r-badge {
