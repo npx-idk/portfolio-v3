@@ -19,10 +19,18 @@ export default function Rail({
   mascot,
   data,
   deleteNote,
+  moduleId,
+  onStartLesson,
+  startDisabled = false,
 }: {
   mascot: MascotState
   data: RailData
   deleteNote: (id: string) => Promise<void>
+  /** The module whose thread is open. */
+  moduleId: string
+  /** Asks the tutor to teach the current lesson (only offered on its own module's page). */
+  onStartLesson: () => void
+  startDisabled?: boolean
 }) {
   const [notes, removeNote] = useOptimistic(data.notes, (list, id: string) =>
     list.filter((n) => n.id !== id),
@@ -53,12 +61,28 @@ export default function Rail({
         <h2 className="r-label">Current lesson</h2>
         {data.lesson ? (
           <>
-            <Link href={`/rustly/learn/${data.lesson.moduleId}`} className="r-link font-medium">
-              {data.lesson.title}
-            </Link>
+            {data.lesson.moduleId === moduleId ? (
+              <span className="font-medium">{data.lesson.title}</span>
+            ) : (
+              <Link href={`/rustly/learn/${data.lesson.moduleId}`} className="r-link font-medium">
+                {data.lesson.title}
+              </Link>
+            )}
             <span className="r-mono r-muted text-sm">
               {data.lesson.moduleLabel} · {data.lesson.minutes} min
             </span>
+            {data.lesson.moduleId === moduleId && (
+              <div className="pt-2">
+                <button
+                  type="button"
+                  className="r-btn r-btn-ghost px-3 py-1.5"
+                  disabled={startDisabled}
+                  onClick={onStartLesson}
+                >
+                  Start this lesson
+                </button>
+              </div>
+            )}
           </>
         ) : (
           <span className="r-muted text-sm">No plan yet — the tutor drafts one with you.</span>

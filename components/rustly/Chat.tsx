@@ -290,7 +290,16 @@ export default function Chat({
 
       <div className="hidden min-h-0 overflow-y-auto lg:block">
         <div className="pt-6 pb-6">
-          <Rail mascot={mascot} data={rail} deleteNote={deleteNote} />
+          <Rail
+            mascot={mascot}
+            data={rail}
+            deleteNote={deleteNote}
+            moduleId={moduleId}
+            startDisabled={busy || pending}
+            onStartLesson={() => {
+              if (rail.lesson) send(`Let's start the lesson "${rail.lesson.title}".`)
+            }}
+          />
         </div>
       </div>
     </main>

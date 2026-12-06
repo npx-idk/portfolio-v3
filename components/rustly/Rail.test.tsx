@@ -1,0 +1,36 @@
+import { renderToStaticMarkup } from "react-dom/server"
+import { describe, expect, it } from "vitest"
+import Rail, { type RailData } from "./Rail"
+
+const data: RailData = {
+  lesson: { title: "Hello, Cargo", minutes: 20, moduleId: "getting-started", moduleLabel: "Module 1" },
+  spent: 0,
+  cap: 1,
+  over: false,
+  notes: [],
+}
+const noop = async () => {}
+
+describe("Rail current lesson", () => {
+  it("on the lesson's own module page: a Start this lesson button, not a link to the same page", () => {
+    const html = renderToStaticMarkup(
+      <Rail mascot="idle" data={data} deleteNote={noop} moduleId="getting-started" onStartLesson={() => {}} />,
+    )
+    expect(html).toContain("Hello, Cargo")
+    expect(html).toContain("Start this lesson")
+    expect(html).not.toContain('href="/rustly/learn/getting-started"')
+  })
+  it("on another module page: a link to the lesson's module", () => {
+    const html = renderToStaticMarkup(
+      <Rail mascot="idle" data={data} deleteNote={noop} moduleId="ownership-borrowing" onStartLesson={() => {}} />,
+    )
+    expect(html).toContain('href="/rustly/learn/getting-started"')
+    expect(html).not.toContain("Start this lesson")
+  })
+  it("disables the button while the tutor is busy", () => {
+    const html = renderToStaticMarkup(
+      <Rail mascot="idle" data={data} deleteNote={noop} moduleId="getting-started" onStartLesson={() => {}} startDisabled />,
+    )
+    expect(html).toMatch(/<button[^>]*disabled[^>]*>Start this lesson/)
+  })
+})
