@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache"
 import { requireUser } from "@/lib/rustly/auth"
 import { getDb } from "@/lib/rustly/db/client"
 import { addNote, deleteNote, updateNote } from "@/lib/rustly/store"
+import { actionError } from "@/lib/rustly/user-error"
 
 /** Deletes one of the signed-in learner's notes; another user's note id is a no-op. */
 export async function deleteNoteAction(noteId: string): Promise<void> {
@@ -24,7 +25,8 @@ export async function addNoteAction(
     revalidatePath("/rustly/learn/[module]", "page")
     return { ok: true, id }
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : "Couldn't save that note." }
+    // Only known messages reach the learner; anything else is logged here.
+    return { ok: false, error: actionError(e, "adding a note") }
   }
 }
 
@@ -38,7 +40,12 @@ export async function updateNoteAction(
     return { ok: false, error: "Note not found." }
   }
   if (typeof text !== "string") return { ok: false, error: "Note is empty." }
-  const result = await updateNote(await getDb(), user.id, noteId, text)
-  if (result.ok) revalidatePath("/rustly/learn/[module]", "page")
-  return result
+  try {
+    // updateNote's own { ok: false } results are known messages; a thrown error isn't.
+    const result = await updateNote(await getDb(), user.id, noteId, text)
+    if (result.ok) revalidatePath("/rustly/learn/[module]", "page")
+    return result
+  } catch (e) {
+    return { ok: false, error: actionError(e, "updating a note") }
+  }
 }

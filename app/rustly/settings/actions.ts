@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache"
 import { getUser } from "@/lib/rustly/auth"
 import { createToken, revokeToken, TOKEN_NAME_MAX } from "@/lib/rustly/cli-token"
 import { getDb } from "@/lib/rustly/db/client"
+import { actionError } from "@/lib/rustly/user-error"
 
 /** Creates a CLI token for the signed-in learner. The token is returned once and never again. */
 export async function createTokenAction(
@@ -19,7 +20,8 @@ export async function createTokenAction(
     revalidatePath("/rustly/settings")
     return { ok: true, ...created }
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : "Couldn't create a token." }
+    // Only known messages reach the learner; anything else is logged here.
+    return { ok: false, error: actionError(e, "creating a CLI token") }
   }
 }
 

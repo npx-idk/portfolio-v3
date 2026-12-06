@@ -3,6 +3,7 @@ import { and, count, desc, eq, isNull } from "drizzle-orm"
 import type { Db } from "./db/client"
 import { isAllowed } from "./allowlist"
 import { cliToken, user } from "./db/schema"
+import { UserFacingError } from "./user-error"
 
 export const MAX_ACTIVE_TOKENS = 5
 export const TOKEN_NAME_MAX = 40
@@ -20,14 +21,14 @@ const hash = (token: string) => createHash("sha256").update(token).digest("hex")
  */
 export async function createToken(db: Db, userId: string, name: string): Promise<{ id: string; token: string }> {
   const trimmed = name.trim()
-  if (!trimmed) throw new Error("Give the token a name.")
-  if (trimmed.length > TOKEN_NAME_MAX) throw new Error(`The name is longer than ${TOKEN_NAME_MAX} characters.`)
+  if (!trimmed) throw new UserFacingError("Give the token a name.")
+  if (trimmed.length > TOKEN_NAME_MAX) throw new UserFacingError(`The name is longer than ${TOKEN_NAME_MAX} characters.`)
   const [{ active }] = await db
     .select({ active: count() })
     .from(cliToken)
     .where(and(eq(cliToken.userId, userId), isNull(cliToken.revokedAt)))
   if (active >= MAX_ACTIVE_TOKENS) {
-    throw new Error(`You already have ${MAX_ACTIVE_TOKENS} active tokens. Revoke one first.`)
+    throw new UserFacingError(`You already have ${MAX_ACTIVE_TOKENS} active tokens. Revoke one first.`)
   }
   const id = randomUUID()
   const token = PREFIX + randomBytes(32).toString("base64url")

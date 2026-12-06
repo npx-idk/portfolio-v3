@@ -5,6 +5,7 @@ import { capHeadTail, type CargoResult } from "./cargo-output"
 import type { Db } from "./db/client"
 import { attempt, chatMessage, chatThread, learnerNote, lessonProgress } from "./db/schema"
 import { currentPosition, getCurrentPlan } from "./plan"
+import { UserFacingError } from "./user-error"
 
 const NOTE_MAX = 280
 
@@ -65,8 +66,8 @@ export async function listNotes(db: Db, userId: string): Promise<{ id: string; t
 /** Trims; rejects empty or over 280 chars; an exact duplicate returns the existing id. */
 export async function addNote(db: Db, userId: string, text: string): Promise<string> {
   const trimmed = text.trim()
-  if (!trimmed) throw new Error("Note is empty.")
-  if (trimmed.length > NOTE_MAX) throw new Error(`Note is longer than ${NOTE_MAX} characters.`)
+  if (!trimmed) throw new UserFacingError("Note is empty.")
+  if (trimmed.length > NOTE_MAX) throw new UserFacingError(`Note is longer than ${NOTE_MAX} characters.`)
   const [existing] = await db
     .select({ id: learnerNote.id })
     .from(learnerNote)
