@@ -5,6 +5,6 @@ export default defineConfig({
   schema: "./lib/rustly/db/schema.ts",
   out: "./drizzle",
   // Only drizzle-kit migrate (and studio/push) read this. Use Neon's unpooled
-  // connection string here; drizzle-kit connects with @neondatabase/serverless.
+  // connection string here; drizzle-kit connects with the pg driver.
   dbCredentials: { url: process.env.DATABASE_URL ?? "" },
 })

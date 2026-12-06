@@ -36,6 +36,18 @@ Never commit these. Set them in Vercel (Project, Settings, Environment Variables
 
 The tutor route sets its own 60 second limit, so `vercel.json` needs no change.
 
+## Before every deploy
+
+Apply any new drizzle migrations to Neon before you deploy (or merge) code that needs them. The app does not migrate Neon itself, so a deploy ahead of its migration fails on the missing column or table. For example, migration `0007` adds `exercise.module_id`, which creating an exercise writes.
+
+From the repo root, with Neon's unpooled connection string (`DATABASE_URL_UNPOOLED` in Vercel):
+
+```
+DATABASE_URL="<Neon unpooled connection string>" npx drizzle-kit migrate
+```
+
+It applies only the migrations in `drizzle/` that Neon has not seen yet, so running it again is safe. It prints `migrations applied successfully!` when done; if it exits with no message, see production step 2. Then deploy.
+
 ## Adding or removing someone
 
 1. Edit `RUSTLY_ALLOWED_EMAILS` in Vercel and add their GitHub email, separated by a comma.
@@ -61,7 +73,7 @@ To remove someone, delete their email from the list and redeploy. Their access e
 
 ## Other tasks
 
-- Change the schema: edit `lib/rustly/db/schema.ts`, run `pnpm db:generate`, commit the new files in `drizzle/`, then migrate Neon as in production step 2.
+- Change the schema: edit `lib/rustly/db/schema.ts`, run `pnpm db:generate`, commit the new files in `drizzle/`, then migrate Neon as in "Before every deploy".
 - Rebuild the corpus (compiler error index and book chunks in `rustly/`): `pnpm corpus:build`. It needs `git` and network access.
 - Run checks: `pnpm test` and `npx tsc --noEmit`.
 
