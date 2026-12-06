@@ -4,7 +4,7 @@ import type { Backbone } from "./backbone"
 import type { CargoResult } from "./cargo-output"
 import type { Db } from "./db/client"
 import { attempt, lessonProgress, planProposal } from "./db/schema"
-import { conceptMastery } from "./mastery"
+import { conceptMastery, type ConceptMastery } from "./mastery"
 import { getCurrentPlan, validatePlan, type Plan } from "./plan"
 import { changeKey, diffPlans, type PlanDiffItem } from "./plan-diff"
 
@@ -150,10 +150,21 @@ async function lastProposalAt(db: Db, userId: string, trigger: PlanChangeTrigger
  *   2+ in a row, each passed on its first attempt. Only lessons attempted
  *   after the last clean-passes proposal count.
  * - Fading: a concept in state "fading" below 50% that a lesson of the
- *   current plan lists in its concepts and that isn't done yet.
+ *   current plan lists in its concepts and that isn't done yet. The signal
+ *   asks for a review first. Cleared for a concept by a fading proposal
+ *   recorded after that concept's last evidence.
+ * `known` passes the current plan and mastery map when the caller already
+ * has them (the tutor route reads them once per turn).
  */
-export async function planSignals(db: Db, userId: string, now: Date = new Date()): Promise<string[]> {
-  const [newestFirst, completed, errorReset, cleanReset, current, mastery] = await Promise.all([
+export async function planSignals(
+  db: Db,
+  userId: string,
+  now: Date = new Date(),
+  known: { plan?: Plan | null; mastery?: Map<string, ConceptMastery> } = {},
+): Promise<string[]> {
+  const plan =
+    known.plan !== undefined ? known.plan : ((await getCurrentPlan(db, userId))?.plan ?? null)
+  const [newestFirst, completed, errorReset, cleanReset, fadingReset, mastery] = await Promise.all([
     db
       .select({ lessonId: attempt.lessonId, status: attempt.status, summary: attempt.summary, at: attempt.createdAt })
       .from(attempt)
@@ -163,8 +174,8 @@ export async function planSignals(db: Db, userId: string, now: Date = new Date()
     completedLessonIds(db, userId),
     lastProposalAt(db, userId, "repeated-error"),
     lastProposalAt(db, userId, "clean-passes"),
-    getCurrentPlan(db, userId),
-    conceptMastery(db, userId, now),
+    lastProposalAt(db, userId, "fading"),
+    known.mastery ?? conceptMastery(db, userId, now, undefined, plan),
   ])
   const done = new Set(completed)
 
@@ -207,15 +218,18 @@ export async function planSignals(db: Db, userId: string, now: Date = new Date()
   }
 
   const faded = new Set<string>()
-  for (const m of current?.plan.modules ?? []) {
+  for (const m of plan?.modules ?? []) {
     for (const l of m.lessons) {
       if (done.has(l.id)) continue
       for (const id of l.concepts) {
         const c = mastery.get(id)
-        if (c && c.state === "fading" && c.mastery < FADED_BELOW && !faded.has(id)) {
-          faded.add(id)
-          signals.push(`concept "${id}" has faded to ${c.mastery}%`)
-        }
+        if (!c || c.state !== "fading" || c.mastery >= FADED_BELOW || faded.has(id)) continue
+        faded.add(id)
+        const lastEvidence = c.lastEvidenceAt ?? c.lastAt
+        if (fadingReset && (!lastEvidence || fadingReset > lastEvidence)) continue
+        signals.push(
+          `concept "${id}" has faded to ${c.mastery}% — suggest a review first; propose a plan change only if reviews don't bring it back`,
+        )
       }
     }
   }

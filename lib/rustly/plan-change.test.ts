@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest"
 import { loadBackbone } from "./backbone"
 import type { CargoResult } from "./cargo-output"
 import { createTestDb } from "./db/client"
-import { attempt, planProposal, user, xpEvent } from "./db/schema"
+import { attempt, planProposal, reviewEvent, user, xpEvent } from "./db/schema"
+import { masteryFrom } from "./mastery"
 import { completeLesson, savePlanVersion, validatePlan, type Lesson, type Plan } from "./plan"
 import {
   changeKey,
@@ -331,6 +332,9 @@ describe("planSignals", () => {
   })
 })
 
+const fadingSignal = (id: string, pct: number) =>
+  `concept "${id}" has faded to ${pct}% — suggest a review first; propose a plan change only if reviews don't bring it back`
+
 describe("planSignals: fading concepts", () => {
   const NOW = new Date()
   const ago = (days: number) => new Date(NOW.getTime() - days * DAY)
@@ -352,13 +356,40 @@ describe("planSignals: fading concepts", () => {
     const db = await setup()
     await savePlanVersion(db, "u1", makePlan(), "first", backbone)
     await bossBeaten(db, 10) // 0.5^(10/7): 37%
-    const all = [c1, ...rest].map((id) => `concept "${id}" has faded to 37%`)
+    const all = [c1, ...rest].map((id) => fadingSignal(id, 37))
     expect(await planSignals(db, "u1", NOW)).toEqual(all)
     await completeLesson(db, "u1", `${m1.id}-a`)
     expect(await planSignals(db, "u1", NOW)).toEqual(all.slice(1))
     await completeLesson(db, "u1", `${m1.id}-b`)
     expect(await planSignals(db, "u1", NOW)).toEqual([])
     expect(await planSignals(db, "u2", NOW)).toEqual([])
+  })
+
+  it("drops a concept's fading signal once a fading proposal was recorded after its last evidence (fix 7c)", async () => {
+    const db = await setup()
+    await savePlanVersion(db, "u1", makePlan(), "first", backbone)
+    await bossBeaten(db, 10)
+    const all = [c1, ...rest].map((id) => fadingSignal(id, 37))
+    // Another trigger's proposal doesn't reset it.
+    await recordDeclined(db, "u1", { key: "k", diff: [], reason: "r", trigger: "repeated-error" })
+    expect(await planSignals(db, "u1", NOW)).toEqual(all)
+    await recordDeclined(db, "u1", { key: "k", diff: [], reason: "r", trigger: "fading" })
+    expect(await planSignals(db, "u1", NOW)).toEqual([])
+    // New evidence for c1 after the proposal (a wrong review) brings its signal back.
+    const later = new Date(Date.now() + 60_000)
+    await db.insert(reviewEvent).values({ id: "r1", userId: "u1", conceptId: c1, correct: false, counted: true, createdAt: later })
+    const signals = await planSignals(db, "u1", later)
+    expect(signals).toHaveLength(1)
+    expect(signals[0]).toMatch(new RegExp(`^concept "${c1}" has faded to \\d+% — suggest a review first`))
+  })
+
+  it("uses the mastery map and plan it is given instead of reading them (fix 7a)", async () => {
+    const db = await setup()
+    const plan = makePlan()
+    // No plan saved and no evidence in the database: only the given ones can raise a signal.
+    const mastery = masteryFrom([{ conceptId: c1, weight: 1, at: ago(14), kind: "exercise" }], NOW)
+    expect(await planSignals(db, "u1", NOW, { plan, mastery })).toEqual([fadingSignal(c1, 25)])
+    expect(await planSignals(db, "u1", NOW)).toEqual([])
   })
 
   it("is silent without a plan, and for a fading concept still at 50% or more", async () => {

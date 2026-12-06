@@ -2,7 +2,7 @@ import { and, eq, gt, inArray, like, or } from "drizzle-orm"
 import { loadBackbone, type Backbone } from "./backbone"
 import type { Db } from "./db/client"
 import { exercise, reviewEvent, xpEvent } from "./db/schema"
-import { getCurrentPlan } from "./plan"
+import { getCurrentPlan, type Plan } from "./plan"
 import { xpFor, type XpDetail } from "./xp"
 
 export type Evidence = { conceptId: string; weight: number; at: Date; kind: "exercise" | "boss" | "check" | "review" }
@@ -17,6 +17,8 @@ export type ConceptMastery = {
   /** The last positive evidence: the decay clock runs from here. */
   lastAt: Date | null
   halfLifeDays: number
+  /** The last evidence of any sign (a wrong review included). Absent for a concept with none. */
+  lastEvidenceAt?: Date | null
 }
 
 // Decided (Phase 3 plan): evidence weights.
@@ -67,8 +69,14 @@ function bossWeight(detail: XpDetail): number {
  * concepts come from the current plan: a lesson no longer in it credits
  * nothing. A boss credits every concept of its backbone module.
  */
-export async function evidenceFor(db: Db, userId: string, backbone: Backbone = loadBackbone()): Promise<Evidence[]> {
-  const [xpRows, reviews, current] = await Promise.all([
+export async function evidenceFor(
+  db: Db,
+  userId: string,
+  backbone: Backbone = loadBackbone(),
+  /** The current plan when the caller already has it (undefined: read it). */
+  plan?: Plan | null,
+): Promise<Evidence[]> {
+  const [xpRows, reviews, currentPlan] = await Promise.all([
     db
       .select({ amount: xpEvent.amount, ref: xpEvent.ref, detail: xpEvent.detail, at: xpEvent.createdAt })
       .from(xpEvent)
@@ -77,11 +85,11 @@ export async function evidenceFor(db: Db, userId: string, backbone: Backbone = l
       .select({ conceptId: reviewEvent.conceptId, correct: reviewEvent.correct, at: reviewEvent.createdAt })
       .from(reviewEvent)
       .where(and(eq(reviewEvent.userId, userId), eq(reviewEvent.counted, true))),
-    getCurrentPlan(db, userId),
+    plan === undefined ? getCurrentPlan(db, userId).then((c) => c?.plan ?? null) : Promise.resolve(plan),
   ])
 
   const lessonConcepts = new Map<string, string[]>()
-  for (const m of current?.plan.modules ?? []) for (const l of m.lessons) lessonConcepts.set(l.id, l.concepts)
+  for (const m of currentPlan?.modules ?? []) for (const l of m.lessons) lessonConcepts.set(l.id, l.concepts)
   const moduleConcepts = new Map(backbone.modules.map((m) => [m.id, m.concepts.map((c) => c.id)]))
 
   // exercise:<id> refs, and boss:<id> refs that aren't a module (a boss made outside a module thread).
@@ -184,7 +192,7 @@ export function masteryFrom(evidence: Evidence[], now: Date): Map<string, Concep
     }
     const halfLifeDays = BASE_HALF_LIFE_DAYS * 2 ** doublings
     const mastery = decayed(strength, lastAt, now, halfLifeDays)
-    out.set(conceptId, { conceptId, mastery, state: stateFor(mastery, peak), lastAt, halfLifeDays })
+    out.set(conceptId, { conceptId, mastery, state: stateFor(mastery, peak), lastAt, halfLifeDays, lastEvidenceAt: prevAt })
   }
   return out
 }
@@ -201,8 +209,9 @@ export async function conceptMastery(
   userId: string,
   now: Date = new Date(),
   backbone: Backbone = loadBackbone(),
+  plan?: Plan | null,
 ): Promise<Map<string, ConceptMastery>> {
-  return masteryFrom(await evidenceFor(db, userId, backbone), now)
+  return masteryFrom(await evidenceFor(db, userId, backbone, plan), now)
 }
 
 /** Per backbone module: the mean mastery over its required concepts; 0 when it has none. */

@@ -153,8 +153,10 @@ export async function listPlanVersions(db: Db, userId: string): Promise<PlanVers
 export async function currentPosition(
   db: Db,
   userId: string,
+  /** The current plan when the caller already has it (undefined: read it). */
+  known?: { plan: Plan } | null,
 ): Promise<{ moduleId: string; lesson: Lesson } | null> {
-  const current = await getCurrentPlan(db, userId)
+  const current = known === undefined ? await getCurrentPlan(db, userId) : known
   if (!current) return null
   const rows = await db
     .select({ lessonId: lessonProgress.lessonId, status: lessonProgress.status })

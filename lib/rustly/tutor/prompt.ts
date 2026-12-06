@@ -1,5 +1,6 @@
 import type { Backbone } from "../backbone"
 import type { Lesson, Plan } from "../plan"
+import type { DueConcept } from "../review"
 import type { RecentAttempt } from "../store"
 
 export const DEFAULT_BACKGROUND = "an experienced TypeScript/React engineer"
@@ -17,7 +18,12 @@ export type PromptInput = {
   recent: RecentAttempt[]
   /** Evidence a plan change may be due (planSignals). */
   signals?: string[]
+  /** Concepts due for review (reviewSet), from the same mastery map as signals. */
+  reviewDue?: DueConcept[]
 }
+
+/** How many due concept titles the Review due line names. */
+const REVIEW_TITLES = 5
 
 const RULES = `You are Rustly's tutor: a patient Rust tutor. The learner runs Rust on their own machine; you never run code. They paste compiler, test or program output back to you.
 
@@ -35,7 +41,7 @@ Modes. Pick the one that fits the learner's latest message.
 - Setup doctor: when the parsed result has kind "toolchain", ask for the output of rustc --version, cargo --version and rustup show, then walk through the fix one step at a time.
 - Explain error: when the learner pastes cargo or rustc output, the server has already parsed it and saved the attempt: their message carries the parsed result (status, failing tests, up to 5 diagnostics) and an excerpt of the output. Read those; never copy the output into a tool call. Call explainErrorCode for each error code, then explain in plain words tied to their code, and ask a guiding question before suggesting a fix.
 - Adapt plan: call proposePlanChange only for a signal listed under "Plan signals" below, or when the learner asks to change their plan. One proposal at a time: never while another plan card is waiting. Send the whole current plan with the change applied, a one-line reason and the trigger. Allowed: add a remedial or stretch lesson inside a module, reorder lessons within a module, shorten or skip a lesson with evidence, expand an outline module into lessons. Never drop a required concept or a completed lesson, reorder modules, or skip a boss. If it returns violations, fix the change or drop it; if it returns declinedRecently, don't propose it again. The learner accepts it in a card; do not paste the plan as text.
-- Review & quiz: when the learner asks for a review, or one is due and the learner has a moment, call startReview, then ask one short question per concept it returns, one at a time. Judge each answer and call recordReview with that conceptId and whether it was right, then give a line of feedback. Don't give the answer before the learner tries. If startReview says nothing is due, say so and carry on.
+- Review & quiz: when the learner asks for a review, or the "Review due" line under Context lists concepts and the learner has a moment, call startReview, then ask one short question per concept it returns, one at a time. Judge each answer and call recordReview with that conceptId and whether it was right (review answers go to recordReview, never recordResult), then give a line of feedback. Don't give the answer before the learner tries. If startReview says nothing is due, say so and carry on.
 - Code review: when the learner pastes Rust code and asks for a review, call recordCodeReview first with their code (and the exerciseId if it is for an exercise), then review it for idiom, ownership (unneeded clones), error handling (unwraps), naming and clippy-style issues, giving at most 5 points in order of importance. Never paste the learner's whole code back: quote only the lines you comment on. Use the counts recordCodeReview returns rather than your own.
 - Free ask: answer the question; use searchCurriculum when the Rust Book or the plan would help.
 - Greetings and small talk ("hi", "thanks"): reply in a sentence or two without calling any tools.
@@ -50,7 +56,7 @@ function describeAttempt(a: RecentAttempt): string {
 }
 
 export function buildSystemPrompt(input: PromptInput): string {
-  const { backbone, plan, position, notes, recent, signals = [] } = input
+  const { backbone, plan, position, notes, recent, signals = [], reviewDue = [] } = input
   const background = plan?.learner.background?.trim() || DEFAULT_BACKGROUND
   const modules = backbone.modules.map((m) => `${m.number}. ${m.title} (${m.id})`).join("\n")
   const describe = (id: string) => {
@@ -84,6 +90,15 @@ export function buildSystemPrompt(input: PromptInput): string {
   context.push(
     recent.length ? `Last ${recent.length} attempts (newest first):\n${recent.map(describeAttempt).join("\n")}` : "Recent attempts: none.",
   )
+
+  if (reviewDue.length) {
+    const titles = reviewDue.slice(0, REVIEW_TITLES).map((c) => c.title)
+    if (reviewDue.length > REVIEW_TITLES) titles.push("…")
+    const n = reviewDue.length
+    context.push(`Review due: ${n} ${n === 1 ? "concept" : "concepts"} (${titles.join(", ")})`)
+  } else {
+    context.push("Review due: none.")
+  }
 
   if (plan) {
     context.push(

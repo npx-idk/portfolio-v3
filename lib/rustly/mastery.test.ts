@@ -29,7 +29,7 @@ const ev = (weight: number, at: Date, kind: Evidence["kind"] = "exercise", conce
 describe("masteryFrom (pure)", () => {
   it("one first-try pass now gives 100 and mastered", () => {
     const m = masteryFrom([ev(1, NOW)], NOW).get("c")
-    expect(m).toEqual({ conceptId: "c", mastery: 100, state: "mastered", lastAt: NOW, halfLifeDays: 7 })
+    expect(m).toEqual({ conceptId: "c", mastery: 100, state: "mastered", lastAt: NOW, halfLifeDays: 7, lastEvidenceAt: NOW })
   })
 
   it("the same pass 7 days ago (one half-life) gives 50 and fading", () => {

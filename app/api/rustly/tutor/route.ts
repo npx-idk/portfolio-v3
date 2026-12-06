@@ -12,7 +12,9 @@ import { getUser } from "@/lib/rustly/auth"
 import { loadBackbone } from "@/lib/rustly/backbone"
 import { getDb, type Db } from "@/lib/rustly/db/client"
 import { currentPosition, getCurrentPlan, type Plan } from "@/lib/rustly/plan"
+import { conceptMastery } from "@/lib/rustly/mastery"
 import { changeKey, diffPlans, planSignals, recordDeclined } from "@/lib/rustly/plan-change"
+import { reviewSet } from "@/lib/rustly/review"
 import { CAP_MESSAGE, costUsd, overCap, recordSpend } from "@/lib/rustly/spend"
 import { parseCargoOutput, type CargoResult } from "@/lib/rustly/cargo-output"
 import {
@@ -239,11 +241,15 @@ export async function POST(req: Request): Promise<Response> {
     // timed-out run. onEnd saves again with the reply.
     await saveMessages(db, user.id, thread.id, history)
 
-    const [current, position, notes, recent] = await Promise.all([
-      getCurrentPlan(db, user.id),
-      currentPosition(db, user.id),
+    // The current plan and the mastery map are read once per turn and shared
+    // by the position, the plan signals and the Review due line.
+    const current = await getCurrentPlan(db, user.id)
+    const plan = current?.plan ?? null
+    const [position, notes, recent, mastery] = await Promise.all([
+      currentPosition(db, user.id, current),
       listNotes(db, user.id),
       recentAttempts(db, user.id, 5),
+      conceptMastery(db, user.id, new Date(), backbone, plan),
     ])
 
     // Pasted output is parsed here, from the full text, never by the model.
@@ -259,16 +265,20 @@ export async function POST(req: Request): Promise<Response> {
     const cargo = parsed ? compactResult(parsed.result) : null
 
     // Read after this message's attempt is saved, so a paste can raise a signal.
-    const signals = current ? await planSignals(db, user.id) : []
+    const [signals, reviewDue] = await Promise.all([
+      current ? planSignals(db, user.id, new Date(), { plan, mastery }) : Promise.resolve([]),
+      reviewSet(db, user.id, new Date(), backbone, { map: mastery, plan }, Number.POSITIVE_INFINITY),
+    ])
 
     const system = buildSystemPrompt({
       backbone,
       moduleId,
-      plan: current?.plan ?? null,
+      plan,
       position,
       notes: notes.map((n) => n.text),
       recent,
       signals,
+      reviewDue,
     })
     const lastUser = history.findLast((m) => m.role === "user")
     const model = pickModel(sent.role === "user" ? sentText : textOf(lastUser))

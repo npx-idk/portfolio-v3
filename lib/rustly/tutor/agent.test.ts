@@ -260,6 +260,33 @@ describe("buildSystemPrompt", () => {
     expect(text).toMatch(/- Review & quiz:[^\n]*Don't give the answer before the learner tries/)
   })
 
+  it("Review & quiz uses the Review due line and recordReview, never recordResult; no unknowable 'one is due' (fix 7d)", () => {
+    const text = buildSystemPrompt({ ...base(), moduleId: "getting-started", position: null })
+    const line = text.split("\n").find((l) => l.startsWith("- Review & quiz:"))!
+    expect(line).toContain('"Review due"')
+    expect(line).toMatch(/recordReview, never recordResult/)
+    expect(text).not.toContain("or one is due")
+  })
+
+  it('gives a "Review due: N concepts (title, …)" line, or none (fix 7a)', () => {
+    const due = [
+      { conceptId: "a", title: "Ownership moves", moduleId: "m", mastery: 20 },
+      { conceptId: "b", title: "Slices", moduleId: "m", mastery: 0 },
+    ]
+    const text = buildSystemPrompt({ ...base(), moduleId: "getting-started", position: null, reviewDue: due })
+    expect(text).toContain("Review due: 2 concepts (Ownership moves, Slices)")
+    const many = Array.from({ length: 7 }, (_, i) => ({ conceptId: `c${i}`, title: `T${i}`, moduleId: "m", mastery: 0 }))
+    expect(buildSystemPrompt({ ...base(), moduleId: "getting-started", position: null, reviewDue: many })).toContain(
+      "Review due: 7 concepts (T0, T1, T2, T3, T4, …)",
+    )
+    expect(buildSystemPrompt({ ...base(), moduleId: "getting-started", position: null, reviewDue: [due[0]] })).toContain(
+      "Review due: 1 concept (Ownership moves)",
+    )
+    expect(buildSystemPrompt({ ...base(), moduleId: "getting-started", position: null, reviewDue: [] })).toContain(
+      "Review due: none.",
+    )
+  })
+
   it("has a Code review mode: recordCodeReview first, at most 5 points, quotes only the lines it comments on", () => {
     const text = buildSystemPrompt({
       backbone: loadBackbone(),

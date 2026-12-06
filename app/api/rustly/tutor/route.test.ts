@@ -5,7 +5,7 @@ import { MockLanguageModelV4 } from "ai/test"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { loadBackbone } from "@/lib/rustly/backbone"
 import { createTestDb, type Db } from "@/lib/rustly/db/client"
-import { attempt, chatMessage, exercise, planProposal, planVersion, user } from "@/lib/rustly/db/schema"
+import { attempt, chatMessage, exercise, planProposal, planVersion, user, xpEvent } from "@/lib/rustly/db/schema"
 import { exerciseInput, SECRET_HINTS, SECRET_SOLUTION } from "@/lib/rustly/__fixtures__/exercise"
 import { savePlanVersion, type Plan } from "@/lib/rustly/plan"
 import { CAP_MESSAGE, recordSpend, spentToday } from "@/lib/rustly/spend"
@@ -16,7 +16,20 @@ const state = vi.hoisted(() => ({
   signedIn: true,
   model: undefined as unknown,
   failCreate: false,
+  planReads: 0,
 }))
+
+// Counts current-plan reads (the route should read it once per turn).
+vi.mock("@/lib/rustly/plan", async (importOriginal) => {
+  const mod = await importOriginal<typeof import("@/lib/rustly/plan")>()
+  return {
+    ...mod,
+    getCurrentPlan: (...args: Parameters<typeof mod.getCurrentPlan>) => {
+      state.planReads += 1
+      return mod.getCurrentPlan(...args)
+    },
+  }
+})
 
 vi.mock("@/lib/rustly/auth", () => ({
   getUser: async () => (state.signedIn ? { id: "u1", email: "u@example.com", name: "U" } : null),
@@ -547,6 +560,29 @@ describe("POST /api/rustly/tutor", () => {
     const model = state.model as MockLanguageModelV4
     const system = model.doStreamCalls[0].prompt.find((m) => m.role === "system")
     expect(JSON.stringify(system)).toContain('E0382 seen 3 times on lesson \\"ownership-2\\"')
+  })
+
+  it("puts a Review due line in the system prompt, reading the plan once per turn (fix 7a)", async () => {
+    await savePlanVersion(state.db, "u1", validPlan(), "first plan")
+    // A first-try pass 14 days ago on module 1's lesson: its concepts read 25%, fading.
+    const m = loadBackbone().modules[0]
+    await state.db.insert(xpEvent).values({
+      id: "x1",
+      userId: "u1",
+      amount: 160,
+      reason: "boss",
+      ref: `boss:${m.id}`,
+      detail: "first-try",
+      createdAt: new Date(Date.now() - 14 * 86_400_000),
+    })
+    state.planReads = 0
+    const res = await post({ moduleId: "getting-started", message: userMessage("hi") })
+    await res.text()
+    const model = state.model as MockLanguageModelV4
+    const system = JSON.stringify(model.doStreamCalls[0].prompt.find((p) => p.role === "system"))
+    expect(system).toContain(`Review due: ${m.concepts.length} concepts (${m.concepts.slice(0, 5).map((c) => c.title).join(", ")}`)
+    expect(system).toContain("has faded to 25% — suggest a review first")
+    expect(state.planReads).toBe(1)
   })
 
   it("an unanswered plan card followed by a new message: still answers, and closes the card off", async () => {
