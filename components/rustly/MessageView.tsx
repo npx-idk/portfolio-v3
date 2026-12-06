@@ -218,6 +218,7 @@ export default function MessageView({
     )
   }
 
+  const shownHints = new Set<string>()
   return (
     <Message from="assistant" data-role="assistant" className="max-w-full">
       <div className="flex items-center gap-2">
@@ -265,6 +266,12 @@ export default function MessageView({
           }
           // A hint is its card: Hint N of 3, and the last one asks first.
           if (part.type === "tool-revealHint") {
+            // Two calls that returned the same hint show one card.
+            if (part.state === "output-available" && "level" in part.output) {
+              const key = `${part.input?.exerciseId}:${part.output.level}`
+              if (shownHints.has(key)) return null
+              shownHints.add(key)
+            }
             return <HintCard key={part.toolCallId} part={part} busy={busy} onApproval={onApproval} />
           }
           // A saved exercise is its card; one still being written or fixed is a tool call.

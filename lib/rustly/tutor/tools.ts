@@ -3,8 +3,8 @@ import { z } from "zod"
 import { loadBackbone, type Backbone } from "../backbone"
 import { lookupErrorCode, searchCorpus } from "../corpus"
 import type { Db } from "../db/client"
-import { nextHintLevel, revealHint } from "../hints"
-import { EXERCISE_FILES, ExerciseInputSchema, saveExercise } from "../exercises"
+import { revealHint } from "../hints"
+import { EXERCISE_FILES, ExerciseInputSchema, getExercise, saveExercise } from "../exercises"
 import {
   completeLesson,
   currentPosition,
@@ -92,13 +92,15 @@ export function planChangeApproval(ctx: TutorContext, backbone: Backbone = loadB
 }
 
 /**
- * Approval rule for revealHint: only the last hint (which halves the
- * exercise's XP) waits for the learner. An unknown or foreign exercise, or one
- * with every hint out, skips the card and runs, so execute returns the error or done.
+ * Approval rule for revealHint: asking for level 3 (the last hint, which
+ * halves the exercise's XP) on the learner's own exercise waits for them.
+ * Everything else runs, so execute returns the hint, the error or done. Level
+ * 3 is only ever returned by execute for a level-3 call, so a parallel call
+ * can't slip past the card.
  */
 export function revealHintApproval(ctx: TutorContext) {
-  return async ({ exerciseId }: { exerciseId: string }): Promise<ToolApprovalStatus> =>
-    (await nextHintLevel(ctx.db, ctx.userId, exerciseId)) === 3 ? "user-approval" : undefined
+  return async ({ exerciseId, level }: { exerciseId: string; level: number }): Promise<ToolApprovalStatus> =>
+    level === 3 && (await getExercise(ctx.db, ctx.userId, exerciseId)) ? "user-approval" : undefined
 }
 
 function queryTerms(query: string): string[] {
@@ -239,8 +241,11 @@ export function tutorTools(ctx: TutorContext, backbone: Backbone = loadBackbone(
     revealHint: tool({
       description:
         "Reveal the learner's next hint for an exercise, when they ask for one. Hints come only from here, in order (1 of 3, 2 of 3, then the last, which costs half the exercise's XP and waits for the learner's yes). Returns the hint text, done when all three are out, or an error.",
-      inputSchema: z.object({ exerciseId: z.string().min(1).describe("The id from createExercise's result") }),
-      execute: async ({ exerciseId }) => revealHint(db, userId, exerciseId),
+      inputSchema: z.object({
+        exerciseId: z.string().min(1).describe("The id from createExercise's result"),
+        level: z.union([z.literal(1), z.literal(2), z.literal(3)]).describe("the next hint level for this exercise"),
+      }),
+      execute: async ({ exerciseId, level }) => revealHint(db, userId, exerciseId, level),
     }),
 
     completeLesson: tool({

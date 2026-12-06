@@ -34,22 +34,24 @@ export async function nextHintLevel(db: Db, userId: string, exerciseId: string):
 }
 
 /**
- * Reveals the next hint. The level is computed from the rows and inserted with
- * on-conflict-do-nothing on (exercise, level): two parallel calls compute the
- * same level, one inserts, and the other gets that same level's hint back, so
- * a level is never skipped.
+ * Reveals hint `level`, which must be the next one: a call for any other level
+ * gets an error naming the real next level, so a stale or parallel call can
+ * never reach the last hint (which waits for the learner) without its card.
+ * The insert is on-conflict-do-nothing on (exercise, level): two parallel
+ * calls for the same level both get that level's hint, and none is skipped.
  */
-export async function revealHint(db: Db, userId: string, exerciseId: string): Promise<HintResult> {
+export async function revealHint(db: Db, userId: string, exerciseId: string, level: HintLevel): Promise<HintResult> {
   const row = await getExercise(db, userId, exerciseId)
   if (!row) return { error: NO_SUCH_EXERCISE }
   const used = await revealedLevels(db, userId, exerciseId)
   if (used >= 3) return { done: true }
-  const level = (used + 1) as HintLevel
+  const next = used + 1
+  if (level !== next) return { error: `Hint ${level} isn't next for this exercise; the next is ${next}.` }
+  const text = row.hints[level - 1]
+  if (typeof text !== "string") return { error: "This exercise has no such hint." }
   await db
     .insert(hintEvent)
     .values({ id: randomUUID(), userId, exerciseId, level })
     .onConflictDoNothing({ target: [hintEvent.exerciseId, hintEvent.level] })
-  const text = row.hints[level - 1]
-  if (typeof text !== "string") return { error: "This exercise has no such hint." }
   return { level, text, finalHint: level === 3 }
 }

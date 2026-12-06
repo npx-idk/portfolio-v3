@@ -170,7 +170,7 @@ export default function Chat({
   }
 
   const placeholder = pending
-    ? "Answer the plan card above first"
+    ? "Answer the card above first"
     : busy
       ? "The tutor is replying…"
       : hasPlan

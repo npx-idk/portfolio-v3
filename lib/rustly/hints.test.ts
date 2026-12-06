@@ -20,20 +20,20 @@ describe("hint ladder", () => {
   it("goes 1, 2, 3, then done", async () => {
     const { db, id } = await setup()
     expect(await nextHintLevel(db, "u1", id)).toBe(1)
-    expect(await revealHint(db, "u1", id)).toEqual({ level: 1, text: SECRET_HINTS[0], finalHint: false })
+    expect(await revealHint(db, "u1", id, 1)).toEqual({ level: 1, text: SECRET_HINTS[0], finalHint: false })
     expect(await nextHintLevel(db, "u1", id)).toBe(2)
-    expect(await revealHint(db, "u1", id)).toEqual({ level: 2, text: SECRET_HINTS[1], finalHint: false })
+    expect(await revealHint(db, "u1", id, 2)).toEqual({ level: 2, text: SECRET_HINTS[1], finalHint: false })
     expect(await hintLevelsUsed(db, "u1", id)).toBe(2)
-    expect(await revealHint(db, "u1", id)).toEqual({ level: 3, text: SECRET_HINTS[2], finalHint: true })
+    expect(await revealHint(db, "u1", id, 3)).toEqual({ level: 3, text: SECRET_HINTS[2], finalHint: true })
     expect(await nextHintLevel(db, "u1", id)).toBeNull()
-    expect(await revealHint(db, "u1", id)).toEqual({ done: true })
+    expect(await revealHint(db, "u1", id, 3)).toEqual({ done: true })
     expect(await hintLevelsUsed(db, "u1", id)).toBe(3)
   })
 
   it("refuses another user's or an unknown exercise", async () => {
     const { db, id } = await setup()
-    expect(await revealHint(db, "u2", id)).toEqual({ error: expect.any(String) })
-    expect(await revealHint(db, "u1", "nope")).toEqual({ error: expect.any(String) })
+    expect(await revealHint(db, "u2", id, 1)).toEqual({ error: expect.any(String) })
+    expect(await revealHint(db, "u1", "nope", 1)).toEqual({ error: expect.any(String) })
     expect(await nextHintLevel(db, "u2", id)).toBeNull()
     expect(await hintLevelsUsed(db, "u2", id)).toBe(0)
     expect(await db.select().from(hintEvent)).toHaveLength(0)
@@ -41,40 +41,60 @@ describe("hint ladder", () => {
 
   it("never skips a level when two reveals run at once", async () => {
     const { db, id } = await setup()
-    const results = await Promise.all([revealHint(db, "u1", id), revealHint(db, "u1", id)])
-    const levels = results.map((r) => ("level" in r ? r.level : 0))
-    expect(levels).toEqual([1, 1])
+    const results = await Promise.all([revealHint(db, "u1", id, 1), revealHint(db, "u1", id, 1)])
+    expect(results.map((r) => ("level" in r ? r.level : 0))).toEqual([1, 1])
     expect(await hintLevelsUsed(db, "u1", id)).toBe(1)
-    expect(await revealHint(db, "u1", id)).toMatchObject({ level: 2 })
+    expect(await revealHint(db, "u1", id, 2)).toMatchObject({ level: 2 })
+  })
+})
+
+describe("the level the caller names", () => {
+  it("never returns level 3 to two level-2 calls when one hint is used", async () => {
+    const { db, id } = await setup()
+    await revealHint(db, "u1", id, 1)
+    const results = await Promise.all([revealHint(db, "u1", id, 2), revealHint(db, "u1", id, 2)])
+    for (const r of results) expect("level" in r && r.level === 3).toBe(false)
+    expect(JSON.stringify(results)).not.toContain("SECRET-HINT-3")
+    const later = await revealHint(db, "u1", id, 2)
+    expect(later).toEqual({ error: "Hint 2 isn't next for this exercise; the next is 3." })
+    expect(await hintLevelsUsed(db, "u1", id)).toBe(2)
+  })
+
+  it("a level-3 call while the next is 2 is an error and inserts nothing", async () => {
+    const { db, id } = await setup()
+    await revealHint(db, "u1", id, 1)
+    expect(await revealHint(db, "u1", id, 3)).toEqual({
+      error: "Hint 3 isn't next for this exercise; the next is 2.",
+    })
+    expect(await hintLevelsUsed(db, "u1", id)).toBe(1)
+    expect(await revealHint(db, "u1", id, 1)).toEqual({
+      error: "Hint 1 isn't next for this exercise; the next is 2.",
+    })
   })
 })
 
 describe("revealHintApproval", () => {
-  it("asks only when the next level is 3", async () => {
+  it("asks for level 3 only, whatever has been revealed", async () => {
     const { db, id } = await setup()
     const approve = revealHintApproval({ db, userId: "u1", moduleId: "m" })
-    expect(await approve({ exerciseId: id })).toBeUndefined()
-    await revealHint(db, "u1", id)
-    expect(await approve({ exerciseId: id })).toBeUndefined()
-    await revealHint(db, "u1", id)
-    expect(await approve({ exerciseId: id })).toBe("user-approval")
-    await revealHint(db, "u1", id)
-    expect(await approve({ exerciseId: id })).toBeUndefined()
+    expect(await approve({ exerciseId: id, level: 1 })).toBeUndefined()
+    expect(await approve({ exerciseId: id, level: 2 })).toBeUndefined()
+    expect(await approve({ exerciseId: id, level: 3 })).toBe("user-approval")
+    await revealHint(db, "u1", id, 1)
+    expect(await approve({ exerciseId: id, level: 3 })).toBe("user-approval")
   })
 
   it("never asks for an unknown or foreign exercise", async () => {
     const { db, id } = await setup()
-    await revealHint(db, "u1", id)
-    await revealHint(db, "u1", id)
     const other = revealHintApproval({ db, userId: "u2", moduleId: "m" })
-    expect(await other({ exerciseId: id })).toBeUndefined()
-    expect(await other({ exerciseId: "nope" })).toBeUndefined()
+    expect(await other({ exerciseId: id, level: 3 })).toBeUndefined()
+    expect(await other({ exerciseId: "nope", level: 3 })).toBeUndefined()
   })
 
   it("the tool reveals through the same ladder", async () => {
     const { db, id } = await setup()
     const tools = tutorTools({ db, userId: "u1", moduleId: "m" })
-    const run = tools.revealHint.execute as (i: { exerciseId: string }, o: unknown) => Promise<unknown>
-    expect(await run({ exerciseId: id }, {})).toMatchObject({ level: 1 })
+    const run = tools.revealHint.execute as (i: { exerciseId: string; level: number }, o: unknown) => Promise<unknown>
+    expect(await run({ exerciseId: id, level: 1 }, {})).toMatchObject({ level: 1 })
   })
 })

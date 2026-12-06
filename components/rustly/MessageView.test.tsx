@@ -356,7 +356,7 @@ describe("exercise card", () => {
 
 describe("hint card", () => {
   const hintPart = (extra: Record<string, unknown>) =>
-    ({ type: "tool-revealHint", toolCallId: "call-hint", input: { exerciseId: "ex1" }, ...extra }) as Part
+    ({ type: "tool-revealHint", toolCallId: "call-hint", input: { exerciseId: "ex1", level: 2 }, ...extra }) as Part
 
   it("shows the revealed hint as Hint N of 3", () => {
     const html = render(
@@ -394,6 +394,12 @@ describe("hint card", () => {
     )
     expect(html).toContain("Kept the last hint hidden")
     expect(html).not.toContain("a + b")
+  })
+
+  it("shows one card when two calls returned the same hint", () => {
+    const same = hintPart({ state: "output-available", output: { level: 2, text: "Try a + b", finalHint: false } })
+    const html = render(assistant([same, { ...same, toolCallId: "call-hint-2" } as Part]))
+    expect(html.match(/Hint 2 of 3<\/span>/g)).toHaveLength(1)
   })
 
   it("shows the error and done outcomes as one line", () => {
