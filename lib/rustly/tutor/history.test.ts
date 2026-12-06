@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { TutorUIMessage } from "./agent"
-import { awaitingReply, dropEmptyReplies, mergeIncoming, resolveOrphanedToolCalls, UNANSWERED } from "./history"
+import { awaitingReply, dropEmptyReplies, retryKind, visibleMessages, mergeIncoming, resolveOrphanedToolCalls, UNANSWERED } from "./history"
 
 const text = (id: string, role: "user" | "assistant", t: string): TutorUIMessage => ({
   id,
@@ -96,5 +96,30 @@ describe("awaitingReply", () => {
   it("is false after a real reply or with no messages", () => {
     expect(awaitingReply([])).toBe(false)
     expect(awaitingReply([u("u1"), a("a1", [{ type: "text", text: "Hi!" }])])).toBe(false)
+  })
+})
+
+describe("retryKind", () => {
+  it("asks again when the reply is missing or empty", () => {
+    expect(retryKind([u("u1")])).toBe("regenerate")
+    expect(retryKind([u("u1"), a("a1", [])])).toBe("regenerate")
+    expect(retryKind([u("u1"), a("a1", [{ type: "step-start" }])])).toBe("regenerate")
+  })
+  it("continues a partial reply that has content", () => {
+    expect(retryKind([u("u1"), a("a1", [{ type: "tool-getProgress", toolCallId: "t", state: "output-available", input: {}, output: {} } as never])])).toBe("continue")
+  })
+})
+
+describe("visibleMessages", () => {
+  it("hides empty replies except the one being streamed", () => {
+    const msgs = [u("u1"), a("a1", []), u("u2"), a("a2", [])]
+    expect(visibleMessages(msgs, true).map((m) => m.id)).toEqual(["u1", "u2", "a2"])
+    expect(visibleMessages(msgs, false).map((m) => m.id)).toEqual(["u1", "u2"])
+  })
+})
+
+describe("dynamic tools", () => {
+  it("count as content", () => {
+    expect(dropEmptyReplies([a("a1", [{ type: "dynamic-tool", toolName: "x", toolCallId: "t", state: "output-available", input: {}, output: {} } as never])])).toHaveLength(1)
   })
 })

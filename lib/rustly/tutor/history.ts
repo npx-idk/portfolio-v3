@@ -119,7 +119,7 @@ function isEmptyReply(m: TutorUIMessage): boolean {
   if (m.role !== "assistant") return false
   return !m.parts.some((p) => {
     if (p.type === "text" || p.type === "reasoning") return p.text.trim() !== ""
-    return p.type.startsWith("tool-") || p.type.startsWith("data-")
+    return isToolPart(p) || p.type.startsWith("data-")
   })
 }
 
@@ -135,4 +135,18 @@ export function dropEmptyReplies(messages: TutorUIMessage[]): TutorUIMessage[] {
 /** The learner's latest message has no reply yet (e.g. after a failure and a reload). */
 export function awaitingReply(messages: TutorUIMessage[]): boolean {
   return dropEmptyReplies(messages).at(-1)?.role === "user"
+}
+
+/**
+ * What "Try again" should do: ask again when the reply is missing or empty,
+ * or continue a partial reply that has content (e.g. a just-approved plan).
+ */
+export function retryKind(messages: TutorUIMessage[]): "regenerate" | "continue" {
+  return awaitingReply(messages) ? "regenerate" : "continue"
+}
+
+/** Messages to render: empty replies hidden, except the one streaming in now. */
+export function visibleMessages(messages: TutorUIMessage[], busy: boolean): TutorUIMessage[] {
+  const last = messages.length - 1
+  return messages.filter((m, i) => (busy && i === last) || !isEmptyReply(m))
 }

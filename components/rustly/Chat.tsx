@@ -10,7 +10,7 @@ import { Conversation, ConversationContent, ConversationScrollButton } from "@/c
 import { Shimmer } from "@/components/ai-elements/shimmer"
 import Mascot, { type MascotState } from "@/components/mascot/Mascot"
 import type { TutorUIMessage } from "@/lib/rustly/tutor/agent"
-import { awaitingReply, dropEmptyReplies } from "@/lib/rustly/tutor/history"
+import { awaitingReply, dropEmptyReplies, retryKind, visibleMessages } from "@/lib/rustly/tutor/history"
 import MessageView from "./MessageView"
 import { LEARNER_CHANGE_REASON, type ModuleInfo } from "./PlanCard"
 import Rail, { type RailData } from "./Rail"
@@ -209,7 +209,7 @@ export default function Chat({
                 </p>
               </div>
             )}
-            {(busy ? messages : dropEmptyReplies(messages)).map((m) => (
+            {visibleMessages(messages, busy).map((m) => (
               <MessageView
                 key={m.id}
                 message={m}
@@ -260,10 +260,11 @@ export default function Chat({
                     className="r-btn r-btn-ghost px-3 py-1.5"
                     onClick={() => {
                       clearError()
-                      // After a user message, ask again; after a partial or tool-only
-                      // reply (e.g. a just-approved plan), continue that reply rather
-                      // than throwing it away.
-                      void (messages.at(-1)?.role === "user" ? regenerate() : sendMessage())
+                      // No reply or an empty one (a refused call leaves an empty
+                      // assistant message): ask again. A partial or tool-only reply
+                      // (e.g. a just-approved plan): continue it rather than
+                      // throwing it away.
+                      void (retryKind(messages) === "regenerate" ? regenerate() : sendMessage())
                     }}
                   >
                     Try again
