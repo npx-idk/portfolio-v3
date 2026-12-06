@@ -90,6 +90,11 @@ export default function TutorPrompt({
           <pre data-testid="pasted-output">{pasted}</pre>
         </div>
       )}
+      {!pasted && (
+        <span className="r-prompt-caret" aria-hidden="true">
+          &gt;
+        </span>
+      )}
       <PromptInputTextarea
         ref={ref}
         value={draft}
@@ -106,7 +111,7 @@ export default function TutorPrompt({
         onPaste={onPaste}
       />
       <PromptInputFooter>
-        <span className="r-label hidden sm:inline">Enter to send · Shift+Enter for a new line</span>
+        <span className="r-prompt-hint">⌘↵ send · output is parsed as an attempt</span>
         {replying ? (
           <PromptInputSubmit
             status={status}
@@ -123,9 +128,12 @@ export default function TutorPrompt({
           <PromptInputSubmit
             aria-label="Send"
             title="Send"
-            className="r-prompt-submit ml-auto"
+            size="sm"
+            className="r-prompt-send ml-auto"
             disabled={!canSend}
-          />
+          >
+            send ↵
+          </PromptInputSubmit>
         )}
       </PromptInputFooter>
     </PromptInput>

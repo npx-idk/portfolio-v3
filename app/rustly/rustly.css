@@ -18,6 +18,8 @@
   --r-accent-15: rgb(43 42 39 / 0.15);
   --r-accent-08: rgb(43 42 39 / 0.07);
   --r-on-accent-muted: rgb(251 250 246 / 0.7);
+  /* the chat's error card ground (design: compiler red at 8%) */
+  --r-error-tint: rgb(231 0 11 / 0.08);
 
   /* the mascot reads these */
   --brand-primary: var(--r-accent);
@@ -72,6 +74,9 @@
   --r-accent-15: rgb(228 225 218 / 0.15);
   --r-accent-08: rgb(228 225 218 / 0.1);
   --r-on-accent-muted: rgb(20 20 18 / 0.7);
+  /* the dark design's compiler red (#FF6467) and its 12.5% card ground */
+  --r-error: #ff6467;
+  --r-error-tint: rgb(255 100 103 / 0.125);
 
   /* same mapping as light; restated so the dark theme reads on its own */
   --background: var(--r-paper);
@@ -129,7 +134,7 @@
 .rustly code,
 .rustly pre,
 .rustly .r-mono,
-.rustly .r-tool,
+.rustly .r-toolrow,
 .rustly .r-paste {
   font-variant-ligatures: none;
   font-feature-settings: "liga" 0, "calt" 0;
@@ -308,48 +313,11 @@
   box-shadow: 0 2px 10px rgb(0 0 0 / 0.08);
 }
 
-.r-user-msg {
-  background: var(--r-tint);
-  border-radius: 6px;
-  padding: 0.75rem 1rem;
-}
-
-.r-tool {
-  display: flex;
-  align-items: baseline;
-  gap: 0.6rem;
-  padding: 0.45rem 0.75rem;
-  border: 1px solid var(--r-rule);
-  border-radius: 6px;
-  font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: 12.5px;
-  line-height: 1.5;
-  color: var(--r-ink);
-}
-
-.r-tool[data-tone="error"] {
-  border-color: color-mix(in srgb, var(--r-error) 45%, transparent);
-}
-
-.r-tool[data-tone="error"] .r-tool-mark {
-  color: var(--r-error);
-}
-
-.r-tool[data-tone="busy"] {
-  color: var(--r-muted);
-  border-style: dashed;
-}
-
-.r-tool-mark {
-  flex-shrink: 0;
-  width: 1ch;
-  color: var(--r-muted);
-}
-
 /* AI Elements PromptInput: the input group is the composer box. */
 .r-prompt [data-slot="input-group"] {
-  border: 1px solid var(--r-rule);
-  border-radius: 8px;
+  position: relative;
+  border: 1px solid var(--r-accent);
+  border-radius: 0;
   background: var(--r-raised);
   /* the group dims while its textarea is disabled; the stop button must not */
   opacity: 1;
@@ -369,10 +337,12 @@
   outline: none;
   background: transparent;
   color: var(--r-ink);
-  font: inherit;
-  padding: 0.85rem 1rem 0.4rem;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 13px;
+  line-height: 17px;
+  padding: 14px 16px 14px 34px;
   field-sizing: content;
-  min-height: 3.2rem;
+  min-height: 45px;
   max-height: 14rem;
   opacity: 1;
 }
@@ -392,8 +362,53 @@
 }
 
 .r-prompt [data-slot="input-group-addon"] {
-  padding: 0 0.6rem 0.6rem 1rem;
+  gap: 12px;
+  padding: 0 16px 14px;
   cursor: default;
+}
+
+/* the design's "> " before the composer text */
+.r-prompt-caret {
+  position: absolute;
+  top: 15px;
+  left: 16px;
+  z-index: 1;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 13px;
+  line-height: 17px;
+  color: var(--r-faint);
+  pointer-events: none;
+}
+
+/* muted, not the design's 35%: 4.5:1 on the composer in both modes */
+.r-prompt-hint {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 10px;
+  line-height: 13px;
+  color: var(--r-muted);
+}
+
+.rustly .r-prompt-send {
+  height: auto;
+  padding: 0;
+  background: transparent;
+  color: var(--r-accent);
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 14px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.rustly .r-prompt-send:hover {
+  background: transparent;
+  text-decoration: underline;
+}
+
+.rustly .r-prompt-send:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .r-prompt-submit {
@@ -411,22 +426,25 @@
 
 /* AI Elements Tool: a quiet hairline row, open for the input and result. */
 .r-tool-card {
-  border: 1px solid var(--r-rule);
-  border-radius: 6px;
+  border: 0;
+  border-left: 2px solid var(--r-accent);
+  border-radius: 0;
+  background: var(--r-accent-08);
   color: var(--r-ink);
 }
 
 .r-tool-card[data-tone="error"] {
-  border-color: color-mix(in srgb, var(--r-error) 45%, transparent);
+  border-left-color: var(--r-error);
+  background: var(--r-error-tint);
 }
 
 .r-tool-card[data-tone="busy"] {
-  border-style: dashed;
+  border-left-style: dashed;
   color: var(--r-muted);
 }
 
 .r-tool-card > button {
-  padding: 0.45rem 0.75rem;
+  padding: 10px 12px;
   font-family: var(--font-mono), ui-monospace, monospace;
   font-size: 12.5px;
   line-height: 1.5;
@@ -737,35 +755,65 @@
   background: none;
 }
 
-/* AI Elements code block inside tutor replies */
+/* Code blocks in tutor replies (design "Msg Code"): a raised box, a header
+   with the language and "copy", numbered lines. */
 
-.r-prose .r-code-block {
+.rustly .r-prose .r-code {
+  --background: var(--r-raised);
   margin: 0.8em 0;
-  border: 1px solid var(--r-rule);
-  border-radius: 6px;
+  background: var(--r-raised);
+  border: 1px solid var(--r-accent-25);
 }
 
-/* the block's own background (paper) comes from AI Elements' bg-background */
-.r-prose .r-code-block pre {
-  margin: 0;
-  border: 0;
-  border-radius: 0;
-  padding: 0.8rem 1rem;
-  padding-right: 3rem;
-  background: transparent;
-  overflow-x: auto;
-  font-size: 13px;
-  line-height: 1.55;
-}
-
-.r-prose .r-code-block [data-slot="button"] {
-  border-radius: 4px;
+.rustly .r-code-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--r-accent-15);
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 11px;
+  line-height: 14px;
   color: var(--r-muted);
 }
 
-.r-prose .r-code-block [data-slot="button"]:hover {
-  color: var(--r-ink);
-  background: var(--r-tint);
+.rustly .r-code-action {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--r-accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.rustly .r-code-action:hover {
+  text-decoration: underline;
+}
+
+.rustly .r-prose .r-code-block {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.rustly .r-prose .r-code-block pre {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  padding: 12px 16px;
+  background: transparent;
+  overflow-x: auto;
+  font-size: 13px;
+  line-height: 19px;
+}
+
+/* Shiki's line numbers: faint, 16px from the code */
+.rustly .r-code-block .line > span.select-none {
+  min-width: 1ch;
+  margin-right: 16px;
+  color: var(--r-accent-25);
 }
 
 /* Shimmer paints the text with a moving gradient; the label colour would cover it. */
@@ -1390,4 +1438,357 @@
   .rustly .r-strip-mark {
     height: 32px;
   }
+}
+
+/* --- tutor chat (pen.dev "Tutor — Chat · neutral", dark "U9utKK") --- */
+
+.rustly .r-chat-col {
+  max-width: 808px;
+}
+
+@media (min-width: 1024px) {
+  .rustly .r-rail-col {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 24px;
+    border-right: 1px solid var(--r-accent-25);
+  }
+}
+
+.rustly .r-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  min-width: 0;
+}
+
+.rustly .r-rail-mascot {
+  display: flex;
+}
+
+.rustly .r-rail-title {
+  font-size: 28px;
+  letter-spacing: -0.3px;
+  line-height: 1.15;
+  color: var(--r-accent);
+  overflow-wrap: anywhere;
+}
+
+.rustly .r-rail-concepts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 10px;
+}
+
+.rustly .r-rail-concepts > li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--r-muted);
+}
+
+.rustly .r-rail-concepts > li[data-current] {
+  color: var(--r-accent);
+  font-weight: 600;
+}
+
+.rustly .r-rail-exercise {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  background: var(--r-raised);
+  border: 1px solid var(--r-accent-25);
+}
+
+.rustly .r-rail-exercise-name {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 18px;
+  color: var(--r-ink);
+  overflow-wrap: anywhere;
+}
+
+.rustly .r-rail-exercise-sig,
+.rustly .r-rail-meta {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--r-muted);
+  overflow-wrap: anywhere;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "calt" 0;
+}
+
+.rustly .r-segs {
+  display: flex;
+  gap: 3px;
+}
+
+.rustly .r-seg {
+  flex: 1;
+  height: 6px;
+  background: var(--r-accent-15);
+}
+
+.rustly .r-seg[data-on] {
+  background: var(--r-accent);
+}
+
+/* Next up: the design's dark button starts the current lesson */
+.rustly .r-rail-start {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  margin-top: 4px;
+  padding: 10px 16px;
+  border: 0;
+  background: var(--r-accent);
+  color: var(--r-on-accent);
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  text-align: left;
+  cursor: pointer;
+  transition: opacity 120ms ease;
+}
+
+.rustly .r-rail-start:hover {
+  opacity: 0.88;
+}
+
+.rustly .r-rail-start:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* muted, not the design's 35%: 4.5:1 on paper in both modes */
+.rustly .r-rail-spend {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 10px;
+  line-height: 13px;
+  color: var(--r-muted);
+}
+
+.rustly .r-rail-more {
+  padding-top: 20px;
+  border-top: 1px solid var(--r-accent-15);
+}
+
+/* messages */
+
+.rustly .r-msg-label {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 1px;
+  line-height: 13px;
+  text-transform: uppercase;
+  color: var(--r-accent);
+}
+
+.rustly .r-msg-tutor {
+  position: relative;
+  gap: 6px;
+}
+
+.rustly .r-msg-tutor > .r-msg-label,
+.rustly .r-msg-tutor-body > .r-tutor-text {
+  padding-left: 42px;
+}
+
+.rustly .r-msg-tutor-body {
+  gap: 20px;
+  line-height: 1.6;
+}
+
+/* a reply that opens with a card clears the avatar */
+.rustly .r-msg-tutor-body > :first-child:not(.r-tutor-text) {
+  margin-top: 12px;
+}
+
+.rustly .r-avatar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 28px;
+  height: 28px;
+  background: var(--r-accent);
+}
+
+.rustly .r-avatar > span {
+  width: 6px;
+  height: 14px;
+  background: var(--r-on-accent);
+}
+
+.rustly .r-user-msg {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  max-width: 420px;
+  margin-left: auto;
+  padding: 12px 16px;
+  border: 1px solid var(--r-accent-25);
+  border-radius: 0;
+  background: var(--r-raised);
+  color: var(--r-ink);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+/* muted, not the design's 35%, for 4.5:1 */
+.rustly .r-user-msg > .r-msg-label {
+  color: var(--r-muted);
+}
+
+/* tool, error and file rows: a left rule, a badge, a mono title, an action */
+.rustly .r-toolrow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 10px 12px;
+  border-left: 2px solid var(--r-accent);
+  background: var(--r-accent-08);
+  color: var(--r-ink);
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-variant-ligatures: none;
+}
+
+.rustly .r-toolrow-badge {
+  flex: none;
+  width: 52px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 16px;
+  color: var(--r-accent);
+}
+
+.rustly .r-toolrow-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rustly .r-toolrow-title {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  overflow-wrap: anywhere;
+}
+
+.rustly .r-toolrow-meta {
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--r-muted);
+  overflow-wrap: anywhere;
+}
+
+.rustly .r-toolrow-action {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--r-accent);
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 14px;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.rustly .r-toolrow-action:hover {
+  text-decoration: underline;
+}
+
+.rustly .r-toolrow-action:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  text-decoration: none;
+}
+
+/* compiler red is for errors only */
+.rustly .r-toolrow[data-tone="error"] {
+  border-left-color: var(--r-error);
+  background: var(--r-error-tint);
+}
+
+.rustly .r-toolrow[data-tone="error"] .r-toolrow-badge,
+.rustly .r-toolrow[data-tone="error"] .r-toolrow-action {
+  color: var(--r-error);
+}
+
+.rustly .r-toolrow[data-tone="busy"] {
+  border-left-style: dashed;
+  color: var(--r-muted);
+}
+
+/* quick replies above the composer */
+.rustly .r-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rustly .r-quick-btn {
+  padding: 10px 16px;
+  border: 1px solid var(--r-accent);
+  background: transparent;
+  color: var(--r-accent);
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  cursor: pointer;
+}
+
+.rustly .r-quick-btn:hover {
+  background: var(--r-tint);
+}
+
+.rustly .r-quick-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* phone width: the three replies stay on one line; the row scrolls on its own if it must */
+@media (max-width: 639px) {
+  .rustly .r-quick {
+    flex-wrap: nowrap;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .rustly .r-quick-btn {
+    flex: none;
+    padding: 8px 12px;
+  }
+}
+
+/* a code block in a reply runs the thread's full width, like the design's "Msg Code" */
+.rustly .r-msg-tutor-body > .r-tutor-text .r-code {
+  margin-left: -42px;
 }

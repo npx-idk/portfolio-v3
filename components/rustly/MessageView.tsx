@@ -1,8 +1,8 @@
-import { memo, type ComponentProps, type ReactNode } from "react"
+import { memo, useState, type ComponentProps, type ReactNode } from "react"
 import remarkGfm from "remark-gfm"
 import type { BundledLanguage } from "shiki"
 import { defaultRehypePlugins, type Components as StreamdownComponents } from "streamdown"
-import { CodeBlock, CodeBlockCopyButton } from "@/components/ai-elements/code-block"
+import { CodeBlock } from "@/components/ai-elements/code-block"
 import {
   Confirmation,
   ConfirmationAction,
@@ -10,7 +10,6 @@ import {
   ConfirmationRequest,
 } from "@/components/ai-elements/confirmation"
 import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message"
-import Mascot from "@/components/mascot/Mascot"
 import type { Plan } from "@/lib/rustly/plan"
 import type { TutorUIMessage } from "@/lib/rustly/tutor/agent"
 import { NOT_RUN } from "@/lib/rustly/tutor/history"
@@ -64,14 +63,43 @@ function textOf(children: ReactNode): string {
   return ""
 }
 
+/** The code block's "copy" action, in the design's words. */
+function CopyCode({ code }: { code: string }) {
+  const [copied, setCopied] = useState(false)
+  return (
+    <button
+      type="button"
+      className="r-code-action"
+      aria-label="Copy code"
+      onClick={() => {
+        if (!navigator?.clipboard?.writeText) return
+        void navigator.clipboard.writeText(code).then(
+          () => {
+            setCopied(true)
+            setTimeout(() => setCopied(false), 2000)
+          },
+          () => {},
+        )
+      }}
+    >
+      {copied ? "copied" : "copy"}
+    </button>
+  )
+}
+
 function TutorCode({ className, children, ...props }: ComponentProps<"code"> & { node?: unknown }) {
   // Streamdown marks fenced blocks with data-block; everything else is inline code.
   if (!("data-block" in props)) return <code className={className}>{children}</code>
   const code = textOf(children).replace(/\n$/, "")
+  const lang = /language-([\w-]+)/.exec(className ?? "")?.[1]?.toLowerCase() ?? "text"
   return (
-    <CodeBlock code={code} language={codeLanguage(className)} className="r-code-block">
-      <CodeBlockCopyButton aria-label="Copy code" title="Copy code" />
-    </CodeBlock>
+    <div className="r-code">
+      <div className="r-code-head">
+        <span>{lang}</span>
+        <CopyCode code={code} />
+      </div>
+      <CodeBlock code={code} language={codeLanguage(className)} showLineNumbers className="r-code-block" />
+    </div>
   )
 }
 
@@ -192,12 +220,24 @@ function PlanApproval({
   )
 }
 
+/** The design's square mascot glyph: a graphite block with two eyes. */
+function TutorAvatar() {
+  return (
+    <span className="r-avatar" aria-hidden="true">
+      <span />
+      <span />
+    </span>
+  )
+}
+
 export default function MessageView({
   message,
   modules,
   currentPlan = null,
   busy,
   onApproval,
+  onExplain,
+  explainDisabled = false,
 }: {
   message: TutorUIMessage
   modules: ModuleInfo[]
@@ -205,13 +245,17 @@ export default function MessageView({
   currentPlan?: Plan | null
   busy: boolean
   onApproval: (approvalId: string, approved: boolean, reason?: string) => void
+  /** The E-code card's "explain": asks the tutor about that code. */
+  onExplain?: (code: string) => void
+  /** Replying, or a card is waiting for an answer. */
+  explainDisabled?: boolean
 }) {
   if (message.role === "user") {
     const text = message.parts.map((p) => (p.type === "text" ? p.text : "")).join("\n\n")
     return (
-      <Message from="user" data-role="user" className="max-w-full gap-1.5">
-        <span className="r-label">You</span>
-        <MessageContent className="r-user-msg ml-0! w-full text-[15px]">
+      <Message from="user" data-role="user" className="max-w-full">
+        <MessageContent className="r-user-msg">
+          <span className="r-msg-label">You</span>
           <Markdown text={text} />
         </MessageContent>
       </Message>
@@ -220,24 +264,38 @@ export default function MessageView({
 
   const shownHints = new Set<string>()
   return (
-    <Message from="assistant" data-role="assistant" className="max-w-full">
-      <div className="flex items-center gap-2">
-        <Mascot state="idle" size={18} boil={false} autoBlink={false} />
-        <span className="r-label">Tutor</span>
-      </div>
-      <MessageContent className="w-full gap-3 overflow-visible text-[15px]">
+    <Message from="assistant" data-role="assistant" className="r-msg-tutor max-w-full">
+      <TutorAvatar />
+      <span className="r-msg-label">Tutor</span>
+      <MessageContent className="r-msg-tutor-body w-full overflow-visible text-[15px]">
         {message.parts.map((part, i) => {
           if (part.type === "text") {
-            return part.text ? <TutorResponse key={i} text={part.text} /> : null
+            return part.text ? (
+              <div key={i} className="r-tutor-text">
+                <TutorResponse text={part.text} />
+              </div>
+            ) : null
           }
           if (part.type === "reasoning") {
+            if (!part.text.trim()) return null
             return (
-              <TutorReasoning key={i} part={part}>
-                <TutorResponse text={part.text} />
-              </TutorReasoning>
+              <div key={i} className="r-tutor-text">
+                <TutorReasoning part={part}>
+                  <TutorResponse text={part.text} />
+                </TutorReasoning>
+              </div>
             )
           }
-          if (part.type === "data-cargo") return <CargoCard key={part.id ?? i} result={part.data} />
+          if (part.type === "data-cargo") {
+            return (
+              <CargoCard
+                key={part.id ?? i}
+                result={part.data}
+                onExplain={onExplain}
+                explainDisabled={explainDisabled}
+              />
+            )
+          }
           if (!isToolPart(part)) return null
           // A plan that broke a backbone rule ran without asking: it shows as a tool call.
           if (part.type === "tool-draftPlan" && part.approval) {

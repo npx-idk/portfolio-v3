@@ -43,3 +43,12 @@ describe("TutorPrompt", () => {
     expect(fenced("a ``` b\n")).toBe("````text\na ``` b\n````")
   })
 })
+
+describe("TutorPrompt design (pen.dev TmkmL)", () => {
+  it("shows the design's hint line and a send ↵ action", () => {
+    const html = render("ready", false, "ask the tutor, or paste cargo test output…")
+    expect(html).toContain('placeholder="ask the tutor, or paste cargo test output…"')
+    expect(html).toContain("⌘↵ send · output is parsed as an attempt")
+    expect(html).toMatch(/aria-label="Send"[^>]*>[^]*send ↵/)
+  })
+})

@@ -1,3 +1,4 @@
+import { isValidElement, type ReactElement, type ReactNode } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vitest"
 import type { CargoResult } from "@/lib/rustly/cargo-output"
@@ -7,6 +8,7 @@ import { NOT_RUN, UNANSWERED } from "@/lib/rustly/tutor/history"
 import MessageView, { TutorResponse } from "./MessageView"
 import { LEARNER_CHANGE_REASON, type ModuleInfo } from "./PlanCard"
 import { KEEP_PLAN_REASON } from "./PlanChangeCard"
+import { CargoCard, explainMessage } from "./ToolCard"
 
 function assistant(parts: TutorUIMessage["parts"]): TutorUIMessage {
   return { id: "a1", role: "assistant", parts }
@@ -477,3 +479,84 @@ describe("hint card", () => {
     )
   })
 })
+
+describe("chat messages (pen.dev TmkmL)", () => {
+  const e0382: CargoResult = {
+    kind: "build",
+    status: "compile_error",
+    tests: [],
+    passed: 0,
+    failed: 0,
+    diagnostics: [
+      { level: "error", code: "E0382", message: "borrow of moved value: `s1`", file: "src/lib.rs", line: 14, snippet: "" },
+    ],
+    truncated: false,
+  }
+
+  it("labels the tutor with TUTOR and the square mascot glyph", () => {
+    const html = render(assistant([{ type: "text", text: "Hello" }]))
+    expect(html).toMatch(/class="r-msg-label"[^>]*>Tutor</)
+    expect(html).toContain('class="r-avatar"')
+    expect(html).not.toContain("<svg")
+  })
+
+  it("puts the learner's message in a bordered card labelled YOU", () => {
+    const html = render({ id: "u1", role: "user", parts: [{ type: "text", text: "2 failing" }] })
+    expect(html).toMatch(/class="[^"]*r-user-msg[^"]*"[^>]*>[^]*class="r-msg-label"[^>]*>You<[^]*2 failing/)
+  })
+
+  it("shows an E-code error card: the code, the message, where, and explain", () => {
+    const html = renderToStaticMarkup(
+      <MessageView
+        message={assistant([{ type: "data-cargo", id: "c1", data: e0382 }])}
+        modules={modules}
+        busy={false}
+        onApproval={() => {}}
+        onExplain={() => {}}
+      />,
+    )
+    expect(html).toMatch(/class="r-toolrow-badge"[^>]*>E0382</)
+    expect(html).toContain("borrow of moved value")
+    expect(html).not.toContain("`s1`")
+    expect(html).toContain("src/lib.rs:14")
+    expect(html).toContain('data-tone="error"')
+    expect(html).toMatch(/<button[^>]*>explain<\/button>/)
+  })
+
+  it("explain sends exactly Explain <code>", () => {
+    const sent: string[] = []
+    const tree = CargoCard({ result: e0382, onExplain: (code) => sent.push(explainMessage(code)) })
+    const button = findButtons(tree).find((b) => b.props.children === "explain")
+    button?.props.onClick?.()
+    expect(sent).toEqual(["Explain E0382"])
+  })
+
+  it("disables explain while the tutor is busy or a card is pending", () => {
+    const html = renderToStaticMarkup(
+      <MessageView
+        message={assistant([{ type: "data-cargo", id: "c1", data: e0382 }])}
+        modules={modules}
+        busy={false}
+        onApproval={() => {}}
+        onExplain={() => {}}
+        explainDisabled
+      />,
+    )
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>explain<\/button>/)
+  })
+
+  it("gives a code block a header with its language and a copy action", () => {
+    const html = renderToStaticMarkup(<TutorResponse text={"```rust\nlet s1 = 1;\n```"} />)
+    expect(html).toMatch(/class="r-code-head"[^>]*>[^]*rust[^]*>copy</)
+  })
+})
+
+type ButtonProps = { children?: ReactNode; onClick?: () => void }
+/** The buttons in an element tree, expanding hook-free components. */
+function findButtons(node: ReactNode): ReactElement<ButtonProps>[] {
+  if (Array.isArray(node)) return node.flatMap(findButtons)
+  if (!isValidElement<ButtonProps>(node)) return []
+  if (node.type === "button") return [node]
+  if (typeof node.type === "function") return findButtons((node.type as (p: unknown) => ReactNode)(node.props))
+  return findButtons(node.props.children)
+}

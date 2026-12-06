@@ -10,6 +10,25 @@ const data: RailData = {
   notes: [],
   xp: { total: 170, level: 2, name: "Cargo Cadet", floor: 100, next: 240 },
   reviewDue: false,
+  module: {
+    number: 4,
+    total: 10,
+    title: "Ownership and borrowing",
+    concepts: [
+      { id: "move", title: "move", state: "mastered", current: false },
+      { id: "clone", title: "clone", state: "fading", current: false },
+      { id: "refs", title: "& and &mut", state: "started", current: true },
+      { id: "slices", title: "slices", state: "new", current: false },
+    ],
+  },
+  exercise: {
+    dir: "04-ownership-02",
+    title: "Longest word",
+    signature: "fn longest_word(s: &str) -> &str",
+    attempt: { tests: { passed: 3, total: 5 }, status: "fail", ago: "4 min ago" },
+  },
+  streak: 6,
+  week: { done: 3, goal: 5 },
 }
 const noop = async () => {}
 const add = async () => ({ ok: true as const, id: "n9" })
@@ -45,7 +64,7 @@ describe("Rail XP", () => {
       <Rail mascot="idle" data={data} deleteNote={noop} addNote={add} updateNote={update} moduleId="getting-started" onStartLesson={() => {}} />,
     )
     expect(html).toContain("Cargo Cadet")
-    expect(html).toContain("170 / 240 XP")
+    expect(html).toContain("170 / 240 xp")
     expect(html).toContain('role="meter"')
   })
 })
@@ -206,5 +225,64 @@ describe("PhoneRail closes after Start (fix 12)", () => {
     expect(html).toContain("<details")
     expect(html).toContain("Start this lesson")
     expect(html).toContain("Start a review")
+  })
+})
+
+describe("Rail design sections (pen.dev TmkmL)", () => {
+  const html = renderToStaticMarkup(
+    <Rail mascot="idle" data={data} deleteNote={noop} addNote={add} updateNote={update} moduleId="getting-started" onStartLesson={() => {}} />,
+  )
+
+  it("shows MODULE N / total, the title and each concept with the map's dot", () => {
+    expect(html).toContain("Module 4 / 10")
+    expect(html).toContain("Ownership and borrowing")
+    expect(html).toMatch(/r-dot-mastered[^]*move/)
+    expect(html).toContain("r-dot r-dot-fading")
+    expect(html).toContain("r-dot r-dot-started")
+    expect(html).toContain("r-dot r-dot-new")
+    expect(html).toContain("&amp; and &amp;mut")
+    expect(html).toMatch(/data-current="true"[^>]*>[^]*?&amp; and &amp;mut/)
+  })
+
+  it("shows the exercise in progress: folder, signature, 5 segments and the last paste", () => {
+    expect(html).toContain("Exercise in progress")
+    expect(html).toContain("04-ownership-02")
+    expect(html).toContain("fn longest_word(s: &amp;str) -&gt; &amp;str")
+    expect(html.match(/class="r-seg"/g)).toHaveLength(5)
+    expect(html.match(/class="r-seg" data-on="true"/g)).toHaveLength(3)
+    expect(html).toContain("last paste · 3/5 tests · 4 min ago")
+  })
+
+  it("leaves out the time and the signature when there is no attempt or pub fn", () => {
+    const bare = renderToStaticMarkup(
+      <Rail
+        mascot="idle"
+        data={{ ...data, exercise: { dir: "04-x", title: "X", signature: null, attempt: null } }}
+        deleteNote={noop} addNote={add} updateNote={update} moduleId="getting-started" onStartLesson={() => {}}
+      />,
+    )
+    expect(bare).toContain("04-x")
+    expect(bare).not.toContain("min ago")
+    expect(bare).not.toContain("data-on=\"true\"")
+    expect(bare).toContain("no paste yet")
+  })
+
+  it("hides the exercise card when the module has no exercise", () => {
+    const none = renderToStaticMarkup(
+      <Rail mascot="idle" data={{ ...data, exercise: null }} deleteNote={noop} addNote={add} updateNote={update} moduleId="getting-started" onStartLesson={() => {}} />,
+    )
+    expect(none).not.toContain("Exercise in progress")
+  })
+
+  it("shows the level, the streak and week chips, Next up and today's spend, in the design's order", () => {
+    expect(html).toContain("Lvl 2 · Cargo Cadet")
+    expect(html).toMatch(/<b>6<\/b>\s*day streak/)
+    expect(html).toMatch(/<b>3\/5<\/b>\s*this week/)
+    expect(html).toContain("today&#x27;s spend")
+    expect(html).toContain("$0.00 / $1.00")
+    const order = ["Module 4 / 10", "Exercise in progress", "Lvl 2", "day streak", "Next up", "Start this lesson", "today&#x27;s spend", "Notes the tutor keeps"]
+    const at = order.map((t) => html.indexOf(t))
+    expect(at.every((i) => i >= 0)).toBe(true)
+    expect([...at].sort((a, b) => a - b)).toEqual(at)
   })
 })

@@ -3,7 +3,8 @@
 import Link from "next/link"
 import { useOptimistic, useState, useTransition } from "react"
 import Mascot, { type MascotState } from "@/components/mascot/Mascot"
-import XpBar from "./XpBar"
+import { TEST_SEGMENTS, testSegments, type ExerciseInProgress } from "@/lib/rustly/exercise-progress"
+import type { NodeState } from "./ConceptNode"
 
 export type RailData = {
   lesson: { title: string; minutes: number; moduleId: string; moduleLabel: string } | null
@@ -14,6 +15,19 @@ export type RailData = {
   xp: { total: number; level: number; name: string; floor: number; next: number | null }
   /** An unlocked concept is due for review. */
   reviewDue?: boolean
+  /** The open module: "MODULE N / total", its title and its required concepts with the map's states. */
+  module: {
+    number: number
+    total: number
+    title: string
+    concepts: { id: string; title: string; state: NodeState; current: boolean }[]
+  }
+  /** The newest exercise made in this module's thread; null hides the card. */
+  exercise: ExerciseInProgress | null
+  /** Current streak in days. */
+  streak: number
+  /** Sessions this ISO week against the weekly goal. */
+  week: { done: number; goal: number }
 }
 
 export type NoteResult = { ok: true } | { ok: false; error: string }
@@ -281,7 +295,75 @@ type RailProps = {
   showMascot?: boolean
 }
 
-/** Right column of a lesson: the big mascot, where you are, today's spend and your notes. */
+/** "Exercise in progress": folder, signature, a 5-segment test bar and the last paste. */
+function ExerciseProgress({ exercise }: { exercise: ExerciseInProgress }) {
+  const tests = exercise.attempt?.tests ?? null
+  const on = tests ? testSegments(tests.passed, tests.total) : 0
+  let status = "no paste yet"
+  if (exercise.attempt) {
+    const what = tests
+      ? `${tests.passed}/${tests.total} tests`
+      : exercise.attempt.status === "compile_error"
+        ? "didn't compile"
+        : "no tests ran"
+    status = `last paste · ${what} · ${exercise.attempt.ago}`
+  }
+  return (
+    <section className="r-rail-exercise" aria-label="Exercise in progress">
+      <h2 className="r-kicker">Exercise in progress</h2>
+      <p className="r-rail-exercise-name" title={exercise.title}>
+        {exercise.dir}
+      </p>
+      {exercise.signature && <p className="r-rail-exercise-sig">{exercise.signature}</p>}
+      <div
+        className="r-segs"
+        role="meter"
+        aria-label="Tests passed in the last paste"
+        aria-valuemin={0}
+        aria-valuemax={tests?.total ?? 0}
+        aria-valuenow={tests?.passed ?? 0}
+      >
+        {Array.from({ length: TEST_SEGMENTS }, (_, i) =>
+          i < on ? <span key={i} className="r-seg" data-on="true" /> : <span key={i} className="r-seg" />,
+        )}
+      </div>
+      <p className="r-rail-exercise-sig">{status}</p>
+    </section>
+  )
+}
+
+/** "LVL 3 · WHISPERER   640 / 900 xp" over the boxed track. */
+function RailXp({ xp }: { xp: RailData["xp"] }) {
+  const { total, floor, next } = xp
+  const max = next ?? Math.max(total, floor)
+  const share = next === null ? 1 : Math.min(1, Math.max(0, (total - floor) / (next - floor)))
+  return (
+    <section className="flex flex-col gap-2">
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="r-kicker r-kicker-ink">
+          Lvl {xp.level} · {xp.name}
+        </span>
+        <span className="r-rail-meta">{next === null ? `${total} xp · max level` : `${total} / ${next} xp`}</span>
+      </div>
+      <div
+        className="r-xp-track"
+        role="meter"
+        aria-label={`${xp.name} XP`}
+        aria-valuenow={total}
+        aria-valuemin={floor}
+        aria-valuemax={max}
+      >
+        <span style={{ width: `${Math.round(share * 100)}%` }} />
+      </div>
+    </section>
+  )
+}
+
+/**
+ * The chat rail (pen.dev "Tutor — Chat"): the big mascot, the module and its
+ * concepts, the exercise in progress, level and chips, Next up (start the
+ * current lesson) and today's spend; then review and the notes.
+ */
 export default function Rail({
   mascot,
   data,
@@ -294,43 +376,64 @@ export default function Rail({
   startDisabled = false,
   showMascot = true,
 }: RailProps) {
-  const share = data.cap > 0 ? Math.min(1, data.spent / data.cap) : 1
-
+  const { module: mod } = data
   return (
-    <aside className="flex flex-col gap-8" aria-label="Lesson details">
+    <aside className="r-rail" aria-label="Lesson details">
       {showMascot && (
-        <div className="flex justify-center pt-8 pb-2">
-          <Mascot state={mascot} size={128} />
+        <div className="r-rail-mascot">
+          <Mascot state={mascot} size={120} />
         </div>
       )}
 
-      <XpBar total={data.xp.total} level={data.xp} />
-
       <section className="flex flex-col gap-1.5">
-        <h2 className="r-label">Current lesson</h2>
+        <p className="r-kicker">
+          Module {mod.number} / {mod.total}
+        </p>
+        {showMascot && <h2 className="r-display r-rail-title">{mod.title}</h2>}
+        <ul className="r-rail-concepts" aria-label="Concepts">
+          {mod.concepts.map((c) => (
+            <li key={c.id} data-current={c.current ? "true" : undefined} aria-label={`${c.title}, ${c.state}${c.current ? ", current lesson" : ""}`}>
+              <span className={`r-dot r-dot-${c.state}`} aria-hidden="true" />
+              <span aria-hidden="true">{c.title}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {data.exercise && <ExerciseProgress exercise={data.exercise} />}
+
+      <RailXp xp={data.xp} />
+
+      <div className="flex flex-wrap gap-1.5">
+        <span className="r-chip">
+          <b>{data.streak}</b> day streak
+        </span>
+        <span className="r-chip">
+          <b>
+            {data.week.done}/{data.week.goal}
+          </b>{" "}
+          this week
+        </span>
+      </div>
+
+      <section className="r-rail-next flex flex-col gap-2" aria-label="Next up">
+        <p className="r-kicker">
+          Next up{data.lesson ? ` · ~${data.lesson.minutes} min` : ""}
+        </p>
         {data.lesson ? (
           <>
             {data.lesson.moduleId === moduleId ? (
-              <span className="font-medium">{data.lesson.title}</span>
+              <span className="text-sm font-medium">{data.lesson.title}</span>
             ) : (
-              <Link href={`/rustly/learn/${data.lesson.moduleId}`} className="r-link font-medium">
+              <Link href={`/rustly/learn/${data.lesson.moduleId}`} className="r-link text-sm font-medium">
                 {data.lesson.title}
               </Link>
             )}
-            <span className="r-mono r-muted text-sm">
-              {data.lesson.moduleLabel} · {data.lesson.minutes} min
-            </span>
+            <span className="r-rail-meta">{data.lesson.moduleLabel}</span>
             {data.lesson.moduleId === moduleId && (
-              <div className="pt-2">
-                <button
-                  type="button"
-                  className="r-btn r-btn-ghost px-3 py-1.5"
-                  disabled={startDisabled}
-                  onClick={onStartLesson}
-                >
-                  Start this lesson
-                </button>
-              </div>
+              <button type="button" className="r-rail-start" disabled={startDisabled} onClick={onStartLesson}>
+                Start this lesson <span aria-hidden="true">→</span>
+              </button>
             )}
           </>
         ) : (
@@ -338,14 +441,21 @@ export default function Rail({
         )}
       </section>
 
+      <div className="r-rail-spend">
+        <span>today&apos;s spend</span>
+        <span className={data.over ? "r-error-text" : undefined}>
+          {usd(data.spent)} / {usd(data.cap)}
+        </span>
+      </div>
+
       {data.reviewDue && onStartReview && (
-        <section className="flex flex-col gap-1.5">
-          <h2 className="r-label">Review</h2>
+        <section className="r-rail-more flex flex-col gap-1.5">
+          <h2 className="r-kicker">Review</h2>
           <span className="r-muted text-sm">Some concepts are fading. A short quiz brings them back.</span>
           <div className="pt-2">
             <button
               type="button"
-              className="r-btn r-btn-ghost px-3 py-1.5"
+              className="r-quick-btn"
               disabled={startDisabled}
               onClick={onStartReview}
             >
@@ -355,19 +465,9 @@ export default function Rail({
         </section>
       )}
 
-      <section className="flex flex-col gap-2">
-        <div className="flex items-baseline justify-between">
-          <h2 className="r-label">Spend today</h2>
-          <span className={`r-mono text-sm ${data.over ? "r-error-text" : ""}`}>
-            {usd(data.spent)} / {usd(data.cap)}
-          </span>
-        </div>
-        <div className="r-meter" aria-hidden="true">
-          <span style={{ width: `${share * 100}%` }} />
-        </div>
-      </section>
-
-      <Notes notes={data.notes} addNote={addNote} updateNote={updateNote} deleteNote={deleteNote} />
+      <div className="r-rail-more">
+        <Notes notes={data.notes} addNote={addNote} updateNote={updateNote} deleteNote={deleteNote} />
+      </div>
     </aside>
   )
 }

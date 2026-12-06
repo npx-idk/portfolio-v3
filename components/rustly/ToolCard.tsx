@@ -1,3 +1,4 @@
+import type { ReactNode } from "react"
 import { Tool, ToolContent, ToolHeader, ToolInput, ToolOutput } from "@/components/ai-elements/tool"
 import type { CargoResult, Diagnostic } from "@/lib/rustly/cargo-output"
 import type { TutorUIMessage } from "@/lib/rustly/tutor/agent"
@@ -202,22 +203,96 @@ export function TutorTool({ part }: { part: TutorToolPart }) {
   )
 }
 
-/** The parsed pasted output at the top of a reply (a `data-cargo` part from the route). */
-export function CargoCard({ result }: { result: CargoResult }) {
-  const { tone, text } = summarizeCargo(result)
-  return <ToolLine name="cargo" tone={tone} text={text} />
+/** The message the E-code card's "explain" action sends. */
+export function explainMessage(code: string): string {
+  return `Explain ${code}`
 }
 
-function ToolLine({ name, tone, text, detail }: { name: string; tone: Tone; text: string; detail?: string }) {
+/** "borrow of moved value" (the trailing `: \`s1\`` dropped) */
+const shortMessage = (message: string) => message.replace(/:\s*`[^`]*`\s*$/, "")
+
+/**
+ * One row in the design's tool look: a left rule, a badge, a mono title with
+ * a meta line, and an optional right-aligned action.
+ */
+export function ToolRow({
+  name,
+  tone,
+  badge,
+  title,
+  meta,
+  action,
+}: {
+  name: string
+  tone: Tone
+  badge: ReactNode
+  title: ReactNode
+  meta?: ReactNode
+  action?: ReactNode
+}) {
   return (
-    <div className="r-tool" data-tone={tone} data-tool={name}>
-      <span className="r-tool-mark" aria-hidden="true">
-        {tone === "error" ? "×" : tone === "busy" ? "·" : "✓"}
+    <div className="r-toolrow" data-tone={tone} data-tool={name}>
+      <span className="r-toolrow-badge">{badge}</span>
+      <span className="r-toolrow-text">
+        <span className="r-toolrow-title">{title}</span>
+        {meta && <span className="r-toolrow-meta">{meta}</span>}
       </span>
-      <span className="min-w-0">
-        <span className="block">{text}</span>
-        {detail && <span className="r-muted block truncate">{detail}</span>}
-      </span>
+      {action}
     </div>
+  )
+}
+
+/**
+ * The parsed pasted output at the top of a reply (a `data-cargo` part from
+ * the route). A compile error with an E-code offers "explain".
+ */
+export function CargoCard({
+  result,
+  onExplain,
+  explainDisabled = false,
+}: {
+  result: CargoResult
+  onExplain?: (code: string) => void
+  explainDisabled?: boolean
+}) {
+  const { tone, text } = summarizeCargo(result)
+  const errors = result.diagnostics.filter((d) => d.level === "error")
+  const first = errors[0]
+  if (result.kind !== "toolchain" && result.status === "compile_error" && first) {
+    const where = first.file ? `${first.file}${first.line ? `:${first.line}` : ""}` : null
+    const more = errors.length > 1 ? `+${errors.length - 1} more` : null
+    const code = first.code
+    return (
+      <ToolRow
+        name="cargo"
+        tone="error"
+        badge={code ?? "×"}
+        title={shortMessage(first.message)}
+        meta={[where, more].filter(Boolean).join(" · ") || undefined}
+        action={
+          code && onExplain ? (
+            <button
+              type="button"
+              className="r-toolrow-action"
+              disabled={explainDisabled}
+              aria-label={`Explain ${code}`}
+              onClick={() => onExplain(code)}
+            >
+              explain
+            </button>
+          ) : undefined
+        }
+      />
+    )
+  }
+  const failing = result.tests.filter((t) => !t.ok).map((t) => t.name)
+  return (
+    <ToolRow
+      name="cargo"
+      tone={tone}
+      badge={result.kind === "test" && result.passed + result.failed > 0 ? `${result.passed}/${result.passed + result.failed}` : tone === "error" ? "×" : "✓"}
+      title={text}
+      meta={failing.length ? `failing: ${failing.join(", ")}` : undefined}
+    />
   )
 }

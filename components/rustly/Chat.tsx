@@ -16,6 +16,8 @@ import { awaitingReply, dropEmptyReplies, retryKind, visibleMessages } from "@/l
 import MessageView from "./MessageView"
 import { LEARNER_CHANGE_REASON, type ModuleInfo } from "./PlanCard"
 import Rail, { PhoneRail, type AddNote, type RailData, type UpdateNote } from "./Rail"
+import QuickReplies from "./QuickReplies"
+import { explainMessage } from "./ToolCard"
 import TutorPrompt from "./TutorPrompt"
 
 const HAPPY_MS = 1200
@@ -213,14 +215,20 @@ export default function Chat({
     ? "Answer the card above first"
     : busy
       ? "The tutor is replying…"
-      : hasPlan
-        ? "Ask a question, or paste cargo output"
-        : "Say hello to start planning"
+      : "ask the tutor, or paste cargo test output…"
 
   return (
-    <main className="r-chat-page mx-auto grid min-h-0 w-full max-w-6xl flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)] gap-10 px-6 lg:grid-cols-[minmax(0,1fr)_17rem]">
-      <div className="flex min-h-0 min-w-0 flex-col">
-        <header className="flex shrink-0 items-center gap-4 pt-6 pb-4">
+    <main className="r-chat-page grid min-h-0 w-full flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)] lg:grid-cols-[300px_minmax(0,1fr)]">
+      {/* The rail is the left column from lg (pen.dev "Tutor — Chat"); below lg it is the disclosure. */}
+      <div className="r-rail-col hidden min-h-0 overflow-y-auto lg:block">
+        <Link href="/rustly" className="r-kicker hover:underline">
+          ← Course
+        </Link>
+        <Rail {...railProps} />
+      </div>
+
+      <div className="r-chat-col mx-auto flex min-h-0 w-full min-w-0 flex-col px-6">
+        <header className="flex shrink-0 items-center gap-4 pt-6 pb-4 lg:hidden">
           <div className="flex flex-1 flex-col gap-1">
             <Link href="/rustly" className="r-label hover:underline">
               ← Course
@@ -232,7 +240,7 @@ export default function Chat({
               {moduleTitle}
             </h1>
           </div>
-          <Mascot state={mascot} size={40} className="lg:hidden" />
+          <Mascot state={mascot} size={40} />
         </header>
 
         {/* The rail's column is hidden below lg: its buttons and notes live here. */}
@@ -247,7 +255,7 @@ export default function Chat({
           aria-live="polite"
           aria-busy={busy}
         >
-          <ConversationContent className="gap-8 px-0 pt-2 pb-6">
+          <ConversationContent className="gap-5 px-0 pt-7 pb-4">
             {messages.length === 0 && (
               <div className="flex flex-col gap-2 border-y border-[var(--r-rule)] py-8">
                 <span className="r-label">Tutor</span>
@@ -265,6 +273,8 @@ export default function Chat({
                 modules={modules}
                 currentPlan={currentPlan}
                 busy={busy}
+                onExplain={(code) => send(explainMessage(code))}
+                explainDisabled={busy || pending}
                 onApproval={(id, approved, reason) => {
                   setAwake(true)
                   toLatest()
@@ -326,7 +336,8 @@ export default function Chat({
           <ConversationScrollButton className="r-scroll-latest bottom-3" aria-label="Scroll to the latest message" />
         </Conversation>
 
-        <div className="shrink-0 pt-2 pb-6">
+        <div className="flex shrink-0 flex-col gap-2.5 pt-2 pb-6">
+          <QuickReplies disabled={busy || pending} onSend={send} />
           <TutorPrompt
             disabled={busy || pending}
             status={status}
@@ -335,12 +346,6 @@ export default function Chat({
             onStop={() => void stop()}
             onTyping={onTyping}
           />
-        </div>
-      </div>
-
-      <div className="hidden min-h-0 overflow-y-auto lg:block">
-        <div className="pt-6 pb-6">
-          <Rail {...railProps} />
         </div>
       </div>
     </main>
