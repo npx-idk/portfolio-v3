@@ -5,11 +5,19 @@ import { describe, expect, it } from "vitest"
 const doc = readFileSync(join(process.cwd(), "docs", "rustly-setup.md"), "utf8")
 
 describe("docs/rustly-setup.md", () => {
-  it("has a before-deploy step that applies the drizzle migrations to Neon, with the exact command", () => {
-    const section = doc.split(/^## /m).find((s) => s.startsWith("Before every deploy"))
+  it("says production deploys migrate automatically, and how to skip or run it by hand", () => {
+    const section = doc.split(/^## /m).find((s) => s.startsWith("Migrations"))
     expect(section).toBeDefined()
-    expect(section).toContain('DATABASE_URL="<Neon unpooled connection string>" npx drizzle-kit migrate')
-    expect(section).toMatch(/before (you )?(deploy|redeploy|merge)/i)
+    expect(section).toContain("pnpm db:migrate")
+    expect(section).toContain("VERCEL_ENV=production")
+    expect(section).toContain("RUSTLY_SKIP_MIGRATE=1")
+    expect(doc).not.toContain("Before every deploy")
+  })
+
+  it("wires the migration into the build script", () => {
+    const pkg = JSON.parse(readFileSync(join(process.cwd(), "package.json"), "utf8"))
+    expect(pkg.scripts.build).toBe("pnpm db:migrate && next build")
+    expect(pkg.scripts["db:migrate"]).toBe("tsx scripts/rustly/migrate.ts")
   })
 })
 

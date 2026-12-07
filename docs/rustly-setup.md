@@ -22,9 +22,7 @@ Never commit these. Set them in Vercel (Project, Settings, Environment Variables
 ## Production setup
 
 1. In the Vercel dashboard, open the project, go to Storage, and create a Neon database from the Marketplace. Connect it to the project. This sets `DATABASE_URL`.
-2. Run the migrations against Neon. Use the unpooled connection string (in Vercel it is `DATABASE_URL_UNPOOLED`; in the Neon console, turn off "Connection pooling"). The pooled one goes through PgBouncer, which is not meant for migrations. From the repo root run:
-   `DATABASE_URL="postgres://...?sslmode=require" npx drizzle-kit migrate`
-   `drizzle.config.ts` reads `DATABASE_URL`, and drizzle-kit connects with the `pg` driver (a dev dependency, installed by `pnpm install`). If the command exits with no message, it could not connect or a migration failed: drizzle-kit hides the error. Check the connection string and that the database is reachable, then run it again.
+2. Nothing to run: every production deploy applies the migrations itself (see "Migrations" below).
 3. Create a GitHub OAuth app (GitHub, Settings, Developer settings, OAuth Apps, New):
    - Homepage URL: `https://haridalavai.me/rustly`
    - Authorization callback URL: `https://haridalavai.me/api/auth/callback/github`
@@ -36,17 +34,19 @@ Never commit these. Set them in Vercel (Project, Settings, Environment Variables
 
 The tutor route sets its own 60 second limit, so `vercel.json` needs no change.
 
-## Before every deploy
+## Migrations
 
-Apply any new drizzle migrations to Neon before you deploy (or merge) code that needs them. The app does not migrate Neon itself, so a deploy ahead of its migration fails on the missing column or table. For example, migration `0007` adds `exercise.module_id`, which creating an exercise writes.
+Production deploys migrate Neon automatically. `pnpm build` runs `pnpm db:migrate` (`scripts/rustly/migrate.ts`) before `next build`:
 
-From the repo root, with Neon's unpooled connection string (`DATABASE_URL_UNPOOLED` in Vercel):
+- It runs only when `VERCEL_ENV=production`. Preview builds and local builds skip it, so an unmerged branch never changes the production database. Local dev migrates its PGlite database on startup.
+- It connects with `DATABASE_URL_UNPOOLED` (set by the Neon integration), falling back to `DATABASE_URL`. PgBouncer's pooled connection is not meant for schema changes.
+- It applies only the migrations in `drizzle/` that the database has not seen, using the same `drizzle.__drizzle_migrations` table as `drizzle-kit migrate`, so migrations applied by hand earlier are skipped.
+- An advisory lock makes two overlapping production builds take turns.
+- If a migration fails, the build fails and the previous deployment stays live. The build log shows `[rustly] migration failed:` with the error.
 
-```
-DATABASE_URL="<Neon unpooled connection string>" npx drizzle-kit migrate
-```
+To skip it for one deploy, set `RUSTLY_SKIP_MIGRATE=1` in Vercel. To run it by hand: `VERCEL_ENV=production DATABASE_URL_UNPOOLED="<Neon unpooled connection string>" pnpm db:migrate`.
 
-It applies only the migrations in `drizzle/` that Neon has not seen yet, so running it again is safe. It prints `migrations applied successfully!` when done; if it exits with no message, see production step 2. Then deploy.
+Write migrations that old code can live with (add columns and tables; drop or rename in a later deploy), because the database changes a minute or two before the new code goes live.
 
 ## Adding or removing someone
 
@@ -73,7 +73,7 @@ To remove someone, delete their email from the list and redeploy. Their access e
 
 ## Other tasks
 
-- Change the schema: edit `lib/rustly/db/schema.ts`, run `pnpm db:generate`, commit the new files in `drizzle/`, then migrate Neon as in "Before every deploy".
+- Change the schema: edit `lib/rustly/db/schema.ts`, run `pnpm db:generate`, commit the new files in `drizzle/`. The next production deploy applies them (see "Migrations").
 - Rebuild the corpus (compiler error index and book chunks in `rustly/`): `pnpm corpus:build`. It needs `git` and network access.
 - Run checks: `pnpm test` and `npx tsc --noEmit`.
 

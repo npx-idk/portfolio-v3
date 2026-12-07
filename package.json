@@ -9,7 +9,8 @@
   "scripts": {
     "dev": "next dev --turbopack",
     "dev:studio": "next dev",
-    "build": "next build",
+    "build": "pnpm db:migrate && next build",
+    "db:migrate": "tsx scripts/rustly/migrate.ts",
     "start": "next start",
     "lint": "eslint",
     "format": "prettier --write \"**/*.{ts,tsx}\"",
@@ -60,6 +61,7 @@
     "@eslint/eslintrc": "^3",
     "@tailwindcss/postcss": "^4.2.1",
     "@types/node": "^25.5.0",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
     "@types/three": "0.149.0",
