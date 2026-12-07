@@ -148,7 +148,12 @@
 
 /* --- frame --- */
 
+/* Stays at the top while the page scrolls (the chat page already fills the viewport). */
 .r-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: var(--r-paper);
   display: flex;
   align-items: baseline;
   justify-content: space-between;
