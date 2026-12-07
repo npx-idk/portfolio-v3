@@ -2,39 +2,6 @@ import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vitest"
 import CourseHeader from "./CourseHeader"
 import RecentExercises from "./RecentExercises"
-import StreakChip from "./StreakChip"
-import XpBar from "./XpBar"
-
-describe("XpBar", () => {
-  it("shows the level name, numbers and a meter width", () => {
-    const html = renderToStaticMarkup(<XpBar total={170} level={{ level: 2, name: "Cargo Cadet", floor: 100, next: 240 }} />)
-    expect(html).toContain("Cargo Cadet")
-    expect(html).toContain("170 / 240 XP")
-    expect(html).toContain('role="meter"')
-    expect(html).toContain('aria-valuenow="170"')
-    expect(html).toContain('aria-valuemin="100"')
-    expect(html).toContain('aria-valuemax="240"')
-    expect(html).toContain("width:50%")
-  })
-  it("at max level shows total and a full bar", () => {
-    const html = renderToStaticMarkup(<XpBar total={3000} level={{ level: 8, name: "Ferris Knight", floor: 2430, next: null }} />)
-    expect(html).toContain("3000 XP · max level")
-    expect(html).toContain("width:100%")
-  })
-})
-
-describe("StreakChip", () => {
-  const chip = (current: number, freezes: number) =>
-    renderToStaticMarkup(<StreakChip current={current} freezes={freezes} />)
-  it("reads for 0, 1 and 5 days and freezes", () => {
-    expect(chip(0, 0)).toContain("No streak yet")
-    expect(chip(1, 0)).toContain("1-day streak")
-    expect(chip(5, 0)).toContain("5-day streak")
-    expect(chip(5, 0)).not.toContain("freeze")
-    expect(chip(5, 1)).toContain("5-day streak · 1 freeze")
-    expect(chip(5, 2)).toContain("5-day streak · 2 freezes")
-  })
-})
 
 describe("RecentExercises", () => {
   it("lists number, title, verification and a download link", () => {

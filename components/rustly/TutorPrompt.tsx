@@ -111,7 +111,7 @@ export default function TutorPrompt({
         onPaste={onPaste}
       />
       <PromptInputFooter>
-        <span className="r-prompt-hint">⌘↵ send · output is parsed as an attempt</span>
+        <span className="r-prompt-hint">↵ send · ⇧↵ new line · output is parsed as an attempt</span>
         {replying ? (
           <PromptInputSubmit
             status={status}

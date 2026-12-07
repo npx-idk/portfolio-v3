@@ -11,6 +11,7 @@ import {
   masteryOf,
   moduleMastery,
   type Evidence,
+  unlockedFrom,
 } from "./mastery"
 import type { Plan } from "./plan"
 import type { XpDetail } from "./xp"
@@ -284,5 +285,14 @@ describe("evidenceFor", () => {
     const map = await conceptMastery(db, "u1", NOW)
     expect(map.get("ownership-move")).toMatchObject({ mastery: 50, state: "fading" })
     expect(moduleMastery(map, backbone).get("ownership-borrowing")).toBe(50)
+  })
+})
+
+describe("unlockedFrom", () => {
+  const ids = backbone.modules.map((m) => m.id)
+  it("module 1 is always unlocked; module N once boss N-1 is beaten", () => {
+    expect(unlockedFrom(new Set(), backbone)).toEqual([ids[0]])
+    expect(unlockedFrom(new Set([ids[0]]), backbone)).toEqual([ids[0], ids[1]])
+    expect(unlockedFrom(new Set([ids[1]]), backbone)).toEqual([ids[0], ids[2]])
   })
 })

@@ -3,17 +3,21 @@ import Link from "next/link"
 export type StripState = "done" | "current" | "open" | "locked"
 
 /**
- * Pure: per module in backbone order. Done: the next module is unlocked (its
- * boss was beaten). Current: the position's module, or the newest unlocked one
- * with no position. Open: unlocked, not beaten, not current. Locked: the rest.
+ * Pure: per module in backbone order. Done: its boss is beaten. Current: the
+ * position's module (none with no position). Open: unlocked, not beaten, not
+ * current. Locked: the rest. Same rules as SkillMap's regionStatuses.
  */
-export function stripStates(ids: string[], unlocked: string[], currentId: string | null): StripState[] {
+export function stripStates(
+  ids: string[],
+  unlocked: string[],
+  beaten: Set<string>,
+  currentId: string | null,
+): StripState[] {
   const open = new Set(unlocked)
-  const current = currentId && open.has(currentId) ? currentId : ([...ids].reverse().find((id) => open.has(id)) ?? null)
-  return ids.map((id, i) => {
-    if (id === current) return "current"
+  return ids.map((id) => {
     if (!open.has(id)) return "locked"
-    return i + 1 < ids.length && open.has(ids[i + 1]) ? "done" : "open"
+    if (id === currentId) return "current"
+    return beaten.has(id) ? "done" : "open"
   })
 }
 

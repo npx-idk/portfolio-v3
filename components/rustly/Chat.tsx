@@ -334,7 +334,7 @@ export default function Chat({
         </Conversation>
 
         <div className="flex shrink-0 flex-col gap-2.5 pt-2 pb-6">
-          <QuickReplies disabled={busy || pending} onSend={send} />
+          {hasPlan && <QuickReplies disabled={busy || pending} onSend={send} />}
           <TutorPrompt
             disabled={busy || pending}
             status={status}

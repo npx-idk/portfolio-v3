@@ -9,7 +9,7 @@ function ReviewLink({ href, count }: { href: string; count: number }) {
   if (count <= 0) return null
   return (
     <Link href={`${href}?review=1`} className="r-nextup-review">
-      or review {count} fading {plural(count, "concept")}
+      or review {count} {plural(count, "concept")}
     </Link>
   )
 }

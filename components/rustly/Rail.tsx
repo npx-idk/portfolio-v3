@@ -5,6 +5,7 @@ import { useOptimistic, useState, useTransition } from "react"
 import Mascot, { type MascotState } from "@/components/mascot/Mascot"
 import { TEST_SEGMENTS, testSegments, type ExerciseInProgress } from "@/lib/rustly/exercise-progress"
 import type { NodeState } from "./ConceptNode"
+import XpTrack from "./XpTrack"
 
 export type RailData = {
   lesson: { title: string; minutes: number; moduleId: string; moduleLabel: string } | null
@@ -332,11 +333,9 @@ function ExerciseProgress({ exercise }: { exercise: ExerciseInProgress }) {
   )
 }
 
-/** "LVL 3 · WHISPERER   640 / 900 xp" over the boxed track. */
+/** The level name and XP total over the boxed track. */
 function RailXp({ xp }: { xp: RailData["xp"] }) {
-  const { total, floor, next } = xp
-  const max = next ?? Math.max(total, floor)
-  const share = next === null ? 1 : Math.min(1, Math.max(0, (total - floor) / (next - floor)))
+  const { total, next } = xp
   return (
     <section className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between gap-3">
@@ -345,16 +344,7 @@ function RailXp({ xp }: { xp: RailData["xp"] }) {
         </span>
         <span className="r-rail-meta">{next === null ? `${total} xp · max level` : `${total} / ${next} xp`}</span>
       </div>
-      <div
-        className="r-xp-track"
-        role="meter"
-        aria-label={`${xp.name} XP`}
-        aria-valuenow={total}
-        aria-valuemin={floor}
-        aria-valuemax={max}
-      >
-        <span style={{ width: `${Math.round(share * 100)}%` }} />
-      </div>
+      <XpTrack total={total} level={xp} />
     </section>
   )
 }
@@ -389,7 +379,10 @@ export default function Rail({
         <p className="r-kicker">
           Module {mod.number} / {mod.total}
         </p>
-        {showMascot && <h2 className="r-display r-rail-title">{mod.title}</h2>}
+        {showMascot && (
+          // The desktop rail carries the page title (the page header is hidden at lg).
+          <h1 className="r-display r-rail-title">{mod.title}</h1>
+        )}
         <ul className="r-rail-concepts" aria-label="Concepts">
           {mod.concepts.map((c) => (
             <li key={c.id} data-current={c.current ? "true" : undefined} aria-label={`${c.title}, ${c.state}${c.current ? ", current lesson" : ""}`}>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { activity, activityFrom, getWeeklyGoal, setWeeklyGoal, WEEKLY_GOAL_DEFAULT } from "./activity"
+import { activity, activityFrom, getWeeklyGoal, setWeeklyGoal, weekSessions, WEEKLY_GOAL_DEFAULT } from "./activity"
 import { createTestDb } from "./db/client"
 import { chatMessage, chatThread, user } from "./db/schema"
 
@@ -125,5 +125,47 @@ describe("activity", () => {
     const none = await activity(db, "u2", new Date("2026-12-06T12:00:00Z"))
     expect(none.sessionDays).toEqual(["2026-12-03"])
     expect(none.thisWeek.goal).toBe(5)
+  })
+})
+
+describe("weekSessions", () => {
+  const row = (id: string, threadId: string, userId: string, role: string, at: string, pos: number) => ({
+    id, threadId, userId, messageId: id, message: { id, role, parts: [] }, position: pos, createdAt: new Date(at),
+  })
+  async function seeded() {
+    const db = await setup()
+    await db.insert(chatThread).values([
+      { id: "t1", userId: "u1", moduleId: "m1" },
+      { id: "t2", userId: "u1", moduleId: "m2" },
+      { id: "t3", userId: "u2", moduleId: "m1" },
+    ])
+    // Week of 2026-11-30 (Mon) .. 2026-12-06 (Sun).
+    await db.insert(chatMessage).values([
+      row("a", "t1", "u1", "user", "2026-11-29T23:59:00Z", 0), // last week
+      row("b", "t1", "u1", "user", "2026-11-30T00:00:00Z", 1), // Monday 00:00 counts
+      row("c", "t2", "u1", "user", "2026-11-30T09:00:00Z", 0), // same day, other thread
+      row("d", "t1", "u1", "assistant", "2026-12-01T09:00:00Z", 2), // assistant only
+      row("e", "t1", "u1", "user", "2026-12-03T09:00:00Z", 3),
+      row("f", "t3", "u2", "user", "2026-12-04T09:00:00Z", 0), // another user
+    ])
+    return db
+  }
+  it("counts distinct UTC days this ISO week with a learner message, scoped by user, with the goal", async () => {
+    const db = await seeded()
+    await setWeeklyGoal(db, "u1", 3)
+    const now = new Date("2026-12-06T12:00:00Z")
+    expect(await weekSessions(db, "u1", now)).toEqual({ done: 2, goal: 3 })
+    expect(await weekSessions(db, "u2", now)).toEqual({ done: 1, goal: 5 })
+  })
+  it("starts the next week on Monday 00:00 UTC", async () => {
+    const db = await seeded()
+    expect((await weekSessions(db, "u1", new Date("2026-12-07T00:01:00Z"))).done).toBe(0)
+  })
+  it("agrees with activityFrom().thisWeek", async () => {
+    const db = await seeded()
+    for (const iso of ["2026-12-02T12:00:00Z", "2026-12-06T23:00:00Z", "2026-12-07T12:00:00Z"]) {
+      const now = new Date(iso)
+      expect(await weekSessions(db, "u1", now)).toEqual((await activity(db, "u1", now)).thisWeek)
+    }
   })
 })

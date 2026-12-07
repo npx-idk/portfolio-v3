@@ -67,11 +67,11 @@ describe("NextUpCard", () => {
     expect(html).toContain("&amp; and &amp;mut")
     expect(html).toContain("Teach → check question → exercise: 04-ownership-02")
     expect(html).toMatch(/<a[^>]*href="\/rustly\/learn\/ownership-borrowing"[^>]*>Resume with the tutor →<\/a>/)
-    expect(html).toMatch(/<a[^>]*href="\/rustly\/learn\/ownership-borrowing\?review=1"[^>]*>or review 2 fading concepts<\/a>/)
+    expect(html).toMatch(/<a[^>]*href="\/rustly\/learn\/ownership-borrowing\?review=1"[^>]*>or review 2 concepts<\/a>/)
     expect(html).not.toContain("Ferris")
   })
   it("says concept for one, and shows no review link at 0", () => {
-    expect(renderToStaticMarkup(<NextUpCard {...props} reviewCount={1} />)).toContain("or review 1 fading concept<")
+    expect(renderToStaticMarkup(<NextUpCard {...props} reviewCount={1} />)).toContain("or review 1 concept<")
     const none = renderToStaticMarkup(<NextUpCard {...props} reviewCount={0} />)
     expect(none).not.toContain("review")
   })
@@ -200,18 +200,22 @@ describe("ActivityGrid", () => {
 
 describe("SkillStrip", () => {
   const ids = ["m1", "m2", "m3", "m4", "m5"]
-  it("marks beaten modules done, the position current, the rest locked", () => {
-    expect(stripStates(ids, ["m1", "m2", "m3", "m4"], "m4")).toEqual(["done", "done", "done", "current", "locked"])
-    expect(stripStates(ids, ["m1"], "m1")).toEqual(["current", "locked", "locked", "locked", "locked"])
+  it("done means the boss is beaten; current is the position's module only", () => {
+    const beaten = new Set(["m1", "m2", "m3"])
+    expect(stripStates(ids, ["m1", "m2", "m3", "m4"], beaten, "m4")).toEqual(["done", "done", "done", "current", "locked"])
+    expect(stripStates(ids, ["m1"], new Set(), "m1")).toEqual(["current", "locked", "locked", "locked", "locked"])
   })
-  it("with no position, the newest unlocked module is current; an unlocked module behind the position is open", () => {
-    expect(stripStates(ids, ["m1", "m2"], null)).toEqual(["done", "current", "locked", "locked", "locked"])
-    expect(stripStates(ids, ["m1", "m2", "m3"], "m2")).toEqual(["done", "current", "open", "locked", "locked"])
+  it("with no position nothing is current; an unlocked, unbeaten module is open", () => {
+    expect(stripStates(ids, ["m1", "m2"], new Set(["m1"]), null)).toEqual(["done", "open", "locked", "locked", "locked"])
+    expect(stripStates(ids, ["m1", "m2", "m3"], new Set(["m1", "m2"]), "m2")).toEqual(["done", "current", "open", "locked", "locked"])
+  })
+  it("a beaten boss is done even when the next module is unlocked by nothing else", () => {
+    expect(stripStates(ids, ["m1", "m2"], new Set(["m1", "m2"]), "m1")).toEqual(["current", "done", "locked", "locked", "locked"])
   })
   it("renders 10 squares in order with labels and a map link", () => {
     const modules = Array.from({ length: 10 }, (_, i) => ({ id: `m${i + 1}`, number: i + 1, label: `l${i + 1}`, title: `T${i + 1}` }))
     const html = renderToStaticMarkup(
-      <SkillStrip track="Rust Foundations" modules={modules} states={stripStates(modules.map((m) => m.id), ["m1", "m2"], "m2")} />,
+      <SkillStrip track="Rust Foundations" modules={modules} states={stripStates(modules.map((m) => m.id), ["m1", "m2"], new Set(["m1"]), "m2")} />,
     )
     expect(count(html, "data-state=")).toBe(10)
     expect(count(html, 'data-state="done"')).toBe(1)

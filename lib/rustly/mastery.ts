@@ -249,6 +249,10 @@ export async function beatenBosses(db: Db, userId: string): Promise<Set<string>>
  * (see beatenBosses).
  */
 export async function unlockedModules(db: Db, userId: string, backbone: Backbone = loadBackbone()): Promise<string[]> {
-  const beaten = await beatenBosses(db, userId)
+  return unlockedFrom(await beatenBosses(db, userId), backbone)
+}
+
+/** Pure: the unlocked module ids, in backbone order, from the set of beaten boss ids. */
+export function unlockedFrom(beaten: Set<string>, backbone: Backbone): string[] {
   return backbone.modules.filter((m, i) => i === 0 || beaten.has(backbone.modules[i - 1].id)).map((m) => m.id)
 }

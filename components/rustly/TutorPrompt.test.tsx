@@ -48,7 +48,7 @@ describe("TutorPrompt design (pen.dev TmkmL)", () => {
   it("shows the design's hint line and a send ↵ action", () => {
     const html = render("ready", false, "ask the tutor, or paste cargo test output…")
     expect(html).toContain('placeholder="ask the tutor, or paste cargo test output…"')
-    expect(html).toContain("⌘↵ send · output is parsed as an attempt")
+    expect(html).toContain("↵ send · ⇧↵ new line · output is parsed as an attempt")
     expect(html).toMatch(/aria-label="Send"[^>]*>[^]*send ↵/)
   })
 })

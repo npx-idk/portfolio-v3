@@ -4,7 +4,7 @@ import { redirect } from "next/navigation"
 import SkillMap, { regionStatuses, type MapRegion } from "@/components/rustly/SkillMap"
 import { loadBackbone } from "@/lib/rustly/backbone"
 import { getDb } from "@/lib/rustly/db/client"
-import { beatenBosses, conceptMastery, masteryOf, moduleMastery, unlockedModules } from "@/lib/rustly/mastery"
+import { beatenBosses, conceptMastery, masteryOf, moduleMastery, unlockedFrom } from "@/lib/rustly/mastery"
 import { currentPosition, getCurrentPlan } from "@/lib/rustly/plan"
 import { getViewer } from "@/lib/rustly/viewer"
 
@@ -19,12 +19,12 @@ export default async function SkillMapPage() {
   const backbone = loadBackbone()
   const now = new Date()
   const current = await getCurrentPlan(db, viewer.user.id)
-  const [mastery, unlocked, beaten, position] = await Promise.all([
+  const [mastery, beaten, position] = await Promise.all([
     conceptMastery(db, viewer.user.id, now, backbone, current?.plan ?? null),
-    unlockedModules(db, viewer.user.id, backbone),
     beatenBosses(db, viewer.user.id),
     currentPosition(db, viewer.user.id, current),
   ])
+  const unlocked = unlockedFrom(beaten, backbone)
   const byModule = moduleMastery(mastery, backbone)
   const planned = new Map((current?.plan.modules ?? []).map((m) => [m.moduleId, m]))
   // The same sources as the dashboard: unlocks and beaten bosses from boss xp_events, "you are here" from the position.

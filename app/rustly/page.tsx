@@ -13,7 +13,7 @@ import { getDb } from "@/lib/rustly/db/client"
 import { lessonProgress } from "@/lib/rustly/db/schema"
 import { currentPosition, getCurrentPlan } from "@/lib/rustly/plan"
 import { badges as loadBadges } from "@/lib/rustly/badges"
-import { conceptMastery, masteryOf, unlockedModules } from "@/lib/rustly/mastery"
+import { beatenBosses, conceptMastery, masteryOf, unlockedFrom } from "@/lib/rustly/mastery"
 import { recentExercises } from "@/lib/rustly/exercises"
 import { dueConcepts, reviewSeen } from "@/lib/rustly/review"
 import { computeStreak } from "@/lib/rustly/streak"
@@ -79,7 +79,7 @@ async function RustlyDashboard({ user }: { user: RustlyUser }) {
     )
   }
 
-  const [position, budget, xpTotal, days, recent, earned, mastery, unlocked, act, stats, seen, doneRows] =
+  const [position, budget, xpTotal, days, recent, earned, mastery, beaten, act, stats, seen, doneRows] =
     await Promise.all([
       currentPosition(db, user.id, current),
       overCap(db, user.id),
@@ -88,7 +88,7 @@ async function RustlyDashboard({ user }: { user: RustlyUser }) {
       recentExercises(db, user.id, 5),
       loadBadges(db, user.id),
       conceptMastery(db, user.id, now, backbone, current.plan),
-      unlockedModules(db, user.id, backbone),
+      beatenBosses(db, user.id),
       loadActivity(db, user.id, now),
       xpStats(db, user.id),
       reviewSeen(db, user.id, current.plan),
@@ -97,6 +97,7 @@ async function RustlyDashboard({ user }: { user: RustlyUser }) {
         .from(lessonProgress)
         .where(and(eq(lessonProgress.userId, user.id), eq(lessonProgress.status, "done"))),
     ])
+  const unlocked = unlockedFrom(beaten, backbone)
   const doneLessons = new Set(doneRows.map((r) => r.lessonId))
   const planned = new Map(current.plan.modules.map((m) => [m.moduleId, m]))
   const due = dueConcepts(mastery, backbone, unlocked, Number.MAX_SAFE_INTEGER, seen)
@@ -137,6 +138,7 @@ async function RustlyDashboard({ user }: { user: RustlyUser }) {
           states: stripStates(
             backbone.modules.map((m) => m.id),
             unlocked,
+            beaten,
             position?.moduleId ?? null,
           ),
         },

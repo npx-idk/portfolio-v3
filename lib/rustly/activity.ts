@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm"
+import { and, eq, gte, lt, sql } from "drizzle-orm"
 import type { Db } from "./db/client"
 import { chatMessage, chatThread, settings } from "./db/schema"
 import { UserFacingError } from "./user-error"
@@ -104,4 +104,35 @@ export async function activity(db: Db, userId: string, now: Date = new Date()): 
     return role === "user" || role === "assistant" ? [{ role, at: r.at }] : []
   })
   return activityFrom(messages, goal, dayOf(now))
+}
+
+/**
+ * Sessions this ISO week (Mon-Sun, UTC) against the goal, reading only this
+ * week's learner messages. Agrees with activityFrom(...).thisWeek.
+ */
+export async function weekSessions(
+  db: Db,
+  userId: string,
+  now: Date = new Date(),
+): Promise<{ done: number; goal: number }> {
+  const t = dayMs(dayOf(now))
+  const sinceMonday = (new Date(t).getUTCDay() + 6) % 7
+  const weekStart = new Date(t - sinceMonday * DAY_MS)
+  const nextWeek = new Date(weekStart.getTime() + 7 * DAY_MS)
+  const [rows, goal] = await Promise.all([
+    db
+      .select({ at: chatMessage.createdAt })
+      .from(chatMessage)
+      .innerJoin(chatThread, eq(chatMessage.threadId, chatThread.id))
+      .where(
+        and(
+          eq(chatThread.userId, userId),
+          sql`${chatMessage.message}->>'role' = 'user'`,
+          gte(chatMessage.createdAt, weekStart),
+          lt(chatMessage.createdAt, nextWeek),
+        ),
+      ),
+    getWeeklyGoal(db, userId),
+  ])
+  return { done: new Set(rows.map((r) => dayOf(r.at))).size, goal }
 }

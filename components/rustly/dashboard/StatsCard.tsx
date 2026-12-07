@@ -1,3 +1,4 @@
+import XpTrack from "../XpTrack"
 import { formatMinutes } from "./format"
 
 type Level = { level: number; name: string; floor: number; next: number | null }
@@ -25,8 +26,7 @@ export default function StatsCard({
   timeSpentMinutes: number
   firstTryPasses: number
 }) {
-  const { floor, next } = level
-  const share = next === null ? 1 : Math.min(1, Math.max(0, (total - floor) / (next - floor)))
+  const { next } = level
   return (
     <section className="r-panel flex flex-col gap-4">
       <div className="flex flex-col gap-2">
@@ -38,16 +38,7 @@ export default function StatsCard({
             {next === null ? `${total} xp · max level` : `${total} / ${next} xp`}
           </span>
         </div>
-        <div
-          className="r-xp-track"
-          role="meter"
-          aria-label={`${level.name} XP`}
-          aria-valuenow={total}
-          aria-valuemin={floor}
-          aria-valuemax={next ?? Math.max(total, floor)}
-        >
-          <span style={{ width: `${Math.round(share * 100)}%` }} />
-        </div>
+        <XpTrack total={total} level={level} />
       </div>
       <dl className="flex flex-col gap-4">
         <Stat label="exercises passed" value={exercisesPassed} />

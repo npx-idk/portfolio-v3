@@ -286,3 +286,16 @@ describe("Rail design sections (pen.dev TmkmL)", () => {
     expect([...at].sort((a, b) => a - b)).toEqual(at)
   })
 })
+
+describe("Rail module title heading", () => {
+  const render = (showMascot: boolean) =>
+    renderToStaticMarkup(
+      <Rail mascot="idle" data={data} deleteNote={noop} addNote={add} updateNote={update} moduleId="getting-started" onStartLesson={() => {}} showMascot={showMascot} />,
+    )
+  it("is the page h1 on the desktop rail (with the mascot)", () => {
+    expect(render(true)).toMatch(/<h1[^>]*>Ownership and borrowing<\/h1>/)
+  })
+  it("is not a heading in the phone disclosure (the page header owns the h1)", () => {
+    expect(render(false)).not.toContain("<h1")
+  })
+})
