@@ -12,6 +12,13 @@ export type ExerciseCardProps = {
   readme: string
 }
 
+/** The README without a leading `# H1` that only repeats the card's title. */
+export function readmeBody(readme: string, title: string): string {
+  const m = /^\s*#\s+([^\n]*)\n?/.exec(readme)
+  if (!m || m[1].trim().toLowerCase() !== title.trim().toLowerCase()) return readme
+  return readme.slice(m[0].length).replace(/^\s+/, "")
+}
+
 /**
  * A saved exercise: what it is, whether the Playground checked it, the task
  * (README), and two ways to get the cargo project. The solution and hints
@@ -70,7 +77,7 @@ export default function ExerciseCard({
             )}
           </p>
         </header>
-        <Markdown text={readme} />
+        <Markdown text={readmeBody(readme, title)} />
         <div className="flex flex-wrap gap-2">
           <a className="r-btn" href={download} download>
             Download zip

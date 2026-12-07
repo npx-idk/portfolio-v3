@@ -49,14 +49,14 @@ export function attemptTests(summary: unknown): { passed: number; total: number 
   return total > 0 ? { passed: summary.passed, total } : null
 }
 
-/** "4 min ago", "3 h ago", "2 d ago". */
+/** "4m ago", "2h ago", "3d ago": short, so the rail's footer fits one line. */
 export function agoLabel(ms: number): string {
   const min = Math.floor(ms / 60_000)
   if (min < 1) return "just now"
-  if (min < 60) return `${min} min ago`
+  if (min < 60) return `${min}m ago`
   const h = Math.floor(min / 60)
-  if (h < 48) return `${h} h ago`
-  return `${Math.floor(h / 24)} d ago`
+  if (h < 48) return `${h}h ago`
+  return `${Math.floor(h / 24)}d ago`
 }
 
 /**

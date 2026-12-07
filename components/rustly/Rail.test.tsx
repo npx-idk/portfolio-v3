@@ -25,7 +25,7 @@ const data: RailData = {
     dir: "04-ownership-02",
     title: "Longest word",
     signature: "fn longest_word(s: &str) -> &str",
-    attempt: { tests: { passed: 3, total: 5 }, status: "fail", ago: "4 min ago" },
+    attempt: { tests: { passed: 3, total: 5 }, status: "fail", ago: "4m ago" },
   },
   streak: 6,
   week: { done: 3, goal: 5 },
@@ -250,7 +250,7 @@ describe("Rail design sections (pen.dev TmkmL)", () => {
     expect(html).toContain("fn longest_word(s: &amp;str) -&gt; &amp;str")
     expect(html.match(/class="r-seg"/g)).toHaveLength(5)
     expect(html.match(/class="r-seg" data-on="true"/g)).toHaveLength(3)
-    expect(html).toContain("last paste · 3/5 tests · 4 min ago")
+    expect(html).toContain("last paste · 3/5 tests · 4m ago")
   })
 
   it("leaves out the time and the signature when there is no attempt or pub fn", () => {
@@ -262,7 +262,7 @@ describe("Rail design sections (pen.dev TmkmL)", () => {
       />,
     )
     expect(bare).toContain("04-x")
-    expect(bare).not.toContain("min ago")
+    expect(bare).not.toContain("m ago")
     expect(bare).not.toContain("data-on=\"true\"")
     expect(bare).toContain("no paste yet")
   })

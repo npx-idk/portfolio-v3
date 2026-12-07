@@ -16,6 +16,7 @@ import { awaitingReply, dropEmptyReplies, retryKind, visibleMessages } from "@/l
 import MessageView from "./MessageView"
 import { LEARNER_CHANGE_REASON, type ModuleInfo } from "./PlanCard"
 import Rail, { PhoneRail, type AddNote, type RailData, type UpdateNote } from "./Rail"
+import { composerPlaceholder } from "./composer"
 import QuickReplies from "./QuickReplies"
 import { explainMessage } from "./ToolCard"
 import TutorPrompt from "./TutorPrompt"
@@ -211,11 +212,7 @@ export default function Chat({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const placeholder = pending
-    ? "Answer the card above first"
-    : busy
-      ? "The tutor is replying…"
-      : "ask the tutor, or paste cargo test output…"
+  const placeholder = composerPlaceholder({ pending, busy, hasPlan })
 
   return (
     <main className="r-chat-page grid min-h-0 w-full flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)] lg:grid-cols-[300px_minmax(0,1fr)]">

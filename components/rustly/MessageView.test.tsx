@@ -393,6 +393,11 @@ describe("exercise card", () => {
     expect(html).toContain("Run <code>cargo test</code> and paste the output here.")
   })
 
+  it("drops the README's leading H1 when it repeats the title", () => {
+    const html = render(assistant([exercisePart("verified")]))
+    expect(html.match(/>Moves</g)).toHaveLength(1)
+  })
+
   it("says when the Playground could not check it", () => {
     expect(render(assistant([exercisePart("unverified")]))).toContain("Not verified (Playground unavailable)")
   })

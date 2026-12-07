@@ -11,7 +11,9 @@
   --r-on-accent: #f4f2eb;
   --r-tint: rgb(43 42 39 / 0.06);
   --r-code-bg: rgb(43 42 39 / 0.05);
-  --r-error: #e7000b;
+  /* #c10007, darker than the design's #e7000b: 4.5:1+ on paper under the 8% error tint
+     (#e7000b measured 3.7:1); lib/rustly/theme-contrast.test.ts checks it */
+  --r-error: #c10007;
   /* the design's accent steps (brand-50/25/15/08) and on-brand-muted */
   --r-accent-50: rgb(43 42 39 / 0.5);
   --r-accent-25: rgb(43 42 39 / 0.25);

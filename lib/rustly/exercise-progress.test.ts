@@ -58,9 +58,9 @@ describe("attemptTests", () => {
 describe("agoLabel", () => {
   it("says minutes, hours or days", () => {
     expect(agoLabel(20_000)).toBe("just now")
-    expect(agoLabel(4 * 60_000 + 10)).toBe("4 min ago")
-    expect(agoLabel(3 * 3_600_000)).toBe("3 h ago")
-    expect(agoLabel(3 * 86_400_000)).toBe("3 d ago")
+    expect(agoLabel(4 * 60_000 + 10)).toBe("4m ago")
+    expect(agoLabel(2 * 3_600_000)).toBe("2h ago")
+    expect(agoLabel(3 * 86_400_000)).toBe("3d ago")
   })
 })
 
@@ -104,7 +104,7 @@ describe("exerciseInProgress", () => {
       dir: "02-ownership-02",
       title: "Moves",
       signature: "fn longest_word(s: &str) -> &str",
-      attempt: { tests: { passed: 3, total: 5 }, status: "fail", ago: "4 min ago" },
+      attempt: { tests: { passed: 3, total: 5 }, status: "fail", ago: "4m ago" },
     })
   })
 
