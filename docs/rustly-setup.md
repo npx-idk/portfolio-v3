@@ -32,7 +32,7 @@ Never commit these. Set them in Vercel (Project, Settings, Environment Variables
 7. Check the project's Node.js version (Settings, General) is 22 or higher. `ai@7` requires it.
 8. Redeploy so the new variables apply.
 
-The tutor route sets its own 60 second limit, so `vercel.json` needs no change.
+The tutor route sets its own 300 second limit (`maxDuration`), so `vercel.json` needs no change. That needs Fluid compute, which is on by default for new projects (Settings, Functions).
 
 ## Migrations
 
